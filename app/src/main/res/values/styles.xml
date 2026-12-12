@@ -1,0 +1,22 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#090D16</item>
+        <item name="android:colorAccent">#9FDDFA</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#090D16</item>
+        <item name="android:navigationBarColor">#090D16</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:alertDialogTheme">@style/NocturneDialog</item>
+    </style>
+    <style name="NocturneDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_panel</item>
+        <item name="android:colorBackgroundFloating">#141E30</item>
+        <item name="android:colorAccent">#ADE5FB</item>
+        <item name="android:textColorPrimary">#F1F6FC</item>
+        <item name="android:textColorSecondary">#A9B9CD</item>
+        <item name="android:colorControlHighlight">#334F69</item>
+        <item name="android:backgroundDimAmount">0.63</item>
+    </style>
+</resources>

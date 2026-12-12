@@ -1,0 +1,173 @@
+package com.almog.nocturnetv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+final class Profile {
+    static final int VERSION = 2;
+    static final int MAX_SIZE = 96_000;
+    private final SharedPreferences store;
+    private JSONObject data;
+    private boolean recovered;
+
+    Profile(Context context) {
+        store = context.getSharedPreferences("nocturne_ui", Context.MODE_PRIVATE);
+        String primary = store.getString("profile", "");
+        if (primary.isEmpty()) {
+            data = defaults();
+            return;
+        }
+        try {
+            data = validate(primary);
+        } catch (JSONException badPrimary) {
+            recovered = true;
+            try {
+                data = validate(store.getString("last_good", ""));
+            } catch (JSONException badBackup) {
+                data = defaults();
+            }
+            store.edit().putString("profile", data.toString())
+                    .putString("last_good", data.toString()).apply();
+        }
+    }
+
+    private static JSONObject defaults() {
+        JSONObject value = new JSONObject();
+        write(value, "version", VERSION);
+        return value;
+    }
+
+    private static JSONObject validate(String source) throws JSONException {
+        if (source.length() > MAX_SIZE) throw new JSONException("Settings file is too large");
+        JSONObject value = new JSONObject(source);
+        int version = value.getInt("version");
+        if (version < 1 || version > VERSION) throw new JSONException("Unsupported settings version");
+        if (version == 1 && value.has("apps") && !value.has("appOrder")) {
+            value.put("appOrder", value.remove("apps"));
+        }
+        for (String key : new String[]{"favorites", "hidden", "recents", "appOrder", "rowOrder",
+                "hiddenRows", "shortcuts"}) {
+            if (value.has(key)) validateList(value.getJSONArray(key));
+        }
+        if (value.has("categories")) {
+            JSONObject categories = value.getJSONObject("categories");
+            if (categories.length() > 20) throw new JSONException("Too many categories");
+            for (Iterator<String> keys = categories.keys(); keys.hasNext();) {
+                String key = keys.next();
+                if (key.isEmpty() || key.length() > 36) throw new JSONException("Invalid category");
+                validateList(categories.getJSONArray(key));
+            }
+        }
+        value.put("version", VERSION);
+        return value;
+    }
+
+    private static void validateList(JSONArray list) throws JSONException {
+        if (list.length() > 512) throw new JSONException("Settings list is too long");
+        for (int index = 0; index < list.length(); index++) {
+            Object item = list.get(index);
+            if (!(item instanceof String) || ((String) item).length() > 300) {
+                throw new JSONException("Invalid settings list item");
+            }
+        }
+    }
+
+    private static void write(JSONObject target, String key, Object value) {
+        try {
+            target.put(key, value);
+        } catch (JSONException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    String get(String key, String fallback) { return data.optString(key, fallback); }
+    boolean enabled(String key, boolean fallback) { return data.optBoolean(key, fallback); }
+    boolean safeMode() { return store.getBoolean("safe_mode", false); }
+    boolean recovered() { return recovered; }
+    void setSafeMode(boolean value) { store.edit().putBoolean("safe_mode", value).apply(); }
+    String json() { return data.toString(); }
+
+    void importJson(String json) throws JSONException {
+        JSONObject imported = validate(json);
+        String previous = data.toString();
+        data = imported;
+        persist(previous);
+    }
+
+    private void persist(String previous) {
+        store.edit().putString("last_good", previous).putString("profile", data.toString()).apply();
+    }
+
+    void set(String key, Object value) {
+        String previous = data.toString();
+        write(data, key, value);
+        persist(previous);
+    }
+
+    List<String> list(String key) { return strings(data.optJSONArray(key)); }
+
+    private static List<String> strings(JSONArray list) {
+        List<String> result = new ArrayList<>();
+        if (list == null) return result;
+        for (int index = 0; index < list.length(); index++) {
+            String entry = list.optString(index);
+            if (!entry.isEmpty() && !result.contains(entry)) result.add(entry);
+        }
+        return result;
+    }
+
+    void setList(String key, List<String> values) { set(key, new JSONArray(values)); }
+
+    void membership(String key, String value, boolean included) {
+        List<String> values = list(key);
+        values.remove(value);
+        if (included) values.add(value);
+        setList(key, values);
+    }
+
+    private JSONObject categories() {
+        JSONObject value = data.optJSONObject("categories");
+        return value == null ? new JSONObject() : value;
+    }
+
+    List<String> categoriesList() {
+        List<String> list = new ArrayList<>();
+        categories().keys().forEachRemaining(list::add);
+        return list;
+    }
+
+    List<String> categoryApps(String category) { return strings(categories().optJSONArray(category)); }
+
+    boolean addCategory(String name) {
+        JSONObject categories = categories();
+        if (name.isEmpty() || name.length() > 36 || categories.has(name) || categories.length() >= 20) {
+            return false;
+        }
+        String previous = data.toString();
+        write(categories, name, new JSONArray());
+        write(data, "categories", categories);
+        persist(previous);
+        return true;
+    }
+
+    void removeCategory(String name) {
+        String previous = data.toString();
+        categories().remove(name);
+        persist(previous);
+    }
+
+    void categoryMembership(String category, String id, boolean included) {
+        List<String> values = categoryApps(category);
+        values.remove(id);
+        if (included) values.add(id);
+        String previous = data.toString();
+        write(categories(), category, new JSONArray(values));
+        persist(previous);
+    }
+}
