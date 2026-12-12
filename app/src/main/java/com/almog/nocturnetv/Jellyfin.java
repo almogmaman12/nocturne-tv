@@ -17,6 +17,9 @@ import android.util.AtomicFile;
 import android.util.LruCache;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -364,6 +367,28 @@ public final class Jellyfin implements AutoCloseable {
         });
     }
 
+    public void searchLibrary(String query, Consumer<List<Item>> callback) {
+        if (closed || !configured()) return;
+        network.execute(() -> {
+            List<Item> matches = null;
+            try {
+                Session current = session == null ? restoreSession() : session;
+                if (current != null) {
+                    String path = "Items?recursive=true&includeItemTypes=Movie,Series,Episode&limit=" + ROW_LIMIT
+                            + "&fields=Overview&searchTerm=" + IntegrationSupport.encode(query)
+                            + "&userId=" + IntegrationSupport.encode(current.userId);
+                    JSONArray items = parseItems(request(current.server, path, current.token, null), current.scope);
+                    matches = new ArrayList<>();
+                    for (int i = 0; i < items.length(); i++) matches.add(new Item(items.getJSONObject(i), current.scope));
+                }
+            } catch (Exception unavailable) {
+                android.util.Log.i("NocturneJellyfin", "Library search unavailable");
+            }
+            List<Item> result = matches;
+            onMain(() -> callback.accept(result));
+        });
+    }
+
     private Feed refresh(Session current) {
         JSONObject rows = cached(current.scope);
         boolean usedCache = false;
@@ -459,10 +484,21 @@ public final class Jellyfin implements AutoCloseable {
     public void setArtwork(ImageView view, Item item, boolean spotlight) {
         String path = spotlight ? item.imagePath.replace("maxWidth=480&maxHeight=320",
                 "maxWidth=1080&maxHeight=610") : item.imagePath;
+        setArtwork(view, item, path, spotlight ? 1080 : 640);
+    }
+
+    public void setPoster(ImageView view, Item item) {
+        String path = item.posterTag.isEmpty() ? item.imagePath : "Items/" + item.id
+                + "/Images/Primary?maxWidth=320&maxHeight=480&quality=78&tag="
+                + IntegrationSupport.encode(item.posterTag);
+        setArtwork(view, item, path, 640);
+    }
+
+    private void setArtwork(ImageView view, Item item, String path, int maxDimension) {
         String key = IntegrationSupport.digest(item.scope + "/" + path);
         view.setTag(key);
         view.setImageDrawable(null);
-        if (closed || item.imagePath.isEmpty()) return;
+        if (closed || path.isEmpty()) return;
         Bitmap ready = images.get(key);
         if (ready != null) {
             view.setImageBitmap(ready);
@@ -479,7 +515,7 @@ public final class Jellyfin implements AutoCloseable {
         imageRequests.put(key, waiting);
         artwork.execute(() -> {
             Session source = session;
-            Bitmap result = imageFor(key, item, source, path, spotlight ? 1080 : 640);
+            Bitmap result = imageFor(key, item, source, path, maxDimension);
             onMain(() -> {
                 List<WeakReference<ImageView>> targets = imageRequests.remove(key);
                 if (source == null || source != session) return;
@@ -582,11 +618,47 @@ public final class Jellyfin implements AutoCloseable {
             message += (message.isEmpty() ? "" : "\n\n")
                     + label("Watched", "נצפו") + " " + Math.round(item.progress * 100) + "%";
         }
-        showDialog(new AlertDialog.Builder(activity).setTitle(item.title)
-                .setMessage(message.isEmpty() ? label("No description available.", "אין תיאור זמין.") : message)
+        if (item.rating > 0f) {
+            message += (message.isEmpty() ? "" : "\n\n") + label("Community rating", "דירוג הקהילה")
+                    + "  " + String.format(Locale.ROOT, "%.1f / 10", item.rating);
+        }
+        LinearLayout details = new LinearLayout(activity);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setPadding(detailDp(24), detailDp(19), detailDp(24), detailDp(8));
+        if (!item.imagePath.isEmpty()) {
+            ImageView art = new ImageView(activity);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            art.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            details.addView(art, new LinearLayout.LayoutParams(-1, detailDp(170)));
+            setArtwork(art, item, true);
+        }
+        TextView title = new TextView(activity);
+        title.setText(item.title);
+        title.setTextSize(28);
+        title.setTextColor(0xfff2f6ff);
+        title.setPadding(0, detailDp(10), 0, detailDp(5));
+        details.addView(title);
+        TextView description = new TextView(activity);
+        description.setText(message.isEmpty() ? label("No description available.", "אין תיאור זמין.") : message);
+        description.setTextSize(15);
+        description.setTextColor(0xffc8d5e6);
+        description.setLineSpacing(detailDp(3), 1f);
+        details.addView(description);
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(details);
+        AlertDialog dialog = new AlertDialog.Builder(activity).setView(scroll)
                 .setNegativeButton(label("Back", "חזרה"), null)
                 .setPositiveButton(label("Open on Jellyfin", "פתיחה ב־Jellyfin"), (d, w) -> openInClient(item))
-                .create());
+                .create();
+        showDialog(dialog);
+        if (dialog.getWindow() != null) {
+            int width = Math.min(650, activity.getResources().getConfiguration().screenWidthDp - 56);
+            dialog.getWindow().setLayout(detailDp(width), detailDp(430));
+        }
+    }
+
+    private int detailDp(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
 
     private void openInClient(Item item) {
@@ -731,11 +803,13 @@ public final class Jellyfin implements AutoCloseable {
         public final String subtitle;
         public final String overview;
         public final float progress;
+        final float rating;
         final String scope;
         final String imageId;
         final String imageType;
         final String tagline;
         final String imagePath;
+        final String posterTag;
 
         Item(JSONObject value, String scope) {
             this.scope = scope;
@@ -745,9 +819,11 @@ public final class Jellyfin implements AutoCloseable {
                 subtitle = limit(value.optString("subtitle"), 180);
                 overview = limit(value.optString("overview"), 1400);
                 progress = clamp(value.optDouble("progress", 0));
+                rating = (float) value.optDouble("rating", 0);
                 imageId = value.optString("imageId");
                 imageType = value.optString("imageType");
                 tagline = value.optString("tag");
+                posterTag = value.optString("posterTag");
             } else {
                 id = value.optString("Id");
                 title = limit(value.optString("Name"), 180);
@@ -764,9 +840,11 @@ public final class Jellyfin implements AutoCloseable {
                 long runtime = value.optLong("RunTimeTicks");
                 double position = user == null || runtime <= 0 ? 0 : user.optLong("PlaybackPositionTicks") / (double) runtime;
                 progress = clamp(user == null ? 0 : user.optDouble("PlayedPercentage", position * 100) / 100);
+                rating = (float) value.optDouble("CommunityRating", 0);
                 JSONArray backdrops = value.optJSONArray("BackdropImageTags");
                 JSONObject tags = value.optJSONObject("ImageTags");
                 String primary = tags == null ? "" : tags.optString("Primary");
+                posterTag = primary;
                 String backdrop = backdrops == null ? "" : backdrops.optString(0);
                 String inherited = value.optString("ParentBackdropItemId");
                 JSONArray parentTags = value.optJSONArray("ParentBackdropImageTags");
@@ -791,7 +869,8 @@ public final class Jellyfin implements AutoCloseable {
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("title", title).put("subtitle", subtitle)
                     .put("overview", overview).put("progress", progress).put("imageId", imageId)
-                    .put("imageType", imageType).put("tag", tagline);
+                    .put("imageType", imageType).put("tag", tagline).put("posterTag", posterTag)
+                    .put("rating", rating);
         }
     }
 }
