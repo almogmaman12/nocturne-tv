@@ -22,7 +22,7 @@ function Invoke-BuildTool {
 }
 $env:JAVA_HOME = $JavaRoot
 $env:Path = "$(Join-Path $JavaRoot 'bin');$env:Path"
-$tools = Join-Path $SdkRoot 'build-tools\34.0.0'
+$tools = Join-Path $SdkRoot 'build-tools\36.0.0'
 $platform = Join-Path $SdkRoot 'platforms\android-34\android.jar'
 $source = Join-Path $PSScriptRoot 'app\src\main'
 $build = Join-Path $PSScriptRoot ('build\run-' + [Guid]::NewGuid().ToString('N'))
@@ -79,5 +79,6 @@ Invoke-BuildTool (Join-Path $tools 'apksigner.bat') @('verify','--verbose','--pr
 $published = Join-Path $dist 'NocturneTV.apk'
 Copy-Item -LiteralPath $signed -Destination $published -Force
 Get-FileHash -LiteralPath $published -Algorithm SHA256
+
 
 
