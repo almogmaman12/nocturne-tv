@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT = 120;
     private static final int IMPORT = 121;
     private static final int HOME_ROLE = 122;
-    private static final int BACKGROUND = 0xff090d16;
+    private static final int BACKGROUND = 0xff080b13;
     private static final int WHITE = 0xfff1f6fc;
     private static final int SUBTLE = 0xffa9b9cd;
     private static final int[] TILE_COLORS = {0xff172c43, 0xff262e4e, 0xff243841, 0xff3a293f, 0xff2d384e};
@@ -550,6 +550,28 @@ public final class MainActivity extends Activity {
             heroArt = new Aurora(this, wallpaper);
             hero.addView(heroArt, new FrameLayout.LayoutParams(-1, -1));
         }
+        Jellyfin.Item featured = null;
+        if (!lowEffects() && !"solid".equals(wallpaper) && feed != null) {
+            featured = feed.movies.stream().filter(item -> !item.imagePath.isEmpty()).findFirst().orElse(null);
+        }
+        if (featured != null) {
+            ImageView artwork = new ImageView(this) {
+                @Override protected void onMeasure(int width, int height) {
+                    super.onMeasure(MeasureSpec.makeMeasureSpec(
+                            Math.round(MeasureSpec.getSize(width) * .61f), MeasureSpec.EXACTLY), height);
+                }
+            };
+            artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            artwork.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            hero.addView(artwork, new FrameLayout.LayoutParams(-1, -1, Gravity.END));
+            jellyfin.setArtwork(artwork, featured);
+
+            View scrim = new View(this);
+            scrim.setBackground(new GradientDrawable(rtl() ? GradientDrawable.Orientation.RIGHT_LEFT
+                    : GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0xff10172a, 0xff141c30, 0xff141c30, 0xb0141c30, 0x4910172a, 0x2210172a}));
+            hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        }
 
         LinearLayout content = vertical();
         content.setGravity(Gravity.CENTER_VERTICAL);
@@ -557,12 +579,24 @@ public final class MainActivity extends Activity {
         date = text(dateString(), 13, accent(), true);
         date.setLetterSpacing(rtl() ? 0f : .07f);
         content.addView(date);
-        clock = text("", 54, WHITE, false);
+        clock = text("", featured == null ? 54 : 47, WHITE, false);
         clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         clock.setIncludeFontPadding(false);
         content.addView(clock);
         if (!profile.enabled("clock", true)) {
             clock.setVisibility(View.GONE);
+        }
+        if (featured != null) {
+            Jellyfin.Item item = featured;
+            TextView feature = text(item.title + (rtl() ? "  ‹" : "  ›"), 15, WHITE, true);
+            feature.setSingleLine(true);
+            feature.setEllipsize(TextUtils.TruncateAt.END);
+            feature.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            feature.setPaddingRelative(dp(10), 0, dp(10), 0);
+            focusable(feature, "hero:featured", 0xff26344b, 9, false, () -> jellyfin.show(item));
+            LinearLayout.LayoutParams featureLayout = new LinearLayout.LayoutParams(dp(275), dp(30));
+            featureLayout.topMargin = dp(5);
+            content.addView(feature, featureLayout);
         }
         LinearLayout shortcuts = horizontal();
         List<String> chosen = profile.list("shortcuts");
@@ -588,11 +622,11 @@ public final class MainActivity extends Activity {
         }
         if (shortcuts.getChildCount() > 0) {
             LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
-            line.topMargin = dp(12);
+            line.topMargin = dp(featured == null ? 12 : 8);
             content.addView(shortcuts, line);
         }
         hero.addView(content, new FrameLayout.LayoutParams(-1, -1));
-        body.addView(hero, new LinearLayout.LayoutParams(-1, dp(147)));
+        body.addView(hero, new LinearLayout.LayoutParams(-1, dp(featured == null ? 147 : 173)));
     }
 
     private final class Aurora extends View {
