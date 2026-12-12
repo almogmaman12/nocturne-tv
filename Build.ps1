@@ -1,5 +1,5 @@
 param(
-    [string]$SdkRoot = "$env:LOCALAPPDATA\Android\Sdk",
+    [string]$SdkRoot,
     [string]$JavaRoot = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SigningDirectory = (Join-Path $PSScriptRoot '..\..\work\nocturne-signing'),
     [int]$VersionCode = 0,
@@ -7,6 +7,14 @@ param(
     [switch]$InitializeSigning
 )
 $ErrorActionPreference = 'Stop'
+if (!$SdkRoot) {
+    $adbCommand = Get-Command adb -CommandType Application -ErrorAction SilentlyContinue
+    if ($adbCommand -and (Split-Path (Split-Path $adbCommand.Source) -Leaf) -eq 'platform-tools') {
+        $SdkRoot = Split-Path (Split-Path $adbCommand.Source)
+    } else {
+        $SdkRoot = "$env:LOCALAPPDATA\Android\Sdk"
+    }
+}
 function Invoke-BuildTool {
     param([string]$Program, [string[]]$Arguments)
     & $Program @Arguments
@@ -57,7 +65,7 @@ try {
     }
 } finally { $apkArchive.Dispose() }
 Invoke-BuildTool (Join-Path $tools 'zipalign.exe') @('-f','4',$raw,$aligned)
-$secure = Get-Content -Raw -LiteralPath $secret | ConvertTo-SecureString
+$secure = (Get-Content -Raw -LiteralPath $secret).Trim() | ConvertTo-SecureString
 $handle = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 $signed = Join-Path $build 'signed.apk'
 try {
@@ -71,3 +79,5 @@ Invoke-BuildTool (Join-Path $tools 'apksigner.bat') @('verify','--verbose','--pr
 $published = Join-Path $dist 'NocturneTV.apk'
 Copy-Item -LiteralPath $signed -Destination $published -Force
 Get-FileHash -LiteralPath $published -Algorithm SHA256
+
+
