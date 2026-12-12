@@ -117,6 +117,12 @@ public final class MainActivity extends Activity {
     private FocusBackdrop backdrop;
     private ScrollView pageScroll;
     private EclipseSky eclipseSky;
+    private ZenithField zenithField;
+    private View zenithStage;
+    private TextView zenithTitle;
+    private TextView zenithPosition;
+    private List<App> zenithApps;
+    private boolean zenithEntered;
     private TextView eclipseTitle;
     private TextView focusedTitle;
     private Jellyfin.Item featuredItem;
@@ -199,6 +205,11 @@ public final class MainActivity extends Activity {
         handleUpdateIntent(intent);
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (!"home".equals(page)) render("home", homeFocus);
+            if (zenithStage != null && !lowEffects()) {
+                zenithStage.animate().cancel();
+                zenithStage.setAlpha(.88f);
+                zenithStage.animate().alpha(1f).setDuration(170).start();
+            }
             scheduleAmbient();
         }
     }
@@ -332,7 +343,7 @@ public final class MainActivity extends Activity {
         jellyfin.load(result -> {
             if (isDestroyed()) return;
             feed = result;
-            if ("home".equals(page) && (!"eclipse".equals(preset())
+            if ("home".equals(page) && (!("eclipse".equals(preset()) || "zenith".equals(preset()))
                     || profile.enabled("eclipseMedia", false) || !search.isEmpty())) render("home", currentFocus());
         });
     }
@@ -350,7 +361,7 @@ public final class MainActivity extends Activity {
     private String t(String english, String hebrew) { return rtl() ? hebrew : english; }
     private boolean safe() { return profile.safeMode(); }
     private String preset() {
-        return previewPreset == null ? profile.get("preset", "eclipse") : previewPreset;
+        return previewPreset == null ? profile.get("preset", "zenith") : previewPreset;
     }
 
     private boolean lowEffects() {
@@ -412,6 +423,11 @@ public final class MainActivity extends Activity {
         focusApps.clear();
         eclipseSky = null;
         eclipseTitle = null;
+        zenithField = null;
+        zenithStage = null;
+        zenithTitle = null;
+        zenithPosition = null;
+        zenithApps = null;
         focusTargets.clear();
 
         if ("ambient".equals(target)) {
@@ -422,7 +438,16 @@ public final class MainActivity extends Activity {
         LinearLayout root = vertical();
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(BACKGROUND);
-        if ("home".equals(target) && search.isEmpty() && "eclipse".equals(preset()) && !safe()) {
+        if ("home".equals(target) && search.isEmpty() && "zenith".equals(preset()) && !safe()) {
+            frame.setBackgroundColor(0xff12110e);
+            String wallpaper = profile.get("wallpaper", "aurora");
+            if ("local".equals(wallpaper)) showLocalWallpaper(frame);
+            else if (!"solid".equals(wallpaper)) {
+                zenithField = new ZenithField(this, zenithLight(null));
+                zenithField.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+                frame.addView(zenithField, new FrameLayout.LayoutParams(-1, -1));
+            }
+        } else if ("home".equals(target) && search.isEmpty() && "eclipse".equals(preset()) && !safe()) {
             String wallpaper = profile.get("wallpaper", "aurora");
             if ("local".equals(wallpaper)) showLocalWallpaper(frame);
             else if (!"solid".equals(wallpaper)) {
@@ -562,11 +587,19 @@ public final class MainActivity extends Activity {
     }
 
     private void addNav(LinearLayout row, String id, String label, Runnable click) {
-        TextView button = text(label, 13, id.equals(page) ? accent() : WHITE, true);
+        boolean zenith = "zenith".equals(preset());
+        int color = zenith ? id.equals(page) ? 0xffe5c792 : 0xffe9deca : id.equals(page) ? accent() : WHITE;
+        TextView button = text(label, 13, color, true);
         button.setGravity(Gravity.CENTER);
         button.setSingleLine(true);
         button.setPadding(dp(13), 0, dp(13), 0);
         focusable(button, "nav:" + id, id.equals(page) ? 0xff20283b : 0xff0d121d, 20, false, click);
+        if (zenith) {
+            StateListDrawable navState = new StateListDrawable();
+            navState.addState(new int[]{android.R.attr.state_focused}, shape(0xff534934, 3));
+            navState.addState(new int[]{}, shape(id.equals(page) ? 0x402e271a : Color.TRANSPARENT, 3));
+            button.setBackground(navState);
+        }
         LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-2, dp(36));
         layout.setMarginStart(dp(5));
         row.addView(button, layout);
@@ -614,7 +647,9 @@ public final class MainActivity extends Activity {
         List<String> hidden = profile.list("hiddenRows");
         boolean classic = "classic".equals(preset());
         boolean minimal = "minimal".equals(preset());
-        if (profile.enabled("hero", true) && !classic) {
+        boolean zenith = "zenith".equals(preset());
+        if (zenith) renderZenith(visible, hidden);
+        else if (profile.enabled("hero", true) && !classic) {
             if ("eclipse".equals(preset())) renderEclipseStage();
             else renderHero();
         }
@@ -625,8 +660,9 @@ public final class MainActivity extends Activity {
         }
         for (String row : order) {
             if (hidden.contains(row)) continue;
-            if ("eclipse".equals(preset()) && !profile.enabled("eclipseMedia", false)
+            if ((zenith || "eclipse".equals(preset())) && !profile.enabled("eclipseMedia", false)
                     && Arrays.asList("resume", "next", "movies", "shows").contains(row)) continue;
+            if (zenith && "favorites".equals(row) && profile.list("favorites").size() <= 6) continue;
             if (minimal && Arrays.asList("resume", "next", "movies", "shows").contains(row)) continue;
             switch (row) {
                 case "favorites":
@@ -728,6 +764,135 @@ public final class MainActivity extends Activity {
             if (line.getChildCount() > 0) stage.addView(line);
         }
         body.addView(stage, new LinearLayout.LayoutParams(-1, dp(252)));
+    }
+
+    private void renderZenith(List<App> visible, List<String> hidden) {
+        List<App> pinned = hidden.contains("favorites") ? new ArrayList<>()
+                : namedApps(profile.list("favorites"), false);
+        List<App> source = pinned.isEmpty() && !hidden.contains("apps") ? visible : pinned;
+        if (source.isEmpty()) return;
+        zenithApps = new ArrayList<>(source.subList(0, Math.min(6, source.size())));
+        LinearLayout stage = horizontal();
+        zenithStage = stage;
+        stage.setGravity(Gravity.CENTER_VERTICAL);
+        stage.setClipChildren(false);
+        stage.setPaddingRelative(dp(8), dp(12), dp(6), dp(8));
+        LinearLayout editorial = vertical();
+        editorial.setGravity(Gravity.CENTER_VERTICAL);
+        editorial.setPaddingRelative(0, 0, dp(32), 0);
+        zenithPosition = text("", 12, 0xffd8bc91, true);
+        zenithPosition.setLetterSpacing(.14f);
+        zenithPosition.setTextDirection(View.TEXT_DIRECTION_LTR);
+        zenithPosition.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        editorial.addView(zenithPosition);
+        zenithTitle = text(zenithApps.get(0).label, 63, 0xfff4e9d0, false);
+        zenithTitle.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        zenithTitle.setMaxLines(2);
+        zenithTitle.setEllipsize(TextUtils.TruncateAt.END);
+        zenithTitle.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        LinearLayout.LayoutParams headline = new LinearLayout.LayoutParams(-1, -2);
+        headline.topMargin = dp(13);
+        headline.bottomMargin = dp(15);
+        editorial.addView(zenithTitle, headline);
+        TextView hint = text(t("Select to open · Hold for options", "בחירה לפתיחה · לחיצה ממושכת לאפשרויות"),
+                14, 0xffc8bba2, false);
+        hint.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        editorial.addView(hint);
+        if (profile.enabled("clock", true)) {
+            clock = text("", 17, 0xffd8bc91, false);
+            clock.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            clock.setPaddingRelative(0, dp(27), 0, 0);
+            editorial.addView(clock);
+        }
+        stage.addView(editorial, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout rail = vertical();
+        rail.setClipChildren(false);
+        stage.addView(rail, new LinearLayout.LayoutParams(dp(253), -2));
+        for (App app : zenithApps) {
+            LinearLayout tile = horizontal();
+            tile.setGravity(Gravity.CENTER_VERTICAL);
+            tile.setPaddingRelative(dp(9), dp(4), dp(13), dp(4));
+            ImageView art = new ImageView(this);
+            art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Drawable sourceArt = app.banner == null ? app.icon : app.banner;
+            art.setImageDrawable(sourceArt == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(sourceArt));
+            tile.addView(art, new LinearLayout.LayoutParams(dp(58), dp(33)));
+            TextView label = text(app.label, 14, 0xfff0e5d0, true);
+            label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            colorZenithLabel(label, false);
+            LinearLayout.LayoutParams labelSize = new LinearLayout.LayoutParams(0, -1, 1);
+            labelSize.setMarginStart(dp(13));
+            tile.addView(label, labelSize);
+            String id = "app:zenith:" + app.id;
+            focusApps.put(id, app);
+            focusable(tile, id, 0xff1e1b17, 3, false, () -> launchApp(app));
+            tile.setBackground(zenithRailSurface());
+            View.OnFocusChangeListener previous = tile.getOnFocusChangeListener();
+            tile.setOnFocusChangeListener((view, focused) -> {
+                previous.onFocusChange(view, focused);
+                colorZenithLabel(label, focused);
+                view.animate().cancel();
+                float position = focused ? dp(rtl() ? 8 : -8) : 0f;
+                if (lowEffects()) view.setTranslationX(position);
+                else view.animate().translationX(position).setDuration(145).start();
+            });
+            tile.setContentDescription(app.label);
+            tile.setOnLongClickListener(view -> {
+                appMenu(pinned.isEmpty() ? "apps" : "favorites", app, id);
+                return true;
+            });
+            LinearLayout.LayoutParams rowSize = new LinearLayout.LayoutParams(-1, dp(45));
+            rowSize.bottomMargin = dp(6);
+            rail.addView(tile, rowSize);
+        }
+        setZenithFocus(zenithApps.get(0), false);
+        body.addView(stage, new LinearLayout.LayoutParams(-1, dp(399)));
+        if (!zenithEntered && !lowEffects()) {
+            zenithEntered = true;
+            editorial.setAlpha(0f);
+            editorial.setTranslationX(dp(rtl() ? 20 : -20));
+            editorial.animate().alpha(1f).translationX(0f).setDuration(290).start();
+        }
+    }
+
+    private void colorZenithLabel(TextView label, boolean focused) {
+        label.setTextColor(focused ? 0xff211a12 : 0xfff0e5d0);
+    }
+
+    private StateListDrawable zenithRailSurface() {
+        StateListDrawable state = new StateListDrawable();
+        state.addState(new int[]{android.R.attr.state_focused}, shape(0xffe9dbbf, 3));
+        state.addState(new int[]{}, shape(0xff1e1b17, 3));
+        return state;
+    }
+
+    private int zenithLight(App app) {
+        if (app == null) return 0xff473526;
+        switch (app.id) {
+            case "com.netflix.ninja": return 0xff5a2d22;
+            case "com.spotify.tv.android": return 0xff264931;
+            case "org.jellyfin.androidtv": return 0xff3a3e54;
+            case "il.co.partnertv.atv": return 0xff234438;
+            default: return 0xff473526;
+        }
+    }
+
+    private void setZenithFocus(App app, boolean animation) {
+        if (zenithTitle == null || zenithApps == null) return;
+        int position = zenithApps.indexOf(app);
+        if (position < 0) return;
+        zenithPosition.setText("0" + (position + 1) + " / 0" + zenithApps.size());
+        if (!app.label.contentEquals(zenithTitle.getText())) {
+            zenithTitle.animate().cancel();
+            zenithTitle.setText(app.label);
+            if (animation && !lowEffects()) {
+                zenithTitle.setAlpha(.52f);
+                zenithTitle.animate().alpha(1f).setDuration(155).start();
+            } else zenithTitle.setAlpha(1f);
+        }
+        if (zenithField != null) zenithField.light(zenithLight(app));
     }
 
     private int eclipseLight(App app) {
@@ -1261,7 +1426,8 @@ public final class MainActivity extends Activity {
         LinearLayout panel = vertical();
         panel.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         panel.setPaddingRelative(dp(24), dp(22), dp(24), dp(22));
-        panel.setBackground(shape(0xff121c2c, 24));
+        boolean zenith = "zenith".equals(preset());
+        panel.setBackground(shape(zenith ? 0xff252017 : 0xff121c2c, zenith ? 8 : 24));
         panel.addView(text(t("Control center", "מרכז הבקרה"), 27, WHITE, true));
         TextView connection = text(network(), 13, SUBTLE, false);
         connection.setPadding(0, dp(2), 0, dp(13));
@@ -1293,7 +1459,7 @@ public final class MainActivity extends Activity {
             button.setPaddingRelative(dp(9), 0, dp(9), 0);
             int choice = i;
             String id = "panel:" + i;
-            focusable(button, id, 0xff23334a, 14, false, () -> {
+            focusable(button, id, zenith ? 0xff3b3223 : 0xff23334a, zenith ? 4 : 14, false, () -> {
                 dialog.dismiss();
                 actions.get(choice).run();
             });
@@ -1515,8 +1681,9 @@ public final class MainActivity extends Activity {
             split.addView(preview, previewSize);
         }
         action(t("Preview a Home layout", "תצוגה מקדימה של סגנון מסך הבית"), "appearance:preset", () -> {
-            String[] values = {"eclipse", "cinematic", "minimal", "classic", "media"};
-            String[] labels = {t("Eclipse · App dock and ambient lighting", "אקליפס · אפליקציות ותאורת אווירה"),
+            String[] values = {"zenith", "eclipse", "cinematic", "minimal", "classic", "media"};
+            String[] labels = {t("Zenith · Vertical app rail", "זנית · סרגל אפליקציות אנכי"),
+                    t("Eclipse · App dock and ambient lighting", "אקליפס · אפליקציות ותאורת אווירה"),
                     t("Cinematic · Artwork and app shelves", "קולנועי · רקע ומדפים"),
                     t("Minimal · Clock and favorite apps", "מינימלי · שעון ומועדפים"),
                     t("Classic · Application grid", "קלאסי · רשת אפליקציות"),
@@ -2157,10 +2324,16 @@ public final class MainActivity extends Activity {
     private void renderAmbient() {
         FrameLayout canvas = new FrameLayout(this);
         canvas.setBackgroundColor(Color.BLACK);
+        boolean zenith = "zenith".equals(preset());
+        if (zenith) {
+            ZenithField field = new ZenithField(this, 0xff292218);
+            field.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            canvas.addView(field, new FrameLayout.LayoutParams(-1, -1));
+        }
         LinearLayout panel = vertical();
         panel.setGravity(Gravity.CENTER);
-        clock = text("", 52, 0xff798aa2, false);
-        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        clock = text("", zenith ? 88 : 52, zenith ? 0xffc4ad83 : 0xff798aa2, false);
+        clock.setTypeface(Typeface.create(zenith ? "serif" : "sans-serif-light", Typeface.NORMAL));
         panel.addView(clock);
         TextView exit = text(t("Press any key to return", "לחזרה יש ללחוץ על מקש כלשהו"), 13, 0xff68778c, false);
         panel.addView(exit);
@@ -2264,6 +2437,7 @@ public final class MainActivity extends Activity {
             if (focused && "home".equals(page) && !id.startsWith("panel:")) {
                 homeFocus = id;
                 App app = focusApps.get(id);
+                if (app != null) setZenithFocus(app, true);
                 if (app != null && eclipseTitle != null) {
                     if (!app.label.contentEquals(eclipseTitle.getText())) {
                         eclipseTitle.animate().cancel();
@@ -2345,8 +2519,26 @@ public final class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setItems(labels.toArray(new String[0]),
                 (window, index) -> actions.get(index).run()).setNegativeButton(t("Cancel", "ביטול"), null).create();
         dialog.setOnShowListener(window -> {
-            dialog.getWindow().getDecorView().setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            dialog.getListView().setSelector(shape(blend(0xff22334b, accent(), .23f), 6));
+            android.view.Window surface = dialog.getWindow();
+            if (surface == null) return;
+            View decor = surface.getDecorView();
+            decor.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            if ("zenith".equals(preset()) && "home".equals(page)) {
+                surface.setBackgroundDrawable(shape(0xff272015, 8));
+                surface.setLayout(dp(385), -2);
+                surface.setGravity(Gravity.CENTER_VERTICAL | (rtl() ? Gravity.LEFT : Gravity.RIGHT));
+                WindowManager.LayoutParams attributes = surface.getAttributes();
+                attributes.x = dp(38);
+                surface.setAttributes(attributes);
+                dialog.getListView().setSelector(shape(0xff625036, 3));
+                if (!lowEffects()) {
+                    decor.setAlpha(0f);
+                    decor.setTranslationX(dp(rtl() ? -15 : 15));
+                    decor.animate().alpha(1f).translationX(0f).setDuration(170).start();
+                }
+            } else {
+                dialog.getListView().setSelector(shape(blend(0xff22334b, accent(), .23f), 6));
+            }
         });
         dialog.show();
     }
