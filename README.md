@@ -55,3 +55,7 @@ The audit and recovery tools are in [device](device/README.md). Sanitized report
 
 
 
+
+## Nocturne 2.0
+
+The [2.0 device-build report](reports/nocturne-2.0.md) covers layout previews, local artwork, TV verification, and rendering measurements.
