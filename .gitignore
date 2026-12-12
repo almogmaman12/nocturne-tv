@@ -6,3 +6,4 @@
 *.keystore
 *.dpapi
 *.apk
+/screenshots/

@@ -28,3 +28,21 @@ The initial pre-change capture had median Projectivy PSS of 112,928 KiB and incl
 
 The full local captures are in `work/comparison` at the workspace root. Each run contains raw samples, start timing, foreground checks, system PSS, process list, frame stats, and thermal data. [Original device baseline](../device/BASELINE.md) · [Reversible background restriction](optimization.md) · [Repeat the benchmark](../device/README.md)
 
+
+## Delivered build with Jellyfin connected
+
+A fourth capture used Nocturne **1.0.6** with the live Jellyfin library and loaded artwork. It used the same three-sample sequence, app activity and input pattern. Projectivy stayed installed.
+
+| Metric | Authenticated Nocturne |
+| --- | ---: |
+| Foreground launcher PSS median | 59,914 KiB (58.5 MiB) |
+| Available RAM median | 506,404 KiB |
+| Swap used median | 473,632 KiB |
+| CPU busy median | 22.20% |
+| Warm Jellyfin start median | 111 ms (3 runs) |
+| Hot Home return median | 128 ms (3 runs) |
+| Frame test | 2 janky frames / 11 rendered, p95 28 ms |
+
+The authenticated launcher used about 5.6 MiB less foreground PSS than Projectivy in the restricted configuration. This fourth run occurred later in the session with different resident apps and artwork activity. Its lower available RAM is a reason to treat the PSS measurement as a process result and avoid inferring a device-wide speedup. The final APK's first launch after its update was 484 ms, and a later force-stopped Home launch was 455 ms. In both cases Android classified the launch as cold.
+
+The authenticated raw capture is in `work/comparison/20261212T151422546Z-authenticated-nocturne/`.
