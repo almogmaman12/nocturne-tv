@@ -1,0 +1,73 @@
+param(
+    [string]$SdkRoot = "$env:LOCALAPPDATA\Android\Sdk",
+    [string]$JavaRoot = 'C:\Program Files\Android\Android Studio\jbr',
+    [string]$SigningDirectory = (Join-Path $PSScriptRoot '..\..\work\nocturne-signing'),
+    [int]$VersionCode = 0,
+    [string]$VersionName = '',
+    [switch]$InitializeSigning
+)
+$ErrorActionPreference = 'Stop'
+function Invoke-BuildTool {
+    param([string]$Program, [string[]]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program failed with exit code $LASTEXITCODE" }
+}
+$env:JAVA_HOME = $JavaRoot
+$env:Path = "$(Join-Path $JavaRoot 'bin');$env:Path"
+$tools = Join-Path $SdkRoot 'build-tools\34.0.0'
+$platform = Join-Path $SdkRoot 'platforms\android-34\android.jar'
+$source = Join-Path $PSScriptRoot 'app\src\main'
+$build = Join-Path $PSScriptRoot ('build\run-' + [Guid]::NewGuid().ToString('N'))
+$classes = Join-Path $build 'classes'
+$dex = Join-Path $build 'dex'
+$dist = Join-Path $PSScriptRoot 'dist'
+foreach ($path in @($classes, $dex, $dist)) { New-Item -ItemType Directory -Force -Path $path | Out-Null }
+$key = Join-Path $SigningDirectory 'nocturne.p12'
+$secret = Join-Path $SigningDirectory 'password.dpapi'
+if (!(Test-Path -LiteralPath $key) -and !(Test-Path -LiteralPath $secret)) {
+    if (!$InitializeSigning) { throw 'Signing identity unavailable. Use -InitializeSigning for a first build only.' }
+    New-Item -ItemType Directory -Force -Path $SigningDirectory | Out-Null
+    $password = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
+    ConvertTo-SecureString $password -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $secret
+    $env:NOCTURNE_KEY_PASSWORD = $password
+    try {
+        Invoke-BuildTool 'keytool.exe' @('-genkeypair','-alias','nocturne','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=Nocturne TV','-storetype','PKCS12','-keystore',$key,'-storepass:env','NOCTURNE_KEY_PASSWORD')
+    } finally { Remove-Item Env:NOCTURNE_KEY_PASSWORD }
+}
+if (!(Test-Path -LiteralPath $key) -or !(Test-Path -LiteralPath $secret)) { throw 'Incomplete signing identity. Restore both signing files from backup.' }
+$flat = Join-Path $build 'resources.zip'
+$raw = Join-Path $build 'raw.apk'
+$aligned = Join-Path $build 'aligned.apk'
+$aapt = Join-Path $tools 'aapt2.exe'
+Invoke-BuildTool $aapt @('compile','--dir',(Join-Path $source 'res'),'-o',$flat)
+$link = @('link','-I',$platform,'--manifest',(Join-Path $source 'AndroidManifest.xml'),'--java',$build,'-o',$raw,$flat)
+if ($VersionCode -gt 0) { $link += @('--version-code',[string]$VersionCode) }
+if ($VersionName) { $link += @('--version-name',$VersionName) }
+Invoke-BuildTool $aapt $link
+$sources = @(Get-ChildItem -LiteralPath (Join-Path $source 'java'),(Join-Path $build 'com') -Filter '*.java' -Recurse | ForEach-Object FullName)
+Invoke-BuildTool 'javac.exe' (@('--release','8','-encoding','UTF-8','-classpath',$platform,'-d',$classes) + $sources)
+$classesJar = Join-Path $build 'classes.jar'
+Invoke-BuildTool 'jar.exe' @('cf',$classesJar,'-C',$classes,'.')
+Invoke-BuildTool (Join-Path $tools 'd8.bat') @('--min-api','28','--lib',$platform,'--output',$dex,$classesJar)
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$apkArchive = [IO.Compression.ZipFile]::Open($raw, [IO.Compression.ZipArchiveMode]::Update)
+try {
+    foreach ($dexFile in Get-ChildItem -LiteralPath $dex -Filter '*.dex') {
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($apkArchive, $dexFile.FullName, $dexFile.Name) | Out-Null
+    }
+} finally { $apkArchive.Dispose() }
+Invoke-BuildTool (Join-Path $tools 'zipalign.exe') @('-f','4',$raw,$aligned)
+$secure = Get-Content -Raw -LiteralPath $secret | ConvertTo-SecureString
+$handle = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+$signed = Join-Path $build 'signed.apk'
+try {
+    $env:NOCTURNE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($handle)
+    Invoke-BuildTool (Join-Path $tools 'apksigner.bat') @('sign','--ks',$key,'--ks-key-alias','nocturne','--ks-pass','env:NOCTURNE_KEY_PASSWORD','--out',$signed,$aligned)
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($handle)
+    Remove-Item Env:NOCTURNE_KEY_PASSWORD
+}
+Invoke-BuildTool (Join-Path $tools 'apksigner.bat') @('verify','--verbose','--print-certs',$signed)
+$published = Join-Path $dist 'NocturneTV.apk'
+Copy-Item -LiteralPath $signed -Destination $published -Force
+Get-FileHash -LiteralPath $published -Algorithm SHA256
