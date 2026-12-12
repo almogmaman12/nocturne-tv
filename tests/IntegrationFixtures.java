@@ -30,7 +30,9 @@ public final class IntegrationFixtures {
     private static void jellyfinRows() throws Exception {
         String[] paths = Jellyfin.feedPaths(ID);
         equal(4, paths.length);
-        check(paths[0].startsWith("Items/Resume?userId=" + ID));
+        check(paths[0].startsWith("UserItems/Resume?userId=" + ID));
+        check(Jellyfin.legacyResumePath(paths[0]).startsWith("Items/Resume?userId=" + ID));
+        equal("32c9fb1a-b098-4fad-9244-633bd15256ae", Jellyfin.clientItemId(ID));
         check(paths[1].contains("includeItemTypes=Movie"));
         check(paths[2].contains("includeItemTypes=Series&sortBy=DateCreated&sortOrder=Descending"));
         check(paths[3].startsWith("Shows/NextUp?userId=" + ID));

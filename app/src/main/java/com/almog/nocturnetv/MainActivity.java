@@ -40,6 +40,7 @@ import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.util.AtomicFile;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -57,6 +58,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -505,7 +510,7 @@ public final class MainActivity extends Activity {
                         note(t("Loading your library…", "טוען את הספרייה…"));
                     } else if (feed != null) {
                         if (feed.offline) {
-                            rowHeader(t("Library offline", "הספרייה לא מחוברת"));
+                            rowHeader(t("Library refresh incomplete", "רענון הספרייה טרם הושלם"));
                             note(t("Saved items are shown when available.", "פריטים שמורים מוצגים כשאפשר."));
                         }
                         addMediaRow(row, rowTitle(row), feed.resume);
@@ -1450,6 +1455,55 @@ public final class MainActivity extends Activity {
             }
             confirmImport(backup);
         });
+        action(t("Export to PC transfer folder", "ייצוא לתיקיית העברה למחשב"),
+                "transfer:pcExport", () -> pcTransfer(true));
+        action(t("Import from PC transfer folder", "ייבוא מתיקיית העברה מהמחשב"),
+                "transfer:pcImport", () -> pcTransfer(false));
+    }
+
+    private void pcTransfer(boolean export) {
+        String snapshot = export ? profile.json() : null;
+        worker.execute(() -> {
+            try {
+                File directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (directory == null) throw new IOException("Transfer folder unavailable");
+                AtomicFile file = new AtomicFile(new File(directory, "nocturne-settings.json"));
+                if (export) {
+                    FileOutputStream output = file.startWrite();
+                    try {
+                        output.write(snapshot.getBytes(StandardCharsets.UTF_8));
+                        file.finishWrite(output);
+                    } catch (IOException failure) {
+                        file.failWrite(output);
+                        throw failure;
+                    }
+                    handler.post(() -> {
+                        if (isDestroyed() || isFinishing()) return;
+                        alert(t("Settings exported", "ההגדרות יוצאו"),
+                                "Android/data/" + getPackageName() + "/files/Download/nocturne-settings.json");
+                    });
+                } else {
+                    String imported = readSettings(file.openRead());
+                    handler.post(() -> confirmImport(imported));
+                }
+            } catch (IOException | SecurityException failure) {
+                handler.post(() -> toast(t("Could not open the PC transfer file.", "לא ניתן לפתוח את קובץ ההעברה למחשב.")));
+            }
+        });
+    }
+
+    private static String readSettings(InputStream input) throws IOException {
+        if (input == null) throw new IOException("Empty stream");
+        StringBuilder value = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            char[] buffer = new char[2048];
+            int count;
+            while ((count = reader.read(buffer)) != -1) {
+                if (value.length() + count > Profile.MAX_SIZE) throw new IOException("Settings file too large");
+                value.append(buffer, 0, count);
+            }
+        }
+        return value.toString();
     }
 
     private void openDocument(Intent intent, int request) {
@@ -1457,7 +1511,7 @@ public final class MainActivity extends Activity {
             startActivityForResult(intent, request);
         } catch (ActivityNotFoundException | SecurityException unavailable) {
             alert(t("File picker unavailable", "בורר הקבצים אינו זמין"),
-                    t("Use local backup on this firmware.", "בגרסת קושחה זו אפשר להשתמש בגיבוי מקומי."));
+                    t("Use local backup or the PC transfer folder.", "אפשר להשתמש בגיבוי מקומי או בתיקיית העברה מהמחשב."));
         }
     }
 
@@ -1477,25 +1531,16 @@ public final class MainActivity extends Activity {
                     if (output == null) throw new java.io.IOException("Empty stream");
                     output.write(snapshot.getBytes(StandardCharsets.UTF_8));
                     handler.post(() -> toast(t("Settings exported.", "ההגדרות יוצאו.")));
-                } catch (java.io.IOException | SecurityException failure) {
+                } catch (IOException | SecurityException failure) {
                     handler.post(() -> toast(t("Could not export settings.", "לא ניתן לייצא הגדרות.")));
                 }
             });
         } else if (request == IMPORT) {
             worker.execute(() -> {
-                try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
-                    if (input == null) throw new java.io.IOException("Empty stream");
-                    StringBuilder value = new StringBuilder();
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-                        char[] buffer = new char[2048];
-                        int count;
-                        while ((count = reader.read(buffer)) != -1) {
-                            if (value.length() + count > Profile.MAX_SIZE) throw new java.io.IOException("Settings file too large");
-                            value.append(buffer, 0, count);
-                        }
-                    }
-                    handler.post(() -> confirmImport(value.toString()));
-                } catch (java.io.IOException | SecurityException failure) {
+                try {
+                    String imported = readSettings(getContentResolver().openInputStream(uri));
+                    handler.post(() -> confirmImport(imported));
+                } catch (IOException | SecurityException failure) {
                     handler.post(() -> toast(t("Could not read settings file.", "לא ניתן לקרוא את קובץ ההגדרות.")));
                 }
             });

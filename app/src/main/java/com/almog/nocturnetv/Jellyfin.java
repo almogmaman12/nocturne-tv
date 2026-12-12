@@ -352,9 +352,10 @@ public final class Jellyfin implements AutoCloseable {
                     result = refresh(current);
                 }
             } catch (Exception e) {
+                android.util.Log.w("NocturneJellyfin", "Library session unavailable: " + e.getClass().getSimpleName());
+                offline = true;
                 result = new Feed(null, true, "");
             }
-            offline = result.offline;
             Feed ready = result;
             onMain(() -> {
                 unavailableArtwork.clear();
@@ -366,22 +367,34 @@ public final class Jellyfin implements AutoCloseable {
     private Feed refresh(Session current) {
         JSONObject rows = cached(current.scope);
         boolean usedCache = false;
+        int refreshedSections = 0;
         String[] sections = {"resume", "movies", "shows", "nextUp"};
         String[] paths = feedPaths(current.userId);
         for (int index = 0; index < paths.length; index++) {
             try {
-                String response = request(current.server, paths[index], current.token, null);
+                String response;
+                try {
+                    response = request(current.server, paths[index], current.token, null);
+                } catch (IntegrationSupport.HttpStatus failure) {
+                    if (index != 0 || (failure.status != 400 && failure.status != 404)) throw failure;
+                    response = request(current.server, legacyResumePath(paths[0]), current.token, null);
+                }
                 rows.put(sections[index], parseItems(response, current.scope));
+                refreshedSections++;
             } catch (IntegrationSupport.HttpStatus e) {
+                android.util.Log.w("NocturneJellyfin", "Library section " + sections[index] + " returned HTTP " + e.status);
                 usedCache = true;
                 if (e.status == 401 || e.status == 403) break;
             } catch (IOException e) {
+                android.util.Log.w("NocturneJellyfin", "Library transport unavailable: " + e.getClass().getSimpleName());
                 usedCache = true;
                 break;
             } catch (JSONException e) {
+                android.util.Log.w("NocturneJellyfin", "Library section " + sections[index] + " returned unreadable data");
                 usedCache = true;
             }
         }
+        offline = refreshedSections == 0;
         persist(current.scope, rows);
         return new Feed(rows, usedCache, current.scope);
     }
@@ -391,11 +404,15 @@ public final class Jellyfin implements AutoCloseable {
                 + "&limit=" + ROW_LIMIT + "&fields=Overview&enableImages=true"
                 + "&enableUserData=true&imageTypeLimit=1";
         return new String[] {
-                "Items/Resume" + query + "&mediaTypes=Video",
+                "UserItems/Resume" + query + "&mediaTypes=Video",
                 "Items/Latest" + query + "&includeItemTypes=Movie&groupItems=false",
                 "Items" + query + "&recursive=true&includeItemTypes=Series&sortBy=DateCreated&sortOrder=Descending",
                 "Shows/NextUp" + query + "&enableResumable=false"
         };
+    }
+
+    static String legacyResumePath(String path) {
+        return "Items/Resume" + path.substring(path.indexOf('?'));
     }
 
     static JSONArray parseItems(String response, String scope) throws JSONException {
@@ -571,7 +588,7 @@ public final class Jellyfin implements AutoCloseable {
         try {
             ActivityInfo details = activity.getPackageManager().getActivityInfo(startup, 0);
             if (details.exported && details.enabled) {
-                Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(item.id));
+                Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(clientItemId(item.id)));
                 view.setComponent(startup);
                 view.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
                 activity.startActivity(view);
@@ -588,6 +605,12 @@ public final class Jellyfin implements AutoCloseable {
             } catch (ActivityNotFoundException | SecurityException ignored) {}
         }
         toast("The official Jellyfin TV app is unavailable.", "אפליקציית Jellyfin ל־TV אינה זמינה.");
+    }
+
+    static String clientItemId(String id) {
+        if (id.length() != 32) return id;
+        return id.substring(0, 8) + "-" + id.substring(8, 12) + "-" + id.substring(12, 16)
+                + "-" + id.substring(16, 20) + "-" + id.substring(20);
     }
 
     private String request(String server, String path, String token, JSONObject body) throws IOException {

@@ -39,6 +39,16 @@ The launcher runs independently of the PC. Its update checker accepts an explici
 
 Keep a local copy of the previous APK and export launcher settings before a major update. Android generally rejects signed downgrades. Restoring an older version may require reinstalling and importing settings, so preserve access to both the configuration export and the prior APK.
 
+## Export and restore launcher settings
+
+**Settings → Backup and restore** offers an in-app backup and portable profile files. If the TV has no document picker, select **Export to PC transfer folder**, then copy the file using the paired PC. To restore, push the file back and select **Import from PC transfer folder**. The profile contains layout and appearance preferences. Integration tokens and server settings remain in the app's private storage.
+
+```powershell
+$profileOnTv = '/sdcard/Android/data/com.almog.nocturnetv/files/Download/nocturne-settings.json'
+adb -s $tv pull $profileOnTv .\nocturne-settings.json
+adb -s $tv push .\nocturne-settings.json $profileOnTv
+```
+
 ## Device evidence
 
 The audit and recovery tools are in [device](device/README.md). Sanitized reports are under `reports`. Raw diagnostics stay in the workspace `work` directory because Android dumps can contain account identifiers, network details, and application logs.

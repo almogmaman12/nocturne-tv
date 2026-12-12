@@ -1,6 +1,6 @@
 # GO710FR launcher performance comparison
 
-All measurements come from the GO710FR over its paired ADB connection on December 12, 2026. The first two runs used Projectivy as Home. The third used Nocturne 1.0.2 as Home. Nocturne 1.0.3, the delivered build, changes dialog button localization and uses the same home rendering code. Projectivy was restored after the comparisons.
+All measurements come from the GO710FR over its paired ADB connection on December 12, 2026. The first two runs used Projectivy as Home. The third used Nocturne 1.0.2 as Home. These three runs were captured before the live Jellyfin account was connected. Projectivy was restored after the comparisons.
 
 | Measured result | Original, Projectivy | Restricted, Projectivy | Restricted, Nocturne |
 |---|---:|---:|---:|
@@ -18,7 +18,7 @@ All measurements come from the GO710FR over its paired ADB connection on Decembe
 
 Nocturne's foreground PSS was **8,460 KiB (8.3 MiB, 12.9%) lower** than Projectivy with the same background restriction. Its hot return took 44 ms longer in these runs. Available RAM, swap use and page movement varied with resident apps and cache state. The measured restriction applies to one Speed Test TV background policy. The comparison establishes neither a system-wide RAM gain nor a causal reduction in CPU use.
 
-The fresh Nocturne 1.0.0 install reached Android's displayed-activity measurement in 766 ms. The delivered 1.0.3 build's post-update cold process reached it in 468 ms. These launches had different cache and install states. The already-visible launcher samples returned zero milliseconds and were excluded as warm/cold results. The original Jellyfin cold app launch was 601 ms, with no matched cold sample in the other conditions. App start timing ends at Android's activity measurement and excludes account login, first video frame, and rebuffering.
+The fresh Nocturne 1.0.0 install reached Android's displayed-activity measurement in 766 ms. The 1.0.3 build's post-update cold process reached it in 468 ms. These launches had different cache and install states. The already-visible launcher samples returned zero milliseconds and were excluded as warm/cold results. The original Jellyfin cold app launch was 601 ms, with no matched cold sample in the other conditions. App start timing ends at Android's activity measurement and excludes account login, first video frame, and rebuffering.
 
 ## Method and limits
 
@@ -27,3 +27,4 @@ Each condition used three foreground memory samples spaced by six seconds, with 
 The initial pre-change capture had median Projectivy PSS of 112,928 KiB and included a different wallpaper/content/cache state. The matched harness figures above are preferable for this comparison. Firmware denied direct pressure-stall and swap device files, so the audit used available RAM, swap totals, page counters, and Android exit history to characterize pressure.
 
 The full local captures are in `work/comparison` at the workspace root. Each run contains raw samples, start timing, foreground checks, system PSS, process list, frame stats, and thermal data. [Original device baseline](../device/BASELINE.md) · [Reversible background restriction](optimization.md) · [Repeat the benchmark](../device/README.md)
+

@@ -26,4 +26,5 @@ The release and asset requests use the official [GitHub Releases API](https://do
 
 On Windows, run `powershell -ExecutionPolicy Bypass -File .\tests\Test-Integrations.ps1` from the repository. If needed, pass an existing `org.json` JAR with `-JsonJar`. Android provides JSON support in the APK.
 
-The host fixtures cover Jellyfin URL validation, feed query construction, item and poster mapping, playback progress, cached row parsing, release metadata selection and asset redirect restrictions. Android Keystore, media rendering with a live account, account approval, GitHub asset download and the system installer require their respective TV and server environments for end-to-end verification.
+The host fixtures cover Jellyfin URL validation, feed query construction, item and poster mapping, playback progress, cached row parsing, release metadata selection and asset redirect restrictions. The real-TV test covered Quick Connect, encrypted session persistence across signed updates, all four live library rows, and artwork. Live GitHub asset download and its Android installer confirmation require a configured release source.
+
