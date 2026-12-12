@@ -19,3 +19,5 @@ The Zenith run used 32 paced Down/Up pairs for its vertical rail. Eclipse used L
 | Zenith final | 535 ms | 23 ms | 43 / 388 | 71,787 → 82,839 KiB |
 
 Final cold starts were 525, 535 and 640 ms. The median exceeded the Eclipse comparison, and jank increased even though p95 improved. This is a short capture, so the changes between runs are descriptive. Final video and screenshots were captured outside the benchmark. Installed version is 2.2.0, version code 13. Host integration fixtures and signing verification passed.
+
+The final remote check launched Partner TV and returned to Nocturne through Home. The local 8.75-second recording shows the focus-driven title and lighting changes, the rail-side context menu, and focus returning when the menu closes. The final APK SHA-256 is `68e0f80d1974208891e3bd361a5354bfb2ec73d1fd7daffdeea728757141abf9`.
