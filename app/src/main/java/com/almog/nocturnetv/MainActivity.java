@@ -854,8 +854,8 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle(app.label)
                 .setMultiChoiceItems(names.toArray(new String[0]), selected, (dialog, index, checked) -> selected[index] = checked)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (dialog, choice) -> {
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("OK", "אישור"), (dialog, choice) -> {
                     for (int index = 0; index < names.size(); index++) profile.categoryMembership(names.get(index), app.id, selected[index]);
                     render("home", focus);
                 }).show();
@@ -877,8 +877,8 @@ public final class MainActivity extends Activity {
         field.setText(current);
         holder.addView(field, new FrameLayout.LayoutParams(-1, -2));
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(holder)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (ignored, which) -> accept.accept(field.getText().toString().trim()))
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("OK", "אישור"), (ignored, which) -> accept.accept(field.getText().toString().trim()))
                 .create();
         field.setOnEditorActionListener((view, action, event) -> {
             if (action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -1139,15 +1139,15 @@ public final class MainActivity extends Activity {
                     }
                     new AlertDialog.Builder(this).setTitle(category)
                             .setMultiChoiceItems(labels, checked, (dialog, index, enabled) -> checked[index] = enabled)
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton(android.R.string.ok, (dialog, selectedButton) -> {
+                            .setNegativeButton(t("Cancel", "ביטול"), null)
+                            .setPositiveButton(t("OK", "אישור"), (dialog, selectedButton) -> {
                                 for (int index = 0; index < current.size(); index++) {
                                     profile.categoryMembership(category, current.get(index).id, checked[index]);
                                 }
                             }).show();
                 }, () -> new AlertDialog.Builder(this).setTitle(t("Remove this category?", "למחוק את הקטגוריה?"))
-                        .setMessage(category).setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                        .setMessage(category).setNegativeButton(t("Cancel", "ביטול"), null)
+                        .setPositiveButton(t("OK", "אישור"), (dialog, which) -> {
                             profile.removeCategory(category);
                             render("categories", "first:add");
                         }).show()));
@@ -1231,8 +1231,8 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle(t("Choose up to 3 shortcuts", "בחירת עד 3 קיצורים"))
                 .setMultiChoiceItems(labels, selected, (dialog, index, enabled) -> selected[index] = enabled)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (dialog, button) -> {
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("OK", "אישור"), (dialog, button) -> {
                     List<String> keys = new ArrayList<>();
                     for (int index = 0; index < selected.length; index++) if (selected[index]) keys.add(supported.get(index));
                     if (keys.size() > 3) {
@@ -1262,7 +1262,7 @@ public final class MainActivity extends Activity {
                     profile.set(key, values[choice]);
                     if ("language".equals(key)) scanApps();
                     render(page, id);
-                }).setNegativeButton(android.R.string.cancel, null).show());
+                }).setNegativeButton(t("Cancel", "ביטול"), null).show());
     }
 
     private void renderLauncher() {
@@ -1507,7 +1507,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(t("Restore launcher settings?", "לשחזר את הגדרות מסך הבית?"))
                 .setMessage(t("The selected backup will replace your current Nocturne layout.",
                         "הגיבוי שנבחר יחליף את הפריסה הנוכחית של Nocturne."))
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                .setNegativeButton(t("Cancel", "ביטול"), null).setPositiveButton(t("OK", "אישור"), (dialog, which) -> {
                     try {
                         profile.importJson(json);
                         event("Restored a settings file");
@@ -1746,12 +1746,12 @@ public final class MainActivity extends Activity {
 
     private void alert(String title, String message) {
         new AlertDialog.Builder(this).setTitle(title).setMessage(message)
-                .setPositiveButton(android.R.string.ok, null).show();
+                .setPositiveButton(t("OK", "אישור"), null).show();
     }
 
     private void menu(String title, List<String> labels, List<Runnable> actions) {
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setItems(labels.toArray(new String[0]),
-                (window, index) -> actions.get(index).run()).setNegativeButton(android.R.string.cancel, null).create();
+                (window, index) -> actions.get(index).run()).setNegativeButton(t("Cancel", "ביטול"), null).create();
         dialog.setOnShowListener(window -> {
             dialog.getWindow().getDecorView().setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
             dialog.getListView().setSelector(shape(blend(0xff22334b, accent(), .23f), 6));
