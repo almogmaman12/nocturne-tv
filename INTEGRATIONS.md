@@ -14,7 +14,7 @@ The integration follows the [Jellyfin library controller](https://github.com/jel
 
 ## GitHub Releases
 
-Update checking stays idle until you configure a release source. After you have a GitHub repository and have authorized uploading the launcher there, create a stable release and attach the signed APK as `nocturne-tv-<versionCode>.apk`. For example, a build with Android version code 2 goes in the release as `nocturne-tv-2.apk`. Use the same signing key and a higher version code for each update. Write the user-facing notes in the GitHub release body.
+The launcher checks `almogmaman12/nocturne-tv` by default. You can select a different release source in Settings. After you have a GitHub repository and have authorized uploading the launcher there, create a stable release and attach the signed APK as `nocturne-tv-<versionCode>.apk`. For example, a build with Android version code 2 goes in the release as `nocturne-tv-2.apk`. Use the same signing key and a higher version code for each update. Write the user-facing notes in the GitHub release body.
 
 On the TV, open **Settings → Launcher updates → Configure GitHub Releases** and enter `owner/repository`. For a private repository, use a fine-grained token with access to that repository and **Contents: Read-only**. Enter it directly on the TV. The token is encrypted in the app's private storage. **Reset** removes the release source and access token.
 
@@ -27,5 +27,6 @@ The release and asset requests use the official [GitHub Releases API](https://do
 On Windows, run `powershell -ExecutionPolicy Bypass -File .\tests\Test-Integrations.ps1` from the repository. If needed, pass an existing `org.json` JAR with `-JsonJar`. Android provides JSON support in the APK.
 
 The host fixtures cover Jellyfin URL validation, feed query construction, item and poster mapping, playback progress, cached row parsing, release metadata selection and asset redirect restrictions. The real-TV test covered Quick Connect, encrypted session persistence across signed updates, all four live library rows, artwork, and rendering from the cache during a timed Wi-Fi outage. Live GitHub asset download and its Android installer confirmation require a configured release source.
+
 
 

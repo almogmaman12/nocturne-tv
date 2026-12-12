@@ -453,7 +453,13 @@ public final class Jellyfin implements AutoCloseable {
     }
 
     public void setArtwork(ImageView view, Item item) {
-        String key = IntegrationSupport.digest(item.scope + "/" + item.imagePath);
+        setArtwork(view, item, false);
+    }
+
+    public void setArtwork(ImageView view, Item item, boolean spotlight) {
+        String path = spotlight ? item.imagePath.replace("maxWidth=480&maxHeight=320",
+                "maxWidth=1080&maxHeight=610") : item.imagePath;
+        String key = IntegrationSupport.digest(item.scope + "/" + path);
         view.setTag(key);
         view.setImageDrawable(null);
         if (closed || item.imagePath.isEmpty()) return;
@@ -473,7 +479,7 @@ public final class Jellyfin implements AutoCloseable {
         imageRequests.put(key, waiting);
         artwork.execute(() -> {
             Session source = session;
-            Bitmap result = imageFor(key, item, source);
+            Bitmap result = imageFor(key, item, source, path, spotlight ? 1080 : 640);
             onMain(() -> {
                 List<WeakReference<ImageView>> targets = imageRequests.remove(key);
                 if (source == null || source != session) return;
@@ -491,7 +497,7 @@ public final class Jellyfin implements AutoCloseable {
         });
     }
 
-    private Bitmap imageFor(String key, Item item, Session source) {
+    private Bitmap imageFor(String key, Item item, Session source, String path, int maxDimension) {
         if (source == null || !item.scope.equals(source.scope)) return null;
         File file = new File(artworkDirectory, key + ".image");
         try {
@@ -500,7 +506,7 @@ public final class Jellyfin implements AutoCloseable {
                 try (FileInputStream input = new FileInputStream(file)) {
                     prior = IntegrationSupport.read(input, ART_LIMIT);
                 }
-                Bitmap existing = decode(prior);
+                Bitmap existing = decode(prior, maxDimension);
                 if (existing != null) {
                     file.setLastModified(System.currentTimeMillis());
                     return existing;
@@ -508,14 +514,14 @@ public final class Jellyfin implements AutoCloseable {
                 file.delete();
             }
             if (offline) return null;
-            HttpURLConnection connection = open(source.server, item.imagePath, source.token, "image/*");
+            HttpURLConnection connection = open(source.server, path, source.token, "image/*");
             try {
                 IntegrationSupport.requireOk(connection);
                 byte[] data;
                 try (InputStream input = connection.getInputStream()) {
                     data = IntegrationSupport.read(input, ART_LIMIT);
                 }
-                Bitmap decoded = decode(data);
+                Bitmap decoded = decode(data, maxDimension);
                 if (decoded != null && source == session && !closed) cacheArtwork(file, data);
                 return decoded;
             } finally {
@@ -526,14 +532,14 @@ public final class Jellyfin implements AutoCloseable {
         }
     }
 
-    private static Bitmap decode(byte[] data) {
+    private static Bitmap decode(byte[] data, int maxDimension) {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, options);
         if (options.outWidth <= 0 || options.outHeight <= 0
                 || options.outWidth > 4096 || options.outHeight > 4096) return null;
         options.inSampleSize = 1;
-        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 640) {
+        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > maxDimension) {
             options.inSampleSize *= 2;
         }
         options.inJustDecodeBounds = false;

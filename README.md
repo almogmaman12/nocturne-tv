@@ -35,7 +35,7 @@ adb -s $tv shell cmd package resolve-activity --brief --user 0 -a android.intent
 
 ## Updates
 
-The launcher runs independently of the PC. Its update checker accepts an explicitly configured GitHub repository and checks release metadata. Release APKs must have a higher version code and be signed with the same key. Use the signing pipeline above, attach the APK as `nocturne-tv-<versionCode>.apk`, and provide release notes. The checker uses the GitHub asset SHA-256 digest. A private repository can use a read-only repository token configured directly on the TV. Users can verify the certificate and SHA-256 digest with the build tools and PowerShell commands above. No release repository is configured by default.
+The launcher runs independently of the PC. Its update checker accepts an explicitly configured GitHub repository and checks release metadata. Release APKs must have a higher version code and be signed with the same key. Use the signing pipeline above, attach the APK as `nocturne-tv-<versionCode>.apk`, and provide release notes. The checker uses the GitHub asset SHA-256 digest. A private repository can use a read-only repository token configured directly on the TV. Users can verify the certificate and SHA-256 digest with the build tools and PowerShell commands above. The built-in release repository is `almogmaman12/nocturne-tv`.
 
 Keep a local copy of the previous APK and export launcher settings before a major update. Android generally rejects signed downgrades. Restoring an older version may require reinstalling and importing settings, so preserve access to both the configuration export and the prior APK.
 
@@ -52,5 +52,6 @@ adb -s $tv push .\nocturne-settings.json $profileOnTv
 ## Device evidence
 
 The audit and recovery tools are in [device](device/README.md). Sanitized reports are under `reports`. Raw diagnostics stay in the workspace `work` directory because Android dumps can contain account identifiers, network details, and application logs.
+
 
 

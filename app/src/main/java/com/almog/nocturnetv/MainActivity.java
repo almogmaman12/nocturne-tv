@@ -371,7 +371,10 @@ public final class MainActivity extends Activity {
         }
 
         LinearLayout root = vertical();
-        root.setBackgroundColor(BACKGROUND);
+        root.setBackground("home".equals(target) && !lowEffects()
+                ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{blend(BACKGROUND, accent(), .085f), BACKGROUND, BACKGROUND})
+                : new android.graphics.drawable.ColorDrawable(BACKGROUND));
         root.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         root.addView(navBar());
         ScrollView scroll = new ScrollView(this);
@@ -469,7 +472,6 @@ public final class MainActivity extends Activity {
             addAppsRow("apps", rowTitle("apps"), new ArrayList<>(apps.values()), null);
             return;
         }
-        if (search.isEmpty() && profile.enabled("hero", true)) renderHero();
         if (!search.isEmpty()) {
             heading(t("Search results", "תוצאות חיפוש"), search);
             action(t("Clear search", "ניקוי חיפוש"), "first:clear", () -> {
@@ -489,6 +491,11 @@ public final class MainActivity extends Activity {
         }
         List<App> visible = visibleApps();
         List<String> hidden = profile.list("hiddenRows");
+        boolean showSpotlight = profile.enabled("hero", true);
+        if (showSpotlight && (hidden.contains("favorites") || !rows().get(0).equals("favorites"))) {
+            renderHero();
+            showSpotlight = false;
+        }
         for (String row : rows()) {
             if (hidden.contains(row)) continue;
             switch (row) {
@@ -496,6 +503,7 @@ public final class MainActivity extends Activity {
                     List<App> favorites = namedApps(profile.list("favorites"), false);
                     String empty = t("Hold Select on an app to add it to favorites.", "להוספה למועדפים, יש ללחוץ לחיצה ארוכה על אפליקציה.");
                     addAppsRow(row, rowTitle(row), favorites, appsLoaded ? empty : t("Loading applications…", "טוען אפליקציות…"));
+                    if (showSpotlight) renderHero();
                     break;
                 case "apps":
                     addAppsRow(row, rowTitle(row), visible, appsLoaded
@@ -564,7 +572,7 @@ public final class MainActivity extends Activity {
             artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
             artwork.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             hero.addView(artwork, new FrameLayout.LayoutParams(-1, -1, Gravity.END));
-            jellyfin.setArtwork(artwork, featured);
+            jellyfin.setArtwork(artwork, featured, true);
 
             View scrim = new View(this);
             scrim.setBackground(new GradientDrawable(rtl() ? GradientDrawable.Orientation.RIGHT_LEFT
@@ -579,7 +587,7 @@ public final class MainActivity extends Activity {
         date = text(dateString(), 13, accent(), true);
         date.setLetterSpacing(rtl() ? 0f : .07f);
         content.addView(date);
-        clock = text("", featured == null ? 54 : 47, WHITE, false);
+        clock = text("", featured == null ? 48 : 25, WHITE, false);
         clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         clock.setIncludeFontPadding(false);
         content.addView(clock);
@@ -588,13 +596,13 @@ public final class MainActivity extends Activity {
         }
         if (featured != null) {
             Jellyfin.Item item = featured;
-            TextView feature = text(item.title + (rtl() ? "  ‹" : "  ›"), 15, WHITE, true);
+            TextView feature = text(item.title + (rtl() ? "  ‹" : "  ›"), 29, WHITE, true);
             feature.setSingleLine(true);
             feature.setEllipsize(TextUtils.TruncateAt.END);
             feature.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             feature.setPaddingRelative(dp(10), 0, dp(10), 0);
-            focusable(feature, "hero:featured", 0xff26344b, 9, false, () -> jellyfin.show(item));
-            LinearLayout.LayoutParams featureLayout = new LinearLayout.LayoutParams(dp(275), dp(30));
+            focusable(feature, "hero:featured", 0xff161e30, 12, false, () -> jellyfin.show(item));
+            LinearLayout.LayoutParams featureLayout = new LinearLayout.LayoutParams(dp(310), dp(47));
             featureLayout.topMargin = dp(5);
             content.addView(feature, featureLayout);
         }
@@ -626,7 +634,9 @@ public final class MainActivity extends Activity {
             content.addView(shortcuts, line);
         }
         hero.addView(content, new FrameLayout.LayoutParams(-1, -1));
-        body.addView(hero, new LinearLayout.LayoutParams(-1, dp(featured == null ? 147 : 173)));
+        LinearLayout.LayoutParams spotlight = new LinearLayout.LayoutParams(-1, dp(featured == null ? 147 : 192));
+        spotlight.topMargin = dp(12);
+        body.addView(hero, spotlight);
     }
 
     private final class Aurora extends View {
@@ -752,6 +762,7 @@ public final class MainActivity extends Activity {
 
     private void addAppsRow(String row, String title, List<App> items, String empty) {
         if (items.isEmpty() && empty == null) return;
+        boolean dock = "favorites".equals(row);
         rowHeader(title);
         if (items.isEmpty()) {
             note(empty);
@@ -760,17 +771,17 @@ public final class MainActivity extends Activity {
         LinearLayout line = carousel();
         for (App app : items) {
             String id = "app:" + row + ":" + app.id;
-            int width = safe() ? 144 : tileWidth();
+            int width = safe() ? 144 : dock ? Math.min(118, tileWidth()) : tileWidth();
             LinearLayout tile = vertical();
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(8), dp(8), dp(8), dp(7));
             ImageView icon = new ImageView(this);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            icon.setBackground(shape(Color.TRANSPARENT, 7));
+            icon.setBackground(shape(dock ? 0xff1a2333 : Color.TRANSPARENT, dock ? 14 : 7));
             icon.setClipToOutline(true);
             icon.setImageDrawable(app.icon == null ? getDrawable(com.almog.nocturnetv.R.drawable.launcher_icon)
                     : cloneIcon(app.icon));
-            int iconSize = safe() ? 48 : iconSize();
+            int iconSize = safe() ? 48 : dock ? Math.min(48, iconSize()) : iconSize();
             tile.addView(icon, new LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)));
             TextView label = text(app.label, 13, WHITE, true);
             label.setSingleLine(true);
@@ -780,7 +791,8 @@ public final class MainActivity extends Activity {
             labelLayout.topMargin = dp(5);
             tile.addView(label, labelLayout);
             tile.setContentDescription(app.label);
-            focusable(tile, id, TILE_COLORS[Math.floorMod(app.id.hashCode(), TILE_COLORS.length)], 13, true, () -> launchApp(app));
+            int surface = dock ? 0xff111827 : TILE_COLORS[Math.floorMod(app.id.hashCode(), TILE_COLORS.length)];
+            focusable(tile, id, surface, dock ? 17 : 13, true, () -> launchApp(app));
             tile.setOnLongClickListener(view -> {
                 appMenu(row, app, id);
                 return true;

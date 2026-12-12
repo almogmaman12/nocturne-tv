@@ -51,6 +51,7 @@ public final class Updates implements AutoCloseable {
     private static final int NOTIFICATION_ID = 4082;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4067;
     private static final String CHANNEL = "launcher-updates";
+    private static final String DEFAULT_REPOSITORY = "almogmaman12/nocturne-tv";
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}");
     private static final Pattern APK_NAME = Pattern.compile("nocturne-tv-([1-9][0-9]{0,9})\\.apk");
 
@@ -78,7 +79,7 @@ public final class Updates implements AutoCloseable {
     }
 
     public void show() {
-        String repo = preferences.getString("repository", "");
+        String repo = preferences.getString("repository", DEFAULT_REPOSITORY);
         boolean auto = preferences.getBoolean("notify", false);
         String[] options = {
                 label("Check for updates", "בדיקת עדכונים"),
@@ -110,7 +111,7 @@ public final class Updates implements AutoCloseable {
 
     private void configure() {
         if (inProgress) return;
-        String oldRepository = preferences.getString("repository", "");
+        String oldRepository = preferences.getString("repository", DEFAULT_REPOSITORY);
         IntegrationSupport.Form form = new IntegrationSupport.Form(activity, useHebrew.getAsBoolean());
         EditText repository = form.field(label("GitHub owner/repository", "בעלים/מאגר ב־GitHub"), oldRepository,
                 InputType.TYPE_TEXT_VARIATION_URI);
@@ -155,7 +156,7 @@ public final class Updates implements AutoCloseable {
         inProgress = true;
         worker.execute(() -> {
             try {
-                String original = preferences.getString("repository", "");
+                String original = preferences.getString("repository", DEFAULT_REPOSITORY);
                 SharedPreferences.Editor changed = preferences.edit().putString("repository", source)
                         .remove("last-check").remove("notified-code");
                 if (!token.isEmpty()) changed.putString("token", IntegrationSupport.encrypt("updates:" + source, token));
@@ -204,7 +205,7 @@ public final class Updates implements AutoCloseable {
             install(ready);
             return;
         }
-        String repo = preferences.getString("repository", "");
+        String repo = preferences.getString("repository", DEFAULT_REPOSITORY);
         long elapsed = System.currentTimeMillis() - preferences.getLong("last-check", 0);
         if (validRepo(repo) && preferences.getBoolean("notify", false)
                 && (elapsed < 0 || elapsed >= CHECK_INTERVAL) && notificationsAllowed()) {
@@ -220,7 +221,7 @@ public final class Updates implements AutoCloseable {
 
     private void check(boolean manual) {
         if (inProgress || closed) return;
-        String repo = preferences.getString("repository", "");
+        String repo = preferences.getString("repository", DEFAULT_REPOSITORY);
         if (!validRepo(repo)) return;
         inProgress = true;
         if (manual) toast("Checking for launcher updates…", "מתבצעת בדיקת עדכונים…");
@@ -337,7 +338,7 @@ public final class Updates implements AutoCloseable {
     }
 
     private void download(Release release, String repo) {
-        if (inProgress || !repo.equals(preferences.getString("repository", ""))) return;
+        if (inProgress || !repo.equals(preferences.getString("repository", DEFAULT_REPOSITORY))) return;
         inProgress = true;
         toast("Downloading and verifying the update…", "העדכון יורד ועובר בדיקה…");
         worker.execute(() -> {
