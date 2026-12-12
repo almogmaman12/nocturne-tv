@@ -101,6 +101,7 @@ public final class MainActivity extends Activity {
     private final Map<String, App> apps = new LinkedHashMap<>();
     private final Map<String, View> focusTargets = new LinkedHashMap<>();
     private final Map<String, Jellyfin.Item> focusMedia = new HashMap<>();
+    private final Map<String, App> focusApps = new HashMap<>();
     private final List<String> diagnostics = new ArrayList<>();
     private final Runnable clockUpdate = this::updateClock;
     private final Runnable ambientTimer = this::showAmbient;
@@ -115,6 +116,8 @@ public final class MainActivity extends Activity {
     private Aurora heroArt;
     private FocusBackdrop backdrop;
     private ScrollView pageScroll;
+    private EclipseSky eclipseSky;
+    private TextView eclipseTitle;
     private TextView focusedTitle;
     private Jellyfin.Item featuredItem;
     private Jellyfin.Item previewItem;
@@ -329,7 +332,8 @@ public final class MainActivity extends Activity {
         jellyfin.load(result -> {
             if (isDestroyed()) return;
             feed = result;
-            if ("home".equals(page)) render("home", currentFocus());
+            if ("home".equals(page) && (!"eclipse".equals(preset())
+                    || profile.enabled("eclipseMedia", false) || !search.isEmpty())) render("home", currentFocus());
         });
     }
 
@@ -346,7 +350,7 @@ public final class MainActivity extends Activity {
     private String t(String english, String hebrew) { return rtl() ? hebrew : english; }
     private boolean safe() { return profile.safeMode(); }
     private String preset() {
-        return previewPreset == null ? profile.get("preset", "cinematic") : previewPreset;
+        return previewPreset == null ? profile.get("preset", "eclipse") : previewPreset;
     }
 
     private boolean lowEffects() {
@@ -405,6 +409,9 @@ public final class MainActivity extends Activity {
         featuredItem = null;
         previewItem = null;
         focusMedia.clear();
+        focusApps.clear();
+        eclipseSky = null;
+        eclipseTitle = null;
         focusTargets.clear();
 
         if ("ambient".equals(target)) {
@@ -415,7 +422,15 @@ public final class MainActivity extends Activity {
         LinearLayout root = vertical();
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(BACKGROUND);
-        if ("home".equals(target) && search.isEmpty() && !lowEffects()
+        if ("home".equals(target) && search.isEmpty() && "eclipse".equals(preset()) && !safe()) {
+            String wallpaper = profile.get("wallpaper", "aurora");
+            if ("local".equals(wallpaper)) showLocalWallpaper(frame);
+            else if (!"solid".equals(wallpaper)) {
+                eclipseSky = new EclipseSky(this, eclipseLight(null));
+                eclipseSky.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+                frame.addView(eclipseSky, new FrameLayout.LayoutParams(-1, -1));
+            }
+        } else if ("home".equals(target) && search.isEmpty() && !lowEffects()
                 && !"classic".equals(preset()) && !"solid".equals(profile.get("wallpaper", "aurora"))) {
             String wallpaper = profile.get("wallpaper", "aurora");
             heroArt = new Aurora(this, wallpaper);
@@ -599,7 +614,10 @@ public final class MainActivity extends Activity {
         List<String> hidden = profile.list("hiddenRows");
         boolean classic = "classic".equals(preset());
         boolean minimal = "minimal".equals(preset());
-        if (profile.enabled("hero", true) && !classic) renderHero();
+        if (profile.enabled("hero", true) && !classic) {
+            if ("eclipse".equals(preset())) renderEclipseStage();
+            else renderHero();
+        }
         List<String> order = rows();
         if ("media".equals(preset())) {
             List<String> mediaFirst = Arrays.asList("resume", "next", "movies", "shows");
@@ -607,6 +625,8 @@ public final class MainActivity extends Activity {
         }
         for (String row : order) {
             if (hidden.contains(row)) continue;
+            if ("eclipse".equals(preset()) && !profile.enabled("eclipseMedia", false)
+                    && Arrays.asList("resume", "next", "movies", "shows").contains(row)) continue;
             if (minimal && Arrays.asList("resume", "next", "movies", "shows").contains(row)) continue;
             switch (row) {
                 case "favorites":
@@ -620,6 +640,20 @@ public final class MainActivity extends Activity {
                     break;
                 case "recent":
                     addAppsRow(row, rowTitle(row), namedApps(profile.list("recents"), false), null);
+                    break;
+                case "module:network":
+                    action(t("Network", "רשת") + "  ·  " + network(), "first:module-network",
+                            () -> alert(t("Network", "רשת"), networkDetails()));
+                    sizeModule(row);
+                    break;
+                case "module:performance":
+                    action(t("Performance dashboard", "לוח ביצועים"), "first:module-performance",
+                            () -> render("dashboard", null));
+                    sizeModule(row);
+                    break;
+                case "module:ambient":
+                    action(t("Ambient preview", "תצוגת אווירה"), "first:module-ambient", this::showAmbient);
+                    sizeModule(row);
                     break;
                 case "resume":
                     if (feed == null && jellyfin.configured()) {
@@ -646,6 +680,69 @@ public final class MainActivity extends Activity {
         if (hidden.size() >= rows().size()) {
             action(t("Configure visible rows", "הגדרת שורות מוצגות"), "first:rows", () -> render("layout", null));
         }
+    }
+
+    private void renderEclipseStage() {
+        LinearLayout stage = vertical();
+        stage.setGravity(Gravity.BOTTOM);
+        stage.setPaddingRelative(dp(5), 0, dp(8), dp(26));
+        LinearLayout time = horizontal();
+        time.setGravity(Gravity.CENTER_VERTICAL);
+        clock = text("", 18, WHITE, true);
+        date = text(dateString(), 14, SUBTLE, false);
+        if (profile.enabled("clock", true)) {
+            time.addView(clock);
+            LinearLayout.LayoutParams spacing = new LinearLayout.LayoutParams(-2, -2);
+            spacing.setMarginStart(dp(14));
+            time.addView(date, spacing);
+            stage.addView(time);
+        }
+        eclipseTitle = text(t("Your apps", "האפליקציות שלך"), 52, WHITE, false);
+        eclipseTitle.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        eclipseTitle.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        eclipseTitle.setSingleLine(true);
+        eclipseTitle.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleSize = new LinearLayout.LayoutParams(
+                Math.min(dp(490), getResources().getDisplayMetrics().widthPixels - dp(100)), -2);
+        titleSize.topMargin = dp(12);
+        stage.addView(eclipseTitle, titleSize);
+        stage.addView(text(t("Select to open  ·  Hold for options",
+                "לבחירה: פתיחה  ·  לחיצה ממושכת לאפשרויות"), 14, SUBTLE, false));
+        if (profile.enabled("shortcutsConfigured", false)) {
+            LinearLayout line = horizontal();
+            for (String shortcut : profile.list("shortcuts")) {
+                if (line.getChildCount() == 3) break;
+                App app = shortcut.startsWith("app:") ? apps.get(shortcut.substring(4)) : null;
+                int index = Arrays.asList(QUICK_KEYS).indexOf(shortcut);
+                if (app == null && (index < 0 || !quickAvailable(index))) continue;
+                TextView button = text(app == null ? quickLabel(shortcut) : app.label, 12, WHITE, true);
+                button.setGravity(Gravity.CENTER);
+                button.setPaddingRelative(dp(12), 0, dp(12), 0);
+                focusable(button, "shortcut:" + shortcut, 0xff202a33, 9, false,
+                        () -> { if (app == null) openQuick(index); else launchApp(app); });
+                LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, dp(31));
+                size.setMarginEnd(dp(8));
+                size.topMargin = dp(8);
+                line.addView(button, size);
+            }
+            if (line.getChildCount() > 0) stage.addView(line);
+        }
+        body.addView(stage, new LinearLayout.LayoutParams(-1, dp(252)));
+    }
+
+    private int eclipseLight(App app) {
+        if (app != null) {
+            switch (app.id) {
+                case "com.netflix.ninja": return 0xffb85b4d;
+                case "com.spotify.tv.android": return 0xff70a784;
+                case "org.jellyfin.androidtv": return 0xff8d83af;
+                case "il.co.partnertv.atv": return 0xffa99b73;
+                default: break;
+            }
+        }
+        if ("dusk".equals(profile.get("wallpaper", "aurora"))) return 0xffb47866;
+        return java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 18
+                ? 0xff88a5ac : 0xffc0a676;
     }
 
     private List<Jellyfin.Item> matchingMedia(String query) {
@@ -797,6 +894,9 @@ public final class MainActivity extends Activity {
     private List<String> rows() {
         List<String> valid = new ArrayList<>(Arrays.asList(HOME_ROWS));
         for (String category : profile.categoriesList()) valid.add("category:" + category);
+        for (String module : Arrays.asList("network", "performance", "ambient")) {
+            if (profile.enabled("module." + module, false)) valid.add("module:" + module);
+        }
         List<String> rows = profile.list("rowOrder");
         rows.retainAll(valid);
         for (String row : valid) if (!rows.contains(row)) rows.add(row);
@@ -805,6 +905,9 @@ public final class MainActivity extends Activity {
 
     private String rowTitle(String row) {
         switch (row) {
+            case "module:network": return t("Network", "רשת");
+            case "module:performance": return t("Performance", "ביצועים");
+            case "module:ambient": return t("Ambient preview", "תצוגת אווירה");
             case "favorites": return t("Favorites", "מועדפים");
             case "apps": return t("All apps", "כל האפליקציות");
             case "recent": return t("Recently opened", "נפתחו לאחרונה");
@@ -847,6 +950,19 @@ public final class MainActivity extends Activity {
         return content;
     }
 
+    private int moduleWidth(String row, int standard) {
+        switch (profile.get("moduleSize." + row, "standard")) {
+            case "compact": return Math.round(standard * .82f);
+            case "large": return Math.round(standard * 1.18f);
+            default: return standard;
+        }
+    }
+
+    private void sizeModule(String row) {
+        View control = body.getChildAt(body.getChildCount() - 1);
+        control.getLayoutParams().width = dp(moduleWidth(row, 445));
+    }
+
     private void addAppsRow(String row, String title, List<App> items, String empty) {
         if (items.isEmpty() && empty == null) return;
         boolean dock = "favorites".equals(row);
@@ -858,7 +974,8 @@ public final class MainActivity extends Activity {
         }
         boolean grid = "classic".equals(preset()) && "apps".equals(row);
         LinearLayout line = grid ? null : carousel();
-        int columns = Math.max(2, (getResources().getConfiguration().screenWidthDp - 88) / (tileWidth() + 12));
+        int rowWidth = safe() ? 144 : moduleWidth(row, tileWidth());
+        int columns = Math.max(2, (getResources().getConfiguration().screenWidthDp - 88) / (rowWidth + 12));
         int card = 0;
         for (App app : items) {
             if (grid && card++ % columns == 0) {
@@ -869,7 +986,21 @@ public final class MainActivity extends Activity {
                 body.addView(line, gridRow);
             }
             String id = "app:" + row + ":" + app.id;
-            int width = safe() ? 144 : square ? Math.min(96, tileWidth()) : tileWidth();
+            int width = square && !safe() ? Math.min(moduleWidth(row, 96), rowWidth) : rowWidth;
+            focusApps.put(id, app);
+            if ("eclipse".equals(preset()) && dock && !square && app.banner != null) {
+                ImageView banner = new ImageView(this);
+                banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                banner.setImageDrawable(cloneIcon(app.banner));
+                banner.setContentDescription(app.label);
+                focusable(banner, id, 0xff161d24, 10, true, () -> launchApp(app));
+                banner.setClipToOutline(true);
+                banner.setOnLongClickListener(view -> { appMenu(row, app, id); return true; });
+                LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(width), dp(width * .5625f));
+                size.setMarginEnd(dp(12));
+                line.addView(banner, size);
+                continue;
+            }
             LinearLayout tile = vertical();
             tile.setGravity(Gravity.CENTER);
             tile.setPadding(dp(8), dp(8), dp(8), dp(7));
@@ -923,7 +1054,7 @@ public final class MainActivity extends Activity {
             tile.setClipToOutline(true);
             boolean portrait = "portrait".equals(profile.get("mediaShape", "landscape"))
                     && ("shows".equals(row) || "movies".equals(row));
-            int width = portrait ? Math.max(85, tileWidth() - 33) : tileWidth() + 29;
+            int width = moduleWidth(row, portrait ? Math.max(85, tileWidth() - 33) : tileWidth() + 29);
             ImageView art = new ImageView(this);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             art.setBackground(shape(TILE_COLORS[index % TILE_COLORS.length], 0));
@@ -1384,8 +1515,9 @@ public final class MainActivity extends Activity {
             split.addView(preview, previewSize);
         }
         action(t("Preview a Home layout", "תצוגה מקדימה של סגנון מסך הבית"), "appearance:preset", () -> {
-            String[] values = {"cinematic", "minimal", "classic", "media"};
-            String[] labels = {t("Cinematic · Artwork and app shelves", "קולנועי · רקע ומדפים"),
+            String[] values = {"eclipse", "cinematic", "minimal", "classic", "media"};
+            String[] labels = {t("Eclipse · App dock and ambient lighting", "אקליפס · אפליקציות ותאורת אווירה"),
+                    t("Cinematic · Artwork and app shelves", "קולנועי · רקע ומדפים"),
                     t("Minimal · Clock and favorite apps", "מינימלי · שעון ומועדפים"),
                     t("Classic · Application grid", "קלאסי · רשת אפליקציות"),
                     t("Media · Jellyfin shelves first", "מדיה · מדפי Jellyfin בראש")};
@@ -1444,6 +1576,11 @@ public final class MainActivity extends Activity {
     private void renderLayout() {
         heading(t("Home layout", "פריסת הבית"), t("Choose which rows appear and put them in order.", "אפשר לבחור שורות ולשנות את הסדר שלהן."));
         action(t("Order and visibility", "סדר ותצוגה"), "first:rows", this::rowPicker);
+        action(t("Module sizes", "גודל רכיבים"), "layout:module-sizes", this::showModuleSizes);
+        toggle("layout:eclipse-media", "eclipseMedia", t("Jellyfin shelves in Eclipse", "מדפי Jellyfin באקליפס"), false);
+        toggle("layout:module-network", "module.network", t("Network module", "רכיב רשת"), false);
+        toggle("layout:module-performance", "module.performance", t("Performance module", "רכיב ביצועים"), false);
+        toggle("layout:module-ambient", "module.ambient", t("Ambient preview module", "רכיב תצוגת אווירה"), false);
         action(t("Hidden apps", "אפליקציות מוסתרות"), "layout:hidden", this::unhidePicker);
         action(t("Hero shortcuts", "קיצורים במסך הבית"), "layout:shortcuts", this::shortcutPicker);
         toggle("layout:hero", "hero", t("Hero panel", "לוח ראשי"), true);
@@ -1451,6 +1588,20 @@ public final class MainActivity extends Activity {
         choices("layout:idle", "ambient", t("Ambient display while Nocturne is open", "תצוגת אווירה כש-Nocturne פתוח"), "off",
                 new String[]{"off", "5", "15", "30"},
                 new String[]{t("Off", "כבוי"), t("5 minutes", "5 דקות"), t("15 minutes", "15 דקות"), t("30 minutes", "30 דקות")});
+    }
+
+    private void showModuleSizes() {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String row : rows()) {
+            names.add(rowTitle(row));
+            actions.add(() -> menu(rowTitle(row),
+                    Arrays.asList(t("Compact", "קומפקטי"), t("Standard", "רגיל"), t("Large", "גדול")),
+                    Arrays.asList(() -> profile.set("moduleSize." + row, "compact"),
+                            () -> profile.set("moduleSize." + row, "standard"),
+                            () -> profile.set("moduleSize." + row, "large"))));
+        }
+        menu(t("Module sizes", "גודל רכיבים"), names, actions);
     }
 
     private void renderCategories() {
@@ -2112,6 +2263,18 @@ public final class MainActivity extends Activity {
         view.setOnFocusChangeListener((v, focused) -> {
             if (focused && "home".equals(page) && !id.startsWith("panel:")) {
                 homeFocus = id;
+                App app = focusApps.get(id);
+                if (app != null && eclipseTitle != null) {
+                    if (!app.label.contentEquals(eclipseTitle.getText())) {
+                        eclipseTitle.animate().cancel();
+                        eclipseTitle.setText(app.label);
+                        if (!lowEffects()) {
+                            eclipseTitle.setAlpha(.67f);
+                            eclipseTitle.animate().alpha(1f).setDuration(135).start();
+                        } else eclipseTitle.setAlpha(1f);
+                    }
+                    if (eclipseSky != null) eclipseSky.setLight(eclipseLight(app));
+                }
                 if (backdrop != null && !"hero:featured".equals(id)) {
                     Jellyfin.Item item = focusMedia.get(id);
                     previewItem = item == null ? featuredItem : item;
