@@ -77,6 +77,24 @@ final class LocalArtwork {
 
     static void restoreApp(Context context, String id) { new AtomicFile(appArtwork(context, id)).delete(); }
 
+    private static File folderArtwork(Context context, String token) {
+        if (!token.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Invalid folder image");
+        return new File(new File(context.getFilesDir(), "folder-artwork"), token + ".jpg");
+    }
+
+    static Bitmap folder(Context context, String token) { return load(folderArtwork(context, token), 320); }
+
+    static void importFolder(Context context, String token, Uri uri) throws IOException {
+        File image = folderArtwork(context, token);
+        File parent = image.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create artwork folder");
+        importImage(context, uri, image, 480);
+    }
+
+    static void removeFolder(Context context, String token) {
+        if (token.matches("[a-f0-9]{32}")) new AtomicFile(folderArtwork(context, token)).delete();
+    }
+
     static Bitmap load(Context context, String name, int maxDimension) {
         File directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         return directory == null ? null : load(new File(directory, name), maxDimension);

@@ -137,9 +137,16 @@ public final class MainActivity extends Activity {
     private final java.util.ArrayDeque<HomeLayouts.Layout> homeRedo = new java.util.ArrayDeque<>();
     private boolean editingHome;
     private String activeWallpaperKey;
-    private final List<TextView> personalClockViews = new ArrayList<>();
-    private final List<String> suggestedFolderUndo = new ArrayList<>();
-    private final Map<String, List<String>> suggestedFolderMembers = new HashMap<>();
+    private WidgetBoard widgetBoard;
+    private String movingWidget;
+    private HomeLayouts.Layout beforeMove;
+    private TextView editHint;
+    private int dockPage;
+    private LinearLayout homeShell;
+    private boolean isMovingDock;
+    private String editedLayout;
+    private static final int IMPORT_FOLDER_ART = 761;
+    private final android.util.LruCache<String, android.graphics.Bitmap> folderArtwork = new android.util.LruCache<>(5);
     private Aurora heroArt;
     private FocusBackdrop backdrop;
     private ScrollView pageScroll;
@@ -179,6 +186,7 @@ public final class MainActivity extends Activity {
     private String previewPreset;
     private boolean resumed;
     private boolean appsLoaded;
+    private boolean firstDockFocus = true;
     private boolean refreshRecents;
     private static boolean crashHandlerInstalled;
     private long lastMediaLoad;
@@ -196,6 +204,7 @@ public final class MainActivity extends Activity {
         final Drawable icon;
         final Drawable banner;
         final int category;
+        boolean system;
 
         App(String id, String label, ComponentName component, Drawable icon, Drawable banner, int category) {
             this.id = id;
@@ -309,6 +318,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (editingHome) {
+            if (beforeMove != null) { endMove(false); return; }
             finishHomeEdit(false);
             return;
         }
@@ -346,6 +356,7 @@ public final class MainActivity extends Activity {
             render("home", homeFocus);
             return true;
         }
+        if (editingHome && beforeMove != null && handleMoveKey(event)) return true;
         if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && event.getAction() == KeyEvent.ACTION_UP) {
             View focused = getCurrentFocus();
             if (focused != null && focused.isLongClickable()) return focused.performLongClick();
@@ -381,7 +392,10 @@ public final class MainActivity extends Activity {
                     if (custom == null) custom = LocalArtwork.load(this, id + ".jpg", 320);
                     if (custom != null) banner = new android.graphics.drawable.BitmapDrawable(getResources(), custom);
                     int appCategory = info.activityInfo.applicationInfo == null ? -1 : info.activityInfo.applicationInfo.category;
-                    discovered.add(new App(id, label, new ComponentName(id, info.activityInfo.name), icon, banner, appCategory));
+                    App found = new App(id, label, new ComponentName(id, info.activityInfo.name), icon, banner, appCategory);
+                    found.system = info.activityInfo.applicationInfo != null && (info.activityInfo.applicationInfo.flags &
+                            (android.content.pm.ApplicationInfo.FLAG_SYSTEM | android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+                    discovered.add(found);
                 }
             }
             Collator collator = Collator.getInstance(locale());
@@ -391,7 +405,7 @@ public final class MainActivity extends Activity {
                 java.util.Set<String> previous = new java.util.HashSet<>(apps.keySet());
                 apps.clear();
                 for (App app : discovered) apps.put(app.id, app);
-                if (appsLoaded && isLucent() && !safe() && profile.enabled("lucentAutoFolder", false)) autoGroupNewApps(discovered, previous);
+                if (isLucent() && !safe() && profile.enabled("lucentAutoFolder", false)) autoGroupNewApps(discovered, previous);
                 if (!safe() && !profile.enabled("favoritesInitialized", false)) {
                     List<String> favorites = profile.list("favorites");
                     for (String id : Arrays.asList("il.co.partnertv.atv", "org.jellyfin.androidtv",
@@ -402,7 +416,13 @@ public final class MainActivity extends Activity {
                     profile.set("favoritesInitialized", true);
                 }
                 appsLoaded = true;
-                if ("home".equals(page)) render("home", currentFocus());
+                if ("home".equals(page)) {
+                    String selected = currentFocus();
+                    if (firstDockFocus && isLucent() && !editingHome && !lucentExpanded && search.isEmpty()
+                            && "nav:home".equals(homeFocus)) selected = null;
+                    firstDockFocus = false;
+                    render("home", selected);
+                }
             });
         });
     }
@@ -416,8 +436,8 @@ public final class MainActivity extends Activity {
         jellyfin.load(result -> {
             if (isDestroyed()) return;
             feed = result;
-            if ("home".equals(page) && (!(isLucent() || "eclipse".equals(preset()) || "zenith".equals(preset()))
-                    || profile.enabled(isLucent() ? "lucentMedia" : "eclipseMedia", false) || !search.isEmpty())) render("home", currentFocus());
+            if (!editingHome && "home".equals(page) && (!(isLucent() || "eclipse".equals(preset()) || "zenith".equals(preset()))
+                    || hasMediaWidgets() || profile.enabled(isLucent() ? "lucentMedia" : "eclipseMedia", false) || !search.isEmpty())) render("home", currentFocus());
         });
     }
 
@@ -501,7 +521,9 @@ public final class MainActivity extends Activity {
         zenithField = null;
         zenithStage = null;
         lucentWallpaper = null;
-        personalClockViews.clear();
+        widgetBoard = null;
+        homeShell = null;
+        editHint = null;
         lucentLight = false;
         lucentShade = null;
         lucentNavigation = null;
@@ -571,6 +593,11 @@ public final class MainActivity extends Activity {
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (bottomNavigation) root.addView(navigation);
+        if ("home".equals(target) && isLucent() && !safe() && search.isEmpty() && !lucentExpanded && previewPreset == null) {
+            homeShell = root;
+            scroll.setPadding(dp(38), dp(4), dp(38), 0);
+            scroll.setClipToPadding(true);
+        }
         frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frame);
 
@@ -605,7 +632,7 @@ public final class MainActivity extends Activity {
         root.post(() -> {
             if (root.isAttachedToWindow() && target.equals(page) && !isFinishing()) {
                 requestFocus(initial);
-                if (scrollPosition > 0) scroll.scrollTo(0, scrollPosition);
+                if (scrollPosition > 0 && homeShell == null) scroll.scrollTo(0, scrollPosition);
             }
         });
         updateClock();
@@ -721,7 +748,10 @@ public final class MainActivity extends Activity {
             indicators.addView(lucentClockDate, new LinearLayout.LayoutParams(-1, -2));
             if (showStatus) indicators.addView(status, new LinearLayout.LayoutParams(-1, -2));
             indicators.setContentDescription(t("Clock and calendar", "שעון ויומן"));
-            focusable(indicators, "nav:clock", 0xff162c42, 19, false, () -> openCalendar("home"));
+            focusable(indicators, "nav:clock", 0xff162c42, 19, false, () -> {
+                if (editingHome) changeHomeDraft(() -> homeDraft.clockStart = !homeDraft.clockStart, "nav:clock");
+                else openCalendar("home");
+            });
             StateListDrawable clockSurface = new StateListDrawable();
             clockSurface.addState(new int[]{android.R.attr.state_focused}, shape(lucentLight ? 0xffe4edf1 : 0xff34485a, 19));
             clockSurface.addState(new int[]{}, profile.enabled("lucentClockFrame", false)
@@ -729,7 +759,8 @@ public final class MainActivity extends Activity {
             indicators.setBackground(clockSurface);
             HomeLayouts.Layout active = currentComposition();
             if (active != null && active.clockStart) {
-                bar.removeViewAt(1);
+                bar.removeViewAt(0);
+                bar.addView(new View(this), new LinearLayout.LayoutParams(dp(125), 1));
                 bar.addView(indicators, 0, new LinearLayout.LayoutParams(dp(147), -2));
             } else bar.addView(indicators, new LinearLayout.LayoutParams(dp(147), -2));
         } else if (showStatus) {
@@ -745,7 +776,8 @@ public final class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER);
         button.setSingleLine(true);
         button.setPadding(dp(13), 0, dp(13), 0);
-        focusable(button, "nav:" + id, id.equals(page) ? 0xff20283b : 0xff0d121d, 20, false, click);
+        focusable(button, "nav:" + id, id.equals(page) ? 0xff20283b : 0xff0d121d, 20, false, editingHome ? () -> changeHomeDraft(
+                () -> homeDraft.navigationBottom = !homeDraft.navigationBottom, "nav:" + id) : click);
         if (zenith) {
             StateListDrawable navState = new StateListDrawable();
             navState.addState(new int[]{android.R.attr.state_focused}, shape(0xff534934, 3));
@@ -889,6 +921,8 @@ public final class MainActivity extends Activity {
         if (!isLucent() || safe()) return;
         if (!editingHome) {
             HomeLayouts.Layout edited = currentComposition();
+            editedLayout = scheduledComposition == null ? compositions.activeName() : appliedSchedule;
+            dockPage = 0;
             homeDraft = edited == null ? new HomeLayouts.Layout() : edited.copy();
             if (!homeDraft.customDock) {
                 homeDraft.customDock = true;
@@ -907,6 +941,10 @@ public final class MainActivity extends Activity {
 
     private void finishHomeEdit(boolean saved) {
         if (saved) { composition = compositions.active(); scheduledComposition = null; manualScheduleOverride = true; }
+        beforeMove = null;
+        movingWidget = null;
+        isMovingDock = false;
+        dockPage = 0;
         homeDraft = null;
         editingHome = false;
         homeUndo.clear();
@@ -933,12 +971,23 @@ public final class MainActivity extends Activity {
     }
 
     private void showHomeEditBar() {
+        if (beforeMove != null) {
+            editHint = text(isMovingDock ? t("Move app   ‹  ›     OK to place   ·   Back to undo", "הזזה  ‹  ›     אישור למיקום   ·   חזרה לביטול")
+                    : t("Move with arrows   ·   OK to place   ·   Menu for size   ·   Back to undo",
+                    "הזזה בחצים   ·   אישור למיקום   ·   תפריט לגודל   ·   חזרה לביטול"), 14, WHITE, true);
+            editHint.setGravity(Gravity.CENTER);
+            editHint.setBackground(lucentGlass(editHint, 19, true));
+            body.addView(editHint, new LinearLayout.LayoutParams(-1, dp(46)));
+            return;
+        }
         LinearLayout rail = carousel();
+        rail.setGravity(Gravity.CENTER_VERTICAL);
         rail.setPaddingRelative(dp(7), dp(5), dp(7), dp(6));
         rail.setBackground(lucentGlass(rail, 21, true));
         rail.addView(text(t("Edit Home", "עריכת הבית"), 17, WHITE, true));
         editButton(rail, t("Layout", "פריסה"), "first:edit-options", this::showHomeEditOptions);
         editButton(rail, t("Widgets", "רכיבים"), "edit:widgets", this::choosePersonalWidgets);
+        editButton(rail, t("Dock", "סרגל"), "edit:dock", this::chooseDockSize);
         editButton(rail, t("Undo", "בטל"), "edit:undo", () -> historyHomeEdit(true)).setEnabled(!homeUndo.isEmpty());
         editButton(rail, t("Redo", "בצע שוב"), "edit:redo", () -> historyHomeEdit(false)).setEnabled(!homeRedo.isEmpty());
         editButton(rail, t("Save", "שמור"), "edit:save", () -> saveHomeEdit(false));
@@ -958,7 +1007,7 @@ public final class MainActivity extends Activity {
     }
 
     private void saveHomeEdit(boolean duplicate) {
-        String previous = compositions.activeName();
+        String previous = editedLayout;
         textPrompt(t("Save Home layout", "שמירת פריסת הבית"), duplicate ? "" : previous, 32, name -> {
             if (!editingHome) return;
             if (compositions.save(name, homeDraft, !duplicate && name.equals(previous))) finishHomeEdit(true);
@@ -973,14 +1022,22 @@ public final class MainActivity extends Activity {
                 t("Switch navigation edge", "החלפת מיקום הניווט"),
                 t("Choose dock style", "בחירת סגנון סרגל"),
                 t("Add apps to dock", "הוספת אפליקציות לסרגל"),
+                t("Pin or remove folders", "הצמדה או הסרה של תיקיות"),
                 t("Save as new layout", "שמירה כפריסה חדשה"),
                 t("Reset draft", "איפוס הטיוטה")),
                 Arrays.asList(
                         () -> changeHomeDraft(() -> homeDraft.dockTop = !homeDraft.dockTop, "first:edit-options"),
                         () -> changeHomeDraft(() -> homeDraft.clockStart = !homeDraft.clockStart, "first:edit-options"),
                         () -> changeHomeDraft(() -> homeDraft.navigationBottom = !homeDraft.navigationBottom, "first:edit-options"),
-                        this::chooseDraftDockStyle, this::chooseDraftApps, () -> saveHomeEdit(true),
-                        () -> changeHomeDraft(() -> homeDraft = new HomeLayouts.Layout(), "first:edit-options")));
+                        this::chooseDraftDockStyle, this::chooseDraftApps, this::chooseDockFolders, () -> saveHomeEdit(true),
+                        () -> changeHomeDraft(() -> {
+                            homeDraft = new HomeLayouts.Layout();
+                            for (App app : namedApps(profile.list("favorites"), false)) {
+                                if (homeDraft.apps.size() == 6) break;
+                                homeDraft.apps.add(app.id);
+                            }
+                            dockPage = 0;
+                        }, "first:edit-options")));
     }
 
     private void chooseDraftDockStyle() {
@@ -1007,22 +1064,114 @@ public final class MainActivity extends Activity {
         else menu(t("Add app", "הוספת אפליקציה"), names, actions);
     }
 
-    private void editDockApp(App app, String focus) {
-        int index = homeDraft.apps.indexOf(app.id);
-        if (index < 0) return;
-        List<String> labels = new ArrayList<>();
+    private void chooseDockSize() {
+        List<String> names = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        if (index > 0) {
-            labels.add(t("Move one position toward start", "הזזה למיקום הקודם"));
-            actions.add(() -> changeHomeDraft(() -> java.util.Collections.swap(homeDraft.apps, index, index - 1), focus));
+        for (int scale : new int[]{65, 80, 90, 100}) {
+            names.add(scale + "%" + (homeDraft.dockScale == scale ? "   ✓" : ""));
+            actions.add(() -> changeHomeDraft(() -> homeDraft.dockScale = scale, "edit:dock"));
         }
-        if (index + 1 < homeDraft.apps.size()) {
-            labels.add(t("Move one position toward end", "הזזה למיקום הבא"));
-            actions.add(() -> changeHomeDraft(() -> java.util.Collections.swap(homeDraft.apps, index, index + 1), focus));
+        names.add(homeDraft.dockTop ? t("Move to bottom", "העברה לתחתית") : t("Move to top", "העברה למעלה"));
+        actions.add(() -> changeHomeDraft(() -> homeDraft.dockTop = !homeDraft.dockTop, "edit:dock"));
+        names.add(t("Dock style", "סגנון הסרגל"));
+        actions.add(this::chooseDraftDockStyle);
+        menu(t("Dock", "סרגל"), names, actions);
+    }
+
+    private void chooseDockFolders() {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String name : folderNames()) {
+            names.add(name + (homeDraft.apps.contains("folder:" + name) ? "   ✓" : "   +"));
+            actions.add(() -> pinFolder(name));
         }
-        labels.add(t("Remove from this dock", "הסרה מסרגל זה"));
-        actions.add(() -> changeHomeDraft(() -> homeDraft.apps.remove(app.id), "first:edit-options"));
-        menu(app.label, labels, actions);
+        if (names.isEmpty()) toast(t("Create a folder in Apps first", "תחילה צרו תיקייה באפליקציות"));
+        else menu(t("Dock folders", "תיקיות בסרגל"), names, actions);
+    }
+
+    private void pinFolder(String name) {
+        if (!editingHome) beginHomeEdit();
+        if (!editingHome) return;
+        String key = "folder:" + name;
+        if (!homeDraft.apps.contains(key) && homeDraft.apps.size() >= 60) {
+            toast(t("This dock is full", "הסרגל מלא")); return;
+        }
+        changeHomeDraft(() -> {
+            homeDraft.customDock = true;
+            if (!homeDraft.apps.remove(key)) homeDraft.apps.add(0, key);
+            dockPage = 0;
+        }, "first:edit-options");
+    }
+
+    private void editDockItem(String token, String title, String focus) {
+        if (!editingHome || !homeDraft.apps.contains(token)) return;
+        menu(title, Arrays.asList(t("Move with arrows", "הזזה בעזרת החצים"),
+                t("Remove from this dock", "הסרה מסרגל זה"), t("Dock size and position", "גודל ומיקום הסרגל")),
+                Arrays.asList(() -> beginMove(token, true),
+                        () -> changeHomeDraft(() -> { homeDraft.customDock = true; homeDraft.apps.remove(token); }, "first:edit-options"),
+                        this::chooseDockSize));
+    }
+
+    private void beginMove(String key, boolean dock) {
+        if (!editingHome || beforeMove != null) return;
+        beforeMove = homeDraft.copy();
+        isMovingDock = dock;
+        movingWidget = key;
+        render("home", (dock ? "app:lucent:" : "widget:") + key);
+    }
+
+    private void endMove(boolean place) {
+        String focus = (isMovingDock ? "app:lucent:" : "widget:") + movingWidget;
+        if (!place) homeDraft = beforeMove;
+        else if (!beforeMove.apps.equals(homeDraft.apps) || !beforeMove.cells.equals(homeDraft.cells)) {
+            if (homeUndo.size() >= 20) homeUndo.removeLast();
+            homeUndo.push(beforeMove);
+            homeRedo.clear();
+        }
+        if (isMovingDock) dockPage = Math.max(0, homeDraft.apps.indexOf(movingWidget)) / 6;
+        beforeMove = null;
+        movingWidget = null;
+        isMovingDock = false;
+        render("home", focus);
+    }
+
+    private boolean handleMoveKey(KeyEvent event) {
+        int code = event.getKeyCode();
+        boolean confirm = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        boolean options = code == KeyEvent.KEYCODE_MENU;
+        boolean back = code == KeyEvent.KEYCODE_BACK;
+        int dx = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        int dy = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+        if (confirm || options || back) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                String key = movingWidget;
+                boolean dock = isMovingDock;
+                endMove(!back);
+                if (options) { if (dock) chooseDockSize(); else editPersonalWidget(key); }
+            }
+            return true;
+        }
+        if (dx == 0 && dy == 0) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (rtl()) dx = -dx;
+        if (isMovingDock) {
+            int index = homeDraft.apps.indexOf(movingWidget);
+            if (index >= 0 && dx != 0 && index + dx >= 0 && index + dx < homeDraft.apps.size()) {
+                java.util.Collections.swap(homeDraft.apps, index, index + dx);
+                homeDraft.customDock = true;
+                dockPage = (index + dx) / 6;
+                render("home", "app:lucent:" + movingWidget);
+            }
+        } else if (widgetBoard != null) {
+            HomeGrid.Cell old = homeDraft.cells.get(movingWidget);
+            if (old == null) return true;
+            HomeGrid.Cell next = old.at(old.x + dx, old.y + dy);
+            if (next.y + next.height <= HomeGrid.rows(homeDraft.cells) && HomeGrid.fits(homeDraft.cells, movingWidget, next)) {
+                homeDraft.cells.put(movingWidget, next);
+                widgetBoard.place(focusTargets.get("widget:" + movingWidget), next);
+            } else widgetBoard.reject();
+        }
+        return true;
     }
 
     private void showSavedCompositions() {
@@ -1040,6 +1189,7 @@ public final class MainActivity extends Activity {
                         if (source != null) {
                             beginHomeEdit();
                             homeDraft = source;
+                            editedLayout = name;
                             render("home", "edit:save");
                             saveHomeEdit(true);
                         }
@@ -1116,36 +1266,180 @@ public final class MainActivity extends Activity {
             case "favorites": return t("Favorites", "מועדפים");
             case "text": return t("Custom text", "טקסט מותאם");
             case "clock": return t("Clock and date", "שעון ותאריך");
+            case "weather": return t("Weather", "מזג אוויר");
+            case "temperature": return t("Temperature", "טמפרטורה");
+            case "hourly": return t("Hourly forecast", "תחזית שעתית");
+            case "forecast": return t("Next days", "הימים הקרובים");
+            case "frequent": return t("Frequent apps", "בשימוש תכוף");
+            case "shortcut": return t("App shortcut", "קיצור לאפליקציה");
+            case "resume": return t("Continue watching", "המשך צפייה");
+            case "latest": return t("Latest movies", "סרטים חדשים");
             default: return t("App folders", "תיקיות אפליקציות");
         }
     }
 
+    private LucentWeather weather;
+    private boolean hasMediaWidgets() {
+        HomeLayouts.Layout layout = currentComposition();
+        return layout != null && (layout.modules.contains("resume") || layout.modules.contains("latest"));
+    }
+
+    private void chooseCity() {
+        textPrompt(t("City · Open-Meteo", "עיר · Open-Meteo"), "", 64, query -> weather.search(query, usesHebrew(), cities -> {
+            if (isDestroyed() || !resumed) return;
+            List<String> names = new ArrayList<>();
+            List<Runnable> actions = new ArrayList<>();
+            for (WeatherData.City city : cities) {
+                names.add(city.name + "  " + city.region);
+                actions.add(() -> weather.choose(city));
+            }
+            if (names.isEmpty()) toast(t("No match. Check connection and city.", "בדקו את החיבור ואת שם העיר"));
+            else menu(t("Location", "מיקום"), names, actions);
+        }));
+    }
+
+    private void widgetOptions(String key, List<String> labels, List<Runnable> actions) {
+        if (!key.equals("shortcut")) return;
+        labels.add(t("Choose app", "בחירת אפליקציה"));
+        actions.add(() -> {
+            List<String> names = new ArrayList<>();
+            List<Runnable> choices = new ArrayList<>();
+            for (App app : visibleApps()) {
+                names.add(app.label);
+                choices.add(() -> changeHomeDraft(() -> homeDraft.shortcut = app.id, "widget:shortcut"));
+            }
+            menu(personalWidgetLabel(key), names, choices);
+        });
+    }
+
+    private LinearLayout personalWidgetCard(String key, HomeLayouts.Layout active, int width, int height, boolean preview) {
+        LucentWidget card = new LucentWidget(this, personalWidgetLabel(key), width, height, preview, usesHebrew(), lucentLight, accent());
+        Runnable click = this::beginHomeEdit;
+        switch (key) {
+            case "network": card.network(); click = () -> openQuick(0); break;
+            case "storage": case "system": card.capacity(key.equals("storage")); click = () -> render("dashboard", null); break;
+            case "clock": case "date": card.calendarFace(key.equals("clock"), profile.get("clockStyle", "device")); click = () -> openCalendar("home"); break;
+            case "calendar": card.agenda(homeAgenda, hasCalendarPermission()); click = () -> openCalendar("home"); break;
+            case "countdown": card.countdown(active.countdown); break;
+            case "text": card.note(active.note); break;
+            case "playing": card.playing(null); click = () -> render("playing", null); break;
+            case "weather": case "temperature": case "hourly": case "forecast":
+                if (weather == null) weather = new LucentWeather(this);
+                card.weather(weather, key); click = this::chooseCity; break;
+            case "resume": case "latest":
+                List<Jellyfin.Item> items = feed == null ? null : key.equals("resume") ? feed.resume : feed.movies;
+                if (items == null || items.isEmpty()) card.empty(t("No media available", "אין מדיה זמינה"));
+                else {
+                    Jellyfin.Item item = items.get(0);
+                    loadVisibleArtwork(card.jellyfin(item, feed.offline), item, false);
+                    click = () -> jellyfin.show(item);
+                }
+                break;
+            case "folders":
+                card.note(folderNames().isEmpty() ? t("No folders", "אין תיקיות") : TextUtils.join("  ·  ", folderNames()));
+                click = this::showPersonalFolders; break;
+            default:
+                boolean single = key.equals("shortcut");
+                List<App> list = namedApps(single ? Arrays.asList(active.shortcut) : key.equals("frequent") ?
+                        recommendations.ranked() : profile.list(key.equals("recent") ? "recents" : "favorites"), false);
+                List<Drawable> images = new ArrayList<>();
+                for (App app : list) {
+                    Drawable art = app.banner == null ? app.icon : app.banner;
+                    if (art != null) images.add(cloneIcon(art));
+                    if (images.size() == 5) break;
+                }
+                if (list.isEmpty()) card.empty(t("No apps yet", "אין אפליקציות עדיין"));
+                else {
+                    card.apps(images, list.get(0).label, single);
+                    click = single ? () -> launchApp(list.get(0)) : () -> showPersonalAppOverlay(personalWidgetLabel(key), list);
+                }
+        }
+        if (!preview) focusable(card, "widget:" + key, 0xff253a49, 17, false, click);
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_focused}, lucentActionStyle());
+        background.addState(new int[]{}, lucentGlass(card, 17, true));
+        card.setBackground(background);
+        return card;
+    }
+
     private void choosePersonalWidgets() {
-        List<String> names = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout gallery = vertical();
+        gallery.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        gallery.setPadding(dp(12), dp(6), dp(12), dp(10));
+        scroll.addView(gallery);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Home widgets", "רכיבי מסך הבית")).setView(scroll).create();
+        LinearLayout row = null;
         for (String key : HomeLayouts.MODULES) {
+            if (row == null || row.getChildCount() == 3) { row = horizontal(); gallery.addView(row); }
             boolean installed = homeDraft.modules.contains(key);
-            names.add(personalWidgetLabel(key) + (installed ? "  ✓" : "  +"));
+            LinearLayout item = vertical();
+            item.setPadding(dp(6), dp(6), dp(6), dp(6));
+            item.addView(personalWidgetCard(key, homeDraft, 186, 80, true), new LinearLayout.LayoutParams(-1, dp(80)));
+            item.addView(text(personalWidgetLabel(key) + (installed ? "  ✓" : "  +"), 13, WHITE, true));
+            item.setFocusable(true);
+            item.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            item.setBackground(lucentActionStyle());
+            item.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (installed) editPersonalWidget(key); else addPersonalWidget(key);
+            });
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(198), -2);
+            size.setMargins(dp(3),dp(3),dp(3),dp(3));
+            row.addView(item, size);
+        }
+        dialog.show();
+        styleLucentDialog(dialog);
+        dialog.getWindow().setLayout(dp(660), dp(414));
+    }
+
+    private void addPersonalWidget(String key) {
+        if (!editingHome || !HomeLayouts.MODULES.contains(key) || homeDraft.modules.contains(key)) return;
+        HomeGrid.Cell cell = HomeGrid.nearest(homeDraft.cells, key, new HomeGrid.Cell(0, 0, 4, 2), HomeGrid.rows(homeDraft.cells));
+        if (cell == null) { noRoom(); return; }
+        changeHomeDraft(() -> {
+            homeDraft.modules.add(key);
+            homeDraft.cells.put(key, cell);
+        }, "widget:" + key);
+    }
+
+    private void noRoom() {
+        toast(t("No free space. Move or shrink another widget first.", "אין מקום פנוי. הזיזו או הקטינו רכיב אחר תחילה."));
+    }
+
+    private void resizeWidget(String key) {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        HomeGrid.Cell old = homeDraft.cells.get(key);
+        for (int[] dimensions : new int[][]{{4,2}, {6,2}, {6,3}, {4,4}, {8,4}}) {
+            int w = dimensions[0], h = dimensions[1];
+            HomeGrid.Cell next = HomeGrid.nearest(homeDraft.cells, key,
+                    new HomeGrid.Cell(old.x, old.y, w, h), HomeGrid.rows(homeDraft.cells));
+            labels.add("\u200e" + w + " × " + h + (w == old.width && h == old.height ? "   ✓" :
+                    next == null ? t("  ·  No room", "  ·  אין מקום") : ""));
             actions.add(() -> {
-                if (installed) editPersonalWidget(key);
-                else changeHomeDraft(() -> homeDraft.modules.add(key), "widget:" + key);
+                if (next == null) { noRoom(); return; }
+                changeHomeDraft(() -> {
+                    homeDraft.cells.put(key, next);
+                    if (w > 4) homeDraft.wide.add(key); else homeDraft.wide.remove(key);
+                }, "widget:" + key);
             });
         }
-        menu(t("Home widgets", "רכיבי מסך הבית"), names, actions);
+        menu(personalWidgetLabel(key), labels, actions);
     }
 
     private void editPersonalWidget(String key) {
+        if (!editingHome || !homeDraft.cells.containsKey(key)) return;
         String focus = "widget:" + key;
         List<String> labels = new ArrayList<>(Arrays.asList(
-                homeDraft.wide.contains(key) ? t("Use compact size", "גודל קומפקטי") : t("Use wide size", "גודל רחב"),
-                homeDraft.bottomModules.contains(key) ? t("Move to upper row", "הזזה לשורה העליונה") : t("Move to lower row", "הזזה לשורה התחתונה"),
-                t("Move earlier in its row", "הזזה לתחילת השורה"),
-                t("Remove widget", "הסרת רכיב")));
+                t("Move with arrows", "הזזה בעזרת החצים"),
+                t("Resize", "שינוי גודל"), t("Remove widget", "הסרת רכיב")));
         List<Runnable> actions = new ArrayList<>(Arrays.asList(
-                () -> changeHomeDraft(() -> toggleWidgetSet(homeDraft.wide, key), focus),
-                () -> changeHomeDraft(() -> toggleWidgetSet(homeDraft.bottomModules, key), focus),
-                () -> changeHomeDraft(() -> { homeDraft.modules.remove(key); homeDraft.modules.add(0, key); }, focus),
-                () -> changeHomeDraft(() -> { homeDraft.modules.remove(key); homeDraft.wide.remove(key); homeDraft.bottomModules.remove(key); }, "edit:widgets")));
+                () -> beginMove(key, false), () -> resizeWidget(key),
+                () -> changeHomeDraft(() -> {
+                    homeDraft.modules.remove(key); homeDraft.cells.remove(key);
+                    homeDraft.wide.remove(key); homeDraft.bottomModules.remove(key);
+                }, "edit:widgets")));
         if ("text".equals(key)) {
             labels.add(t("Edit text", "עריכת טקסט"));
             actions.add(() -> textPrompt(t("Widget text", "טקסט לרכיב"), homeDraft.note, 100,
@@ -1162,95 +1456,35 @@ public final class MainActivity extends Activity {
                 }
             }));
         }
+        widgetOptions(key, labels, actions);
         menu(personalWidgetLabel(key), labels, actions);
     }
 
-    private void toggleWidgetSet(java.util.Set<String> values, String value) {
-        if (!values.remove(value)) values.add(value);
-    }
-
-    private void showPersonalModules(HomeLayouts.Layout active, boolean bottom) {
-        if (active == null) return;
-        boolean any = false;
-        for (String key : active.modules) if (active.bottomModules.contains(key) == bottom) any = true;
-        if (!any) return;
-        LinearLayout row = carousel();
-        row.setPaddingRelative(dp(3), dp(8), dp(3), dp(6));
+    private void showPersonalModules(HomeLayouts.Layout active) {
+        if (active == null || (!editingHome && active.modules.isEmpty())) return;
+        widgetBoard = new WidgetBoard(this, active.cells, editingHome);
+        int available = getResources().getConfiguration().screenWidthDp - 76;
         for (String key : active.modules) {
-            if (active.bottomModules.contains(key) != bottom) continue;
-            LinearLayout card = vertical();
-            card.setPaddingRelative(dp(14), dp(9), dp(14), dp(10));
-            card.addView(text(personalWidgetLabel(key), 12, SUBTLE, true));
-            String summary;
-            switch (key) {
-                case "network": summary = network(); break;
-                case "system":
-                    android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
-                    ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
-                    summary = (memory.availMem / 1048576L) + " MB " + t("free RAM", "זיכרון פנוי");
-                    break;
-                case "storage":
-                    StatFs disk = new StatFs(Environment.getDataDirectory().getAbsolutePath());
-                    summary = gb(disk.getAvailableBytes()) + " " + t("free", "פנוי");
-                    break;
-                case "recent":
-                    List<App> recent = namedApps(profile.list("recents"), false);
-                    summary = recent.isEmpty() ? t("No recent apps", "אין אפליקציות אחרונות") : recent.get(0).label;
-                    break;
-                case "calendar":
-                    summary = homeAgenda == null || homeAgenda.isEmpty() ? t("Open agenda", "פתיחת יומן")
-                            : homeAgenda.get(0).title == null ? t("Upcoming event", "אירוע קרוב") : homeAgenda.get(0).title;
-                    break;
-                case "playing": summary = mediaTitle(activeMedia()); break;
-                case "date": summary = dateString(); break;
-                case "favorites":
-                    summary = profile.list("favorites").size() + " " + t("pinned apps", "אפליקציות מוצמדות");
-                    break;
-                case "countdown":
-                    try {
-                        long days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(),
-                                java.time.LocalDate.parse(active.countdown));
-                        summary = days <= 0 ? t("Target date reached", "תאריך היעד הגיע") : days + " " + t("days left", "ימים נותרו");
-                    } catch (java.time.DateTimeException invalid) {
-                        summary = t("Set a target date in the editor", "בחרו תאריך יעד בעורך");
-                    }
-                    break;
-                case "clock":
-                    summary = android.text.format.DateFormat.getTimeFormat(this).format(new Date()) + " · " + dateString();
-                    break;
-                case "text":
-                    summary = active.note.isEmpty() ? t("Add text in the editor", "הוסיפו טקסט בעורך") : active.note;
-                    break;
-                default:
-                    summary = profile.categoriesList().size() + " " + t("folders", "תיקיות");
+            HomeGrid.Cell cell = active.cells.get(key);
+            if (cell == null) continue;
+            int width = cell.width * available / HomeGrid.COLUMNS - 8, height = cell.height * 41 - 8;
+            LinearLayout card = personalWidgetCard(key, active, width, height, editingHome);
+            if (editingHome) {
+                String id = "widget:" + key;
+                Drawable glass = card.getBackground();
+                focusable(card, id, 0xff253a49, 17, false, () -> editPersonalWidget(key));
+                if (glass != null) card.setBackground(glass);
+                GradientDrawable ring = shape(Color.TRANSPARENT, 17);
+                ring.setStroke(dp(2), 0xffd8eeff);
+                StateListDrawable outline = new StateListDrawable();
+                outline.addState(new int[]{android.R.attr.state_focused}, ring);
+                card.setForeground(outline);
+                card.setOnLongClickListener(v -> { beginMove(key, false); return true; });
             }
-            TextView value = text(summary, 16, WHITE, true);
-            value.setMaxLines(2);
-            value.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(value);
-            if ("clock".equals(key)) personalClockViews.add(value);
-            focusable(card, "widget:" + key, 0xff253a49, 17, false, () -> {
-                if (editingHome) { editPersonalWidget(key); return; }
-                switch (key) {
-                    case "calendar": openCalendar("home"); break;
-                    case "playing": render("playing", null); break;
-                    case "recent": showAppSwitcher(); break;
-                    case "favorites": showPersonalAppOverlay(t("Favorites", "מועדפים"), namedApps(profile.list("favorites"), false)); break;
-                    case "storage":
-                    case "system": render("dashboard", null); break;
-                    case "network": openQuick(0); break;
-                    case "folders": showPersonalFolders(); break;
-                    default: beginHomeEdit();
-                }
-            });
-            StateListDrawable state = new StateListDrawable();
-            state.addState(new int[]{android.R.attr.state_focused}, lucentActionStyle());
-            state.addState(new int[]{}, lucentGlass(card, 17, true));
-            card.setBackground(state);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(active.wide.contains(key) ? 279 : 174), dp(72));
-            size.setMarginEnd(dp(9));
-            row.addView(card, size);
+            widgetBoard.place(card, cell);
+            if (key.equals(movingWidget) && !isMovingDock) widgetBoard.select(card);
         }
+        body.addView(widgetBoard, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void showAppSwitcher() {
@@ -1259,12 +1493,252 @@ public final class MainActivity extends Activity {
         showPersonalAppOverlay(t("App switcher", "מעבר בין אפליקציות"), combined);
     }
 
+    private List<String> folderNames() { return profile.categoriesList(); }
+
+    private static final int[] FOLDER_COLORS = {0xff344d63, 0xff3a665f, 0xff66537d, 0xff815266, 0xff866445};
+    private int folderColor(String name) {
+        String choice = profile.folderDetail(name, "color");
+        if (choice.matches("[0-4]")) return FOLDER_COLORS[Integer.parseInt(choice)];
+        return FOLDER_COLORS[Math.floorMod(name.hashCode(), FOLDER_COLORS.length)];
+    }
+
+    private View folderPreview(String name) { return folderPreview(name, profile.categoryApps(name)); }
+
+    private View folderPreview(String name, List<String> members) {
+        List<Drawable> images = new ArrayList<>();
+        for (App app : namedApps(members, false)) {
+            Drawable image = app.banner == null ? app.icon : app.banner;
+            images.add(image == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(image));
+            if (images.size() == 4) break;
+        }
+        FolderArt art = new FolderArt(this, images, folderColor(name));
+        String token = profile.folderDetail(name, "art");
+        if (!token.isEmpty()) {
+            android.graphics.Bitmap cached = folderArtwork.get(token);
+            if (cached != null) art.cover(cached);
+            else worker.execute(() -> {
+                android.graphics.Bitmap loaded = LocalArtwork.folder(this, token);
+                if (loaded != null) handler.post(() -> {
+                    if (isDestroyed() || !token.equals(profile.folderDetail(name, "art"))) return;
+                    folderArtwork.put(token, loaded);
+                    art.cover(loaded);
+                });
+            });
+        }
+        return art;
+    }
+
+    private void importFolderArtwork(String name, Uri uri) {
+        String token = java.util.UUID.randomUUID().toString().replace("-", "");
+        worker.execute(() -> {
+            try {
+                LocalArtwork.importFolder(this, token, uri);
+                handler.post(() -> {
+                    if (isDestroyed() || !folderNames().contains(name)) {
+                        LocalArtwork.removeFolder(this, token);
+                        return;
+                    }
+                    setFolderCover(name, token);
+                });
+            } catch (IOException | RuntimeException failure) {
+                handler.post(() -> { if (!isDestroyed()) toast(t("Could not open that image", "לא ניתן לפתוח את התמונה")); });
+            }
+        });
+    }
+
+    private void setFolderCover(String name, String token) {
+        String old = profile.folderDetail(name, "art");
+        if (editFolders(folders -> folders.style(name, "art", token))) {
+            retireFolderCover(old);
+            refreshFolderPage(name);
+        } else retireFolderCover(token);
+    }
+
+    private void retireFolderCover(String token) {
+        if (token.isEmpty()) return;
+        for (String name : folderNames()) if (token.equals(profile.folderDetail(name, "art"))) return;
+        folderArtwork.remove(token);
+        worker.execute(() -> LocalArtwork.removeFolder(this, token));
+    }
+
+    private TextView folderCaption(String name) {
+        TextView label = text(name, 13, WHITE, true);
+        label.setGravity(Gravity.CENTER);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        return label;
+    }
+
+    private LinearLayout folderTile(String name, String id, Runnable click) {
+        LinearLayout tile = vertical();
+        tile.setPadding(dp(5), dp(5), dp(5), dp(5));
+        tile.setContentDescription(name);
+        tile.addView(folderPreview(name), new LinearLayout.LayoutParams(-1, dp(67)));
+        tile.addView(folderCaption(name), new LinearLayout.LayoutParams(-1, dp(24)));
+        focusable(tile, id, lucentLight ? 0xffdce5e9 : 0xff1a2c39, 15, true, click);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(134), -2);
+        params.setMarginEnd(dp(10));
+        tile.setLayoutParams(params);
+        if (id.startsWith("panel:")) focusTargets.remove(id);
+        return tile;
+    }
+
+    private void renderFolderStrip() {
+        LinearLayout strip = carousel();
+        for (String name : folderNames()) {
+            LinearLayout tile = folderTile(name, "library:folder:" + name, () -> openFolder(name));
+            tile.setOnLongClickListener(view -> { manageCategory(name); return true; });
+            strip.addView(tile);
+        }
+    }
+
+    private LinearLayout folderSheet(String title) {
+        LinearLayout panel = vertical();
+        panel.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        panel.setPaddingRelative(dp(20), dp(16), dp(20), dp(16));
+        TextView heading = text(title, 23, WHITE, true);
+        heading.setSingleLine(true);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        panel.addView(heading);
+        return panel;
+    }
+
+    private LinearLayout folderShelf(LinearLayout panel) {
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        LinearLayout strip = horizontal();
+        strip.setPaddingRelative(dp(6), dp(12), dp(6), dp(11));
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(strip);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+        return strip;
+    }
+
+    private TextView folderButton(LinearLayout parent, String label, String id, Runnable action) {
+        TextView view = folderCaption(label);
+        focusable(view, "panel:folder:" + id, 0xff1d3041, 13, false, action);
+        focusTargets.remove("panel:folder:" + id);
+        view.setBackground(lucentActionStyle());
+        view.setPaddingRelative(dp(16), dp(10), dp(16), dp(10));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, -2);
+        size.setMarginEnd(dp(9));
+        parent.addView(view, size);
+        return view;
+    }
+
+    private void presentFolders(AlertDialog dialog, LinearLayout panel, View initial) {
+        View origin = getCurrentFocus();
+        String priorFocus = currentFocus();
+        dialog.setView(panel);
+        dialog.setOnDismissListener(window -> {
+            if (isDestroyed() || isFinishing()) return;
+            if (origin != null && origin.isAttachedToWindow()) origin.requestFocus();
+            else if (priorFocus != null) requestFocus(priorFocus);
+            scheduleAmbient();
+        });
+        dialog.setOnKeyListener((window, code, key) -> {
+            scheduleAmbient();
+            if (code != KeyEvent.KEYCODE_BACK || animationMs() == 0) return false;
+            if (key.getAction() == KeyEvent.ACTION_UP && !key.isCanceled()) {
+                panel.animate().cancel();
+                panel.animate().alpha(0f).scaleX(.94f).scaleY(.91f).setDuration(125)
+                        .withEndAction(dialog::dismiss).start();
+            }
+            return true;
+        });
+        dialog.show();
+        styleLucentDialog(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(dp(Math.min(780, getResources().getConfiguration().screenWidthDp - 56)), -2);
+        }
+        initial.requestFocus();
+        animateLucentOverlay(panel, origin);
+    }
+
     private void showPersonalFolders() {
-        List<String> folders = profile.categoriesList();
+        if (folderNames().isEmpty()) { render("categories", null); return; }
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        LinearLayout panel = folderSheet(t("App folders", "תיקיות אפליקציות"));
+        LinearLayout strip = folderShelf(panel);
+        for (String name : folderNames()) {
+            strip.addView(folderTile(name, "panel:directory:" + name, () -> {
+                dialog.dismiss();
+                openFolder(name);
+            }));
+        }
+        folderButton(panel, t("Manage folders", "ניהול תיקיות"), "manage", () -> {
+            dialog.dismiss();
+            render("categories", null);
+        });
+        presentFolders(dialog, panel, strip.getChildAt(0));
+    }
+
+    private void openFolder(String name) { openFolder(name, ""); }
+
+    private void openFolder(String name, String selected) {
+        if (!folderNames().contains(name)) return;
+        List<App> members = namedApps(profile.categoryApps(name), false);
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        LinearLayout panel = folderSheet(name);
+        panel.addView(text(members.isEmpty() ? t("No visible apps in this folder", "אין אפליקציות גלויות בתיקייה")
+                : t("Hold Select on an app to move or remove it", "לחיצה ארוכה על אפליקציה כדי להזיז או להסיר אותה"), 14, SUBTLE, false));
+        LinearLayout strip = folderShelf(panel);
+        View initial = null;
+        for (App app : members) {
+            String id = "panel:folder-item:" + app.id;
+            LinearLayout tile = vertical();
+            tile.setPadding(dp(5), dp(5), dp(5), dp(4));
+            tile.setContentDescription(app.label);
+            ImageView art = new ImageView(this);
+            art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Drawable artwork = app.banner == null ? app.icon : app.banner;
+            art.setImageDrawable(artwork == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(artwork));
+            art.setBackground(shape(0xff15232e, 9));
+            art.setClipToOutline(true);
+            tile.addView(art, new LinearLayout.LayoutParams(-1, dp(72)));
+            tile.addView(folderCaption(app.label), new LinearLayout.LayoutParams(-1, dp(24)));
+            focusable(tile, id, lucentLight ? 0xffdce5e9 : folderColor(name), 14, true, () -> {
+                dialog.dismiss();
+                launchApp(app);
+            });
+            focusTargets.remove(id);
+            tile.setOnLongClickListener(view -> {
+                dialog.dismiss();
+                editFolderMember(name, app);
+                return true;
+            });
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(138), -2);
+            size.setMarginEnd(dp(10));
+            strip.addView(tile, size);
+            if (initial == null || app.id.equals(selected)) initial = tile;
+        }
+        LinearLayout controls = horizontal();
+        panel.addView(controls);
+        TextView add = folderButton(controls, t("Choose apps", "בחירת אפליקציות"), "apps", () -> {
+            dialog.dismiss();
+            chooseFolderApps(name);
+        });
+        folderButton(controls, t("Edit folder", "עריכת תיקייה"), "edit", () -> {
+            dialog.dismiss();
+            manageCategory(name);
+        });
+        presentFolders(dialog, panel, initial == null ? add : initial);
+    }
+
+    private void editFolderMember(String name, App app) {
+        List<String> original = profile.categoryApps(name);
+        List<String> members = new ArrayList<>(original);
+        List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        for (String name : folders) actions.add(() -> showPersonalAppOverlay(name, namedApps(profile.categoryApps(name), false)));
-        if (folders.isEmpty()) render("categories", null);
-        else menu(t("App folders", "תיקיות אפליקציות"), folders, actions);
+        Runnable save = () -> {
+            if (!original.equals(profile.categoryApps(name))) { showStaleFolders(); return; }
+            if (!editFolders(state -> state.setMembers(name, members))) return;
+            refreshFolderPage(name);
+            openFolder(name, app.id);
+        };
+        addMoveOptions(labels, actions, members, app.id, save);
+        labels.add(t("Remove from folder", "הסרה מהתיקייה"));
+        actions.add(() -> { members.remove(app.id); save.run(); });
+        menu(app.label, labels, actions);
     }
 
     private void showPersonalAppOverlay(String title, List<App> appsToShow) {
@@ -1310,81 +1784,159 @@ public final class MainActivity extends Activity {
         animateLucentOverlay(panel, origin);
     }
 
-    private String suggestedCategory(App app) {
-        String id = app.id.toLowerCase(Locale.ROOT);
-        if (id.contains("netflix") || id.contains("disney") || id.contains("primevideo") || id.contains("hbo")) return t("Streaming", "סטרימינג");
-        if (id.contains("partnertv") || id.contains("iptv") || id.contains("tivimate")) return t("Live TV", "טלוויזיה חיה");
-        if (id.contains("spotify") || id.contains("music") || id.contains("deezer")) return t("Music", "מוזיקה");
-        if (id.contains("moonlight") || id.contains("steamlink") || id.contains("psplay")) return t("Game streaming", "הזרמת משחקים");
-        if (id.contains("jellyfin") || id.contains("plex") || id.contains("videolan") || id.contains("kodi")) return t("Media players", "נגני מדיה");
-        if (id.contains("speedtest") || id.contains("tailscale") || id.contains("wireguard")) return t("Network tools", "כלי רשת");
-        if (id.contains("downloader")) return t("Downloads", "הורדות");
-        switch (app.category) {
-            case android.content.pm.ApplicationInfo.CATEGORY_GAME: return t("Games", "משחקים");
-            case android.content.pm.ApplicationInfo.CATEGORY_AUDIO: return t("Music", "מוזיקה");
-            case android.content.pm.ApplicationInfo.CATEGORY_VIDEO: return t("Entertainment", "בידור");
-            case android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY: return t("Productivity", "פרודוקטיביות");
-            default: return "";
+    private interface FolderEdit { void apply(AppFolders transaction) throws org.json.JSONException; }
+
+    private boolean editFolders(FolderEdit edit) {
+        try {
+            AppFolders transaction = new AppFolders(profile.json());
+            edit.apply(transaction);
+            profile.importJson(transaction.json());
+            return true;
+        } catch (org.json.JSONException failure) {
+            toast(t("Folder change unavailable. Check names, limits and recent edits.",
+                    "השינוי בתיקיות לא נשמר. יש לבדוק שמות, מגבלות ועריכות אחרונות."));
+            return false;
         }
+    }
+
+    private void showStaleFolders() {
+        toast(t("Folders changed. Review the updated list.", "התיקיות השתנו. יש לבדוק את הרשימה המעודכנת."));
+    }
+
+    private void updateFolderLinks(String from, String to) {
+        compositions.renameFolder(from, to);
+        composition = compositions.active();
+        if (scheduledComposition != null) scheduledComposition = compositions.snapshot(appliedSchedule);
+        if (from.equals(lucentCategory)) lucentCategory = to.isEmpty() ? null : to;
+    }
+
+    private void refreshFolderPage(String name) {
+        String target = currentFocus();
+        if ("categories".equals(page)) target = name.isEmpty() ? "first:add" : "category:" + name;
+        else if (lucentExpanded && target != null && target.startsWith("library:folder:")) target = "library:folder:" + name;
+        render(page, target);
+    }
+
+    private AppFolders.Entry folderEntry(App app) {
+        return new AppFolders.Entry(app.id, app.category, app.system);
+    }
+
+    private List<AppFolders.Entry> folderEntries() {
+        List<AppFolders.Entry> catalog = new ArrayList<>();
+        for (App app : apps.values()) catalog.add(folderEntry(app));
+        return catalog;
     }
 
     private void autoGroupNewApps(List<App> discovered, java.util.Set<String> previous) {
-        List<String> excluded = profile.list("lucentFolderExclusions");
-        for (App app : discovered) {
-            if (previous.contains(app.id) || excluded.contains(app.id)) continue;
-            if (!Arrays.asList("com.netflix.ninja", "com.spotify.tv.android", "org.jellyfin.androidtv",
-                    "com.plexapp.android", "com.limelight", "org.videolan.vlc", "il.co.partnertv.atv").contains(app.id)) continue;
-            String category = suggestedCategory(app);
-            if (category.isEmpty() && "com.limelight".equals(app.id)) category = t("Game streaming", "הזרמת משחקים");
-            if (category.isEmpty()) continue;
-            String group = t("Auto", "אוטומטי") + " · " + category;
-            if (!profile.categoriesList().contains(group) && !profile.addCategory(group)) continue;
-            profile.categoryMembership(group, app.id, true);
+        if (discovered.isEmpty() || discovered.size() > 512) return;
+        List<String> ids = new ArrayList<>(apps.keySet());
+        java.util.Collections.sort(ids);
+        List<String> known = profile.list(AppFolders.KNOWN);
+        if (ids.equals(known)) return;
+        editFolders(state -> {
+            if (known.isEmpty() && !previous.isEmpty()) state.trackInstalls(new ArrayList<>(previous));
+            java.util.Set<String> added = state.trackInstalls(ids);
+            if (!added.isEmpty()) state.apply(state.plan(folderEntries(), usesHebrew(), added), true);
+        });
+    }
+
+    private void undoFolderChanges(boolean auto) {
+        List<String> removed = new ArrayList<>();
+        if (editFolders(state -> removed.addAll(state.undo(auto)))) {
+            for (String name : removed) updateFolderLinks(name, "");
+            render("categories", "categories:suggest");
         }
     }
 
-    private void previewSuggestedFolders() {
-        Map<String, List<String>> groups = new LinkedHashMap<>();
-        List<String> current = profile.categoriesList();
-        List<String> excluded = profile.list("lucentFolderExclusions");
-        for (App app : visibleApps()) {
-            if (excluded.contains(app.id)) continue;
-            boolean manuallyGrouped = false;
-            for (String folder : current) {
-                if (profile.categoryApps(folder).contains(app.id)) { manuallyGrouped = true; break; }
-            }
-            if (manuallyGrouped) continue;
-            String category = suggestedCategory(app);
-            if (category.isEmpty() || current.contains(category)) continue;
-            groups.computeIfAbsent(category, key -> new ArrayList<>()).add(app.id);
+    private void classifyForFolders(App app) {
+        AppFolders folders;
+        try { folders = new AppFolders(profile.json()); }
+        catch (org.json.JSONException error) { showStaleFolders(); return; }
+        String current = folders.override(app.id);
+        List<String> labels = new ArrayList<>(), types = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        types.add("");
+        for (AppFolders.Kind kind : AppFolders.Kind.values()) types.add(kind.name());
+        types.addAll(folders.customTypes());
+        for (String type : types) {
+            String label = type.isEmpty() ? t("Automatic", "אוטומטי") + " · " + AppFolders.classify(folderEntry(app)).label(usesHebrew())
+                    : AppFolders.label(type, usesHebrew());
+            labels.add((type.equals(current) ? "✓  " : "") + label);
+            actions.add(() -> changeClassification(app, type));
         }
-        groups.entrySet().removeIf(group -> group.getValue().size() < 2);
-        if (groups.isEmpty()) {
-            toast(t("No new folder suggestions", "אין הצעות חדשות לתיקיות"));
+        labels.add(t("New custom category", "קטגוריה אישית חדשה"));
+        actions.add(() -> textPrompt(t("Category name", "שם הקטגוריה"), "", 36, name ->
+                changeClassification(app, AppFolders.CUSTOM + name)));
+        menu(app.label, labels, actions);
+    }
+
+    private void changeClassification(App app, String type) {
+        if (!editFolders(state -> state.setOverride(app.id, type))) return;
+        for (String name : folderNames()) {
+            if (profile.folderDetail(name, "owner").isEmpty() && profile.categoryApps(name).contains(app.id)) {
+                toast(t("Rule saved. Manual folder assignments stay unchanged.", "הכלל נשמר. השיוך הידני לתיקיות נשמר."));
+                return;
+            }
+        }
+        previewSuggestedFolders();
+    }
+
+    private void previewSuggestedFolders() {
+        AppFolders.Plan plan;
+        try { plan = new AppFolders(profile.json()).plan(folderEntries(), usesHebrew(), null); }
+        catch (org.json.JSONException failure) { showStaleFolders(); return; }
+        if (plan.after.isEmpty()) {
+            toast(plan.skipped > 0 ? t("Folder limit reached", "הגעת למגבלת התיקיות")
+                    : t("No new folder suggestions", "אין הצעות חדשות לתיקיות"));
             return;
         }
-        StringBuilder preview = new StringBuilder();
-        for (Map.Entry<String, List<String>> group : groups.entrySet()) {
-            if (preview.length() > 0) preview.append("\n\n");
-            preview.append(group.getKey()).append("  ·  ");
-            List<String> names = new ArrayList<>();
-            for (String id : group.getValue()) if (apps.containsKey(id)) names.add(apps.get(id).label);
-            preview.append(TextUtils.join(", ", names));
+        LinearLayout panel = folderSheet(t("Review folders", "בדיקת תיקיות"));
+        panel.addView(text(t("Manual folders, favorites and app order stay unchanged.",
+                "תיקיות ידניות, מועדפים וסדר האפליקציות יישמרו."), 14, SUBTLE, false));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout groups = vertical();
+        scroll.addView(groups);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, dp(Math.min(270,
+                Math.max(100, getResources().getConfiguration().screenHeightDp - 230)))));
+        for (String name : plan.after.keySet()) {
+            List<String> members = plan.after.get(name);
+            List<String> labels = new ArrayList<>();
+            for (App app : namedApps(members, false)) labels.add(app.label);
+            LinearLayout line = horizontal();
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPaddingRelative(dp(8), dp(7), dp(8), dp(7));
+            line.addView(folderPreview(name, members), new LinearLayout.LayoutParams(dp(97), dp(54)));
+            LinearLayout copy = vertical();
+            copy.setPaddingRelative(dp(14), 0, 0, 0);
+            copy.addView(text(name + "  ·  " + (plan.before.containsKey(name) ? t("Update", "עדכון") : t("New", "חדשה")), 16, WHITE, true));
+            copy.addView(text(labels.isEmpty() ? t("No visible apps", "אין אפליקציות גלויות")
+                    : TextUtils.join("  ·  ", labels), 13, SUBTLE, false));
+            line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+            line.setFocusable(true);
+            line.setBackground(lucentActionStyle());
+            LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2);
+            margin.topMargin = dp(7);
+            groups.addView(line, margin);
         }
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Suggested folders", "תיקיות מוצעות"))
-                .setMessage(preview.toString()).setNegativeButton(t("Cancel", "ביטול"), null)
-                .setPositiveButton(t("Create folders", "יצירת תיקיות"), (window, result) -> {
-                    suggestedFolderUndo.clear();
-                    suggestedFolderMembers.clear();
-                    for (Map.Entry<String, List<String>> group : groups.entrySet()) {
-                        if (!profile.addCategory(group.getKey())) continue;
-                        for (String id : group.getValue()) profile.categoryMembership(group.getKey(), id, true);
-                        suggestedFolderUndo.add(group.getKey());
-                        suggestedFolderMembers.put(group.getKey(), new ArrayList<>(group.getValue()));
-                    }
-                    render("categories", "categories:suggest");
-                }).show();
-        styleLucentDialog(dialog);
+        if (plan.skipped > 0) panel.addView(text(t("Folder limit reached. Skipped apps", "הגעת למגבלת התיקיות. אפליקציות שלא נוספו")
+                + " · " + plan.skipped, 13, SUBTLE, false));
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        LinearLayout controls = horizontal();
+        controls.setPadding(0, dp(12), 0, 0);
+        panel.addView(controls);
+        TextView cancel = folderButton(controls, t("Cancel", "ביטול"), "cancel", dialog::dismiss);
+        folderButton(controls, t("Apply folders", "החלת תיקיות"), "apply", () -> {
+            dialog.dismiss();
+            if (editFolders(state -> {
+                AppFolders.Plan latest = state.plan(folderEntries(), usesHebrew(), null);
+                if (!plan.matches(latest)) throw new org.json.JSONException("Stale preview");
+                state.apply(latest, false);
+            })) {
+                render("categories", "categories:undo");
+                toast(t("Folders updated. Undo is available here.", "התיקיות עודכנו. אפשר לבטל את השינוי כאן."));
+            }
+        });
+        presentFolders(dialog, panel, cancel);
     }
 
     private void renderLucentHome(List<App> visible, List<String> hidden) {
@@ -1392,20 +1944,40 @@ public final class MainActivity extends Activity {
                 : namedApps(profile.list("favorites"), false);
         List<App> dockApps = pinned.isEmpty() && !hidden.contains("apps") ? visible : pinned;
         HomeLayouts.Layout active = currentComposition();
-        if (active != null && active.customDock) dockApps = namedApps(active.apps, false);
-        if (editingHome) showHomeEditBar();
+        List<String> dockItems = new ArrayList<>();
+        if (active != null && active.customDock) {
+            List<String> folders = folderNames();
+            List<String> hiddenApps = profile.list("hidden");
+            for (String token : active.apps) {
+                if (token.startsWith("folder:") ? folders.contains(token.substring(7))
+                        : apps.containsKey(token) && !hiddenApps.contains(token)) dockItems.add(token);
+            }
+        } else for (App app : dockApps) {
+            if (dockItems.size() < 6) dockItems.add(app.id);
+        }
+        dockPage = Math.max(0, Math.min(dockPage, Math.max(0, dockItems.size() - 1) / 6));
         boolean dockTop = active != null && active.dockTop;
-        if (!lucentExpanded && !editingHome && profile.enabled("lucentMedia", false) && !hidden.contains("resume")
-                && feed != null && !feed.resume.isEmpty()) {
-            addMediaRow("resume", t("Continue Watching", "המשך צפייה"),
-                    feed.resume.subList(0, Math.min(3, feed.resume.size())));
+        LinearLayout content = body;
+        LinearLayout fixed = homeShell == null ? body : vertical();
+        if (homeShell != null) {
+            fixed.setClipChildren(false);
+            fixed.setPaddingRelative(dp(38), 0, dp(38), dp(dockTop ? 6 : 16));
+            int slot = homeShell.indexOfChild(pageScroll) + (dockTop ? 0 : 1);
+            homeShell.addView(fixed, slot, new LinearLayout.LayoutParams(-1, -2));
         }
-        if (!lucentExpanded && !dockTop) {
+        if (!lucentExpanded) {
+            if (!editingHome && profile.enabled("lucentMedia", false) && !hidden.contains("resume")
+                    && (active == null || !active.modules.contains("resume"))
+                    && feed != null && !feed.resume.isEmpty()) {
+                addMediaRow("resume", t("Continue Watching", "המשך צפייה"),
+                        feed.resume.subList(0, Math.min(3, feed.resume.size())));
+            }
             if (!editingHome && (active == null || !active.modules.contains("calendar"))) renderHomeAgenda();
-            showPersonalModules(active, false);
-            body.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+            showPersonalModules(active);
+            if (homeShell == null && !dockTop) body.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         }
-        if (!dockApps.isEmpty()) {
+        body = fixed;
+        if (!dockItems.isEmpty()) {
             LucentRail rail = new LucentRail(this, true, lucentLight);
             lucentDock = rail;
             String dockStyle = active != null && !active.dockStyle.isEmpty()
@@ -1424,7 +1996,7 @@ public final class MainActivity extends Activity {
             FrameLayout.LayoutParams dockSize = new FrameLayout.LayoutParams(-1, -2);
             dockSize.topMargin = captionHeight;
             rail.addView(dock, dockSize);
-            int count = Math.min(6, dockApps.size());
+            int count = Math.min(6, dockItems.size() - dockPage * 6);
             int screen = getResources().getConfiguration().screenWidthDp;
             int fullWidth = Math.max(1, screen - 76);
             int widthDp;
@@ -1434,28 +2006,56 @@ public final class MainActivity extends Activity {
                 case "square": widthDp = Math.min(fullWidth, 24 + count * 86); break;
                 default: widthDp = fullWidth;
             }
+            if (active != null) widthDp = widthDp * active.dockScale / 100;
             int height = Math.max(42, Math.min(104, Math.round(
                     (widthDp - inset * 2 - (count - 1) * 9f) / count * (squareDock ? 1f : .5625f))));
             for (int i = 0; i < count; i++) {
-                App app = dockApps.get(i);
-                ImageView tile = new ImageView(this);
-                tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                Drawable artwork = squareDock && app.icon != null ? app.icon : app.banner == null ? app.icon : app.banner;
-                if (squareDock && app.icon != null) tile.setPadding(dp(10), dp(10), dp(10), dp(10));
-                tile.setImageDrawable(artwork == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(artwork));
-                tile.setContentDescription(app.label);
-                String id = "app:lucent:" + app.id;
-                focusApps.put(id, app);
-                focusable(tile, id, app.banner == null ? 0xff152941 : 0xff142132, 13, false,
-                        () -> { if (editingHome) editDockApp(app, id); else launchApp(app); });
+                int position = dockPage * 6 + i;
+                String token = dockItems.get(position);
+                App app = apps.get(token);
+                String title = app == null ? token.substring(7) : app.label;
+                View tile;
+                if (app == null) {
+                    tile = folderPreview(title);
+                } else {
+                    ImageView image = new ImageView(this);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    Drawable artwork = squareDock && app.icon != null ? app.icon : app.banner == null ? app.icon : app.banner;
+                    if (squareDock && app.icon != null) image.setPadding(dp(10), dp(10), dp(10), dp(10));
+                    image.setImageDrawable(artwork == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(artwork));
+                    tile = image;
+                }
+                tile.setContentDescription(title);
+                String id = "app:lucent:" + token;
+                if (app != null) focusApps.put(id, app);
+                Drawable folderSurface = tile.getBackground();
+                focusable(tile, id, app == null || app.banner == null ? 0xff152941 : 0xff142132, 13, false, () -> {
+                    if (editingHome) editDockItem(token, title, id);
+                    else if (app == null) openFolder(title);
+                    else launchApp(app);
+                });
+                if (app == null && folderSurface != null) tile.setBackground(folderSurface);
                 tile.setClipToOutline(true);
-                if (i == 0) rail.select(tile, app.label, false);
+                if (i == 0) rail.select(tile, title, false);
+                // A horizontal key at the rail boundary must not jump to a widget above it.
+                tile.setOnKeyListener((v, keyCode, event) -> {
+                    int delta = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+                    if (delta == 0) return false;
+                    int next = position + (rtl() ? -delta : delta);
+                    if (next < 0 || next >= dockItems.size()) return true;
+                    if (next / 6 == dockPage) return false;
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                        dockPage = next / 6;
+                        render("home", "app:lucent:" + dockItems.get(next));
+                    }
+                    return true;
+                });
                 View.OnFocusChangeListener original = tile.getOnFocusChangeListener();
                 tile.setOnFocusChangeListener((view, focused) -> {
                     original.onFocusChange(view, focused);
                     boolean moving = animationMs() > 0;
                     if (focused) {
-                        rail.select(view, app.label, moving);
+                        rail.select(view, title, moving);
                         if (moving && lucentPhoto != null && profile.enabled("lucentDepth", false)) {
                             float shift = ((view.getLeft() + view.getWidth() / 2f) / dock.getWidth() - .5f) * dp(9);
                             lucentPhoto.animate().cancel();
@@ -1471,7 +2071,8 @@ public final class MainActivity extends Activity {
                     else { view.setScaleX(lift); view.setScaleY(lift); }
                 });
                 tile.setOnLongClickListener(view -> {
-                    if (editingHome) editDockApp(app, id);
+                    if (editingHome) beginMove(token, true);
+                    else if (app == null) openFolder(title);
                     else appMenu(pinned.isEmpty() ? "apps" : "favorites", app, id);
                     return true;
                 });
@@ -1493,13 +2094,7 @@ public final class MainActivity extends Activity {
                 rail.animate().translationY(0f).setDuration(360).setInterpolator(LucentRail.SETTLE).start();
             });
         }
-        if (!lucentExpanded) {
-            if (dockTop) {
-                if (!editingHome && (active == null || !active.modules.contains("calendar"))) renderHomeAgenda();
-                showPersonalModules(active, false);
-            }
-            showPersonalModules(active, true);
-        }
+        if (editingHome) showHomeEditBar();
         if (!hidden.contains("apps") && !editingHome) {
             String label = lucentExpanded ? t("Hide all apps", "הסתרת כל האפליקציות") : t("All apps", "כל האפליקציות");
             TextView control = text(label, 14, WHITE, true);
@@ -1525,6 +2120,7 @@ public final class MainActivity extends Activity {
             control.setBackground(material);
             if (lucentExpanded) renderLucentAppLibrary(visible);
         }
+        body = content;
     }
 
     private void rememberLucentDock() {
@@ -1552,6 +2148,7 @@ public final class MainActivity extends Activity {
         List<String> categories = profile.categoriesList();
         if (!categories.contains(lucentCategory)) lucentCategory = null;
         if (!categories.isEmpty()) {
+            renderFolderStrip();
             List<String> names = new ArrayList<>();
             List<Runnable> select = new ArrayList<>();
             names.add(t("All apps", "כל האפליקציות"));
@@ -1565,8 +2162,7 @@ public final class MainActivity extends Activity {
         }
         List<App> filtered = new ArrayList<>(visible);
         if (lucentCategory != null) {
-            List<String> members = profile.categoryApps(lucentCategory);
-            filtered.removeIf(app -> !members.contains(app.id));
+            filtered = namedApps(profile.categoryApps(lucentCategory), false);
         }
         addAppsRow("apps", lucentCategory == null ? "" : lucentCategory, filtered,
                 appsLoaded ? t("No apps to show", "אין אפליקציות להצגה") : t("Loading applications…", "טוען אפליקציות…"));
@@ -2345,6 +2941,8 @@ public final class MainActivity extends Activity {
         }
         if (isLucent() && !safe()) {
             boolean excluded = profile.list("lucentFolderExclusions").contains(app.id);
+            labels.add(t("Classify for folders", "סיווג לתיקיות"));
+            actions.add(() -> classifyForFolders(app));
             labels.add(excluded ? t("Include in folder suggestions", "הכללה בהצעות לתיקיות")
                     : t("Exclude from folder suggestions", "הסרה מהצעות לתיקיות"));
             actions.add(() -> profile.membership("lucentFolderExclusions", app.id, !excluded));
@@ -2360,18 +2958,26 @@ public final class MainActivity extends Activity {
     }
 
     private void appCategories(App app, String focus) {
-        List<String> names = profile.categoriesList();
+        List<String> names = folderNames();
         boolean[] selected = new boolean[names.size()];
-        for (int index = 0; index < names.size(); index++) {
-            selected[index] = profile.categoryApps(names.get(index)).contains(app.id);
-        }
-        new AlertDialog.Builder(this).setTitle(app.label)
-                .setMultiChoiceItems(names.toArray(new String[0]), selected, (dialog, index, checked) -> selected[index] = checked)
+        for (int i = 0; i < names.size(); i++) selected[i] = profile.categoryApps(names.get(i)).contains(app.id);
+        boolean[] prior = selected.clone();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(app.label)
+                .setMultiChoiceItems(names.toArray(new String[0]), selected, (window, i, checked) -> selected[i] = checked)
                 .setNegativeButton(t("Cancel", "ביטול"), null)
-                .setPositiveButton(t("OK", "אישור"), (dialog, choice) -> {
-                    for (int index = 0; index < names.size(); index++) profile.categoryMembership(names.get(index), app.id, selected[index]);
-                    render("home", focus);
+                .setPositiveButton(t("OK", "אישור"), (window, choice) -> {
+                    if (editFolders(state -> {
+                        for (int i = 0; i < names.size(); i++) {
+                            if (selected[i] == prior[i]) continue;
+                            String name = names.get(i);
+                            List<String> members = state.members(name);
+                            if (selected[i]) members.add(app.id);
+                            else members.remove(app.id);
+                            state.setMembers(name, members);
+                        }
+                    })) render("home", focus);
                 }).show();
+        styleLucentDialog(dialog);
     }
 
     private void searchDialog() {
@@ -2493,8 +3099,9 @@ public final class MainActivity extends Activity {
             handler.post(() -> {
                 agendaBusy = false;
                 agendaChecked = SystemClock.elapsedRealtime();
+                if (GoogleAgenda.unchanged(homeAgenda, result)) return;
                 homeAgenda = result;
-                if (!isDestroyed() && isLucent() && "home".equals(page) && !lucentExpanded
+                if (!isDestroyed() && isLucent() && "home".equals(page) && !lucentExpanded && !editingHome
                         && search.isEmpty() && hasCalendarPermission() && usesHomeAgenda()) {
                     render("home", currentFocus());
                 }
@@ -2775,7 +3382,7 @@ public final class MainActivity extends Activity {
         for (String folder : profile.categoriesList()) {
             if (!folder.toLowerCase(locale()).contains(needle)) continue;
             labels.add(t("Folder", "תיקייה") + " · " + folder);
-            actions.add(() -> showPersonalAppOverlay(folder, namedApps(profile.categoryApps(folder), false)));
+            actions.add(() -> openFolder(folder));
         }
         String[] labelsToSearch = {t("Home editor", "עורך הבית"), t("Home layouts", "פריסות בית"),
                 t("Google Calendar", "יומן Google"), t("Control Center", "מרכז הבקרה"), t("Wallpaper", "טפט"),
@@ -3522,55 +4129,147 @@ public final class MainActivity extends Activity {
     }
 
     private void renderCategories() {
-        if (isLucent() && !safe()) {
-            action(t("Preview suggested folders", "תצוגת תיקיות מוצעות"), "categories:suggest", this::previewSuggestedFolders);
+        boolean lucent = isLucent() && !safe();
+        heading(lucent ? t("App folders", "תיקיות אפליקציות") : t("App categories", "קטגוריות אפליקציות"),
+                t("Hold Select on an app to assign folders or change its classification.",
+                        "לחיצה ארוכה על אפליקציה לשיוך לתיקיות או לשינוי הסיווג שלה."));
+        if (lucent) {
+            action(t("Review automatic organization", "תצוגת סידור אוטומטי"), "categories:suggest", this::previewSuggestedFolders);
             toggle("categories:auto", "lucentAutoFolder", t("Group recognized new apps", "מיון אפליקציות חדשות מוכרות"), false);
-            if (!suggestedFolderUndo.isEmpty()) action(t("Undo suggested folders", "ביטול תיקיות מוצעות"), "categories:undo", () -> {
-                for (String name : suggestedFolderUndo) {
-                    if (profile.categoryApps(name).equals(suggestedFolderMembers.get(name))) profile.removeCategory(name);
-                }
-                suggestedFolderUndo.clear();
-                suggestedFolderMembers.clear();
-                render("categories", "categories:suggest");
-            });
+            if (profile.canUndoFolders(false)) action(t("Undo last organization", "ביטול הסידור האחרון"),
+                    "categories:undo", () -> undoFolderChanges(false));
+            if (profile.canUndoFolders(true)) action(t("Undo last new-app grouping", "ביטול מיון האפליקציות החדשות האחרון"),
+                    "categories:auto-undo", () -> undoFolderChanges(true));
         }
-        heading(isLucent() ? t("App folders", "תיקיות אפליקציות") : t("App categories", "קטגוריות אפליקציות"), t("Hold Select on an app to assign it to categories.",
-                "כדי לשייך אפליקציה לקטגוריות, יש ללחוץ עליה לחיצה ארוכה."));
-        action(t("Create a category", "יצירת קטגוריה"), "first:add", () -> textPrompt(t("Name of category", "שם הקטגוריה"),
+        action(t("Create a folder", "יצירת תיקייה"), "first:add", () -> textPrompt(t("Folder name", "שם התיקייה"),
                 "", 36, name -> {
-                    if (profile.addCategory(name)) render("categories", "category:" + name);
-                    else toast(t("Category name is empty, in use, or limit reached.", "שם הקטגוריה ריק, בשימוש, או שהגעת למגבלה."));
+                    if (editFolders(state -> state.create(name))) {
+                        render("categories", "category:" + name);
+                        chooseFolderApps(name);
+                    }
                 }));
-        for (String name : profile.categoriesList()) {
-            action(name, "category:" + name, () -> manageCategory(name));
+        for (String name : folderNames()) {
+            if (!lucent) { action(name, "category:" + name, () -> manageCategory(name)); continue; }
+            LinearLayout entry = horizontal();
+            entry.setGravity(Gravity.CENTER_VERTICAL);
+            entry.setPaddingRelative(dp(9), dp(7), dp(14), dp(7));
+            entry.addView(folderPreview(name), new LinearLayout.LayoutParams(dp(91), dp(51)));
+            LinearLayout copy = vertical();
+            copy.setPaddingRelative(dp(16), 0, 0, 0);
+            TextView title = text(name, 17, WHITE, true);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(title);
+            boolean automatic = !profile.folderDetail(name, "owner").isEmpty();
+            String description = automatic ? t("Automatic", "אוטומטי") : t("Manual", "ידני");
+            copy.addView(text(description + "  ·  " + namedApps(profile.categoryApps(name), false).size()
+                    + " " + t("apps", "אפליקציות"), 13, SUBTLE, false));
+            entry.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+            focusable(entry, "category:" + name, 0xff1e3040, 14, false, () -> manageCategory(name));
+            entry.setBackground(lucentActionStyle());
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
+            size.topMargin = dp(9);
+            body.addView(entry, size);
         }
     }
 
-    private void manageCategory(String category) {
-        menu(category, Arrays.asList(t("Choose apps", "בחירת אפליקציות"), t("Remove category", "מחיקת קטגוריה")),
-                Arrays.asList(() -> {
-                    List<App> current = new ArrayList<>(apps.values());
-                    List<String> selected = profile.categoryApps(category);
-                    String[] labels = new String[current.size()];
-                    boolean[] checked = new boolean[current.size()];
-                    for (int index = 0; index < current.size(); index++) {
-                        labels[index] = current.get(index).label;
-                        checked[index] = selected.contains(current.get(index).id);
+    private void chooseFolderApps(String name) {
+        List<App> current = new ArrayList<>(apps.values());
+        List<String> original = profile.categoryApps(name);
+        String[] labels = new String[current.size()];
+        boolean[] checked = new boolean[current.size()];
+        for (int index = 0; index < current.size(); index++) {
+            labels[index] = current.get(index).label;
+            checked[index] = original.contains(current.get(index).id);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(name)
+                .setMultiChoiceItems(labels, checked, (window, index, enabled) -> checked[index] = enabled)
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("OK", "אישור"), (window, selection) -> {
+                    if (!original.equals(profile.categoryApps(name))) { showStaleFolders(); return; }
+                    List<String> members = new ArrayList<>(original);
+                    for (int i = 0; i < current.size(); i++) {
+                        String id = current.get(i).id;
+                        if (!checked[i]) members.remove(id);
+                        else if (!members.contains(id)) members.add(id);
                     }
-                    new AlertDialog.Builder(this).setTitle(category)
-                            .setMultiChoiceItems(labels, checked, (dialog, index, enabled) -> checked[index] = enabled)
-                            .setNegativeButton(t("Cancel", "ביטול"), null)
-                            .setPositiveButton(t("OK", "אישור"), (dialog, selectedButton) -> {
-                                for (int index = 0; index < current.size(); index++) {
-                                    profile.categoryMembership(category, current.get(index).id, checked[index]);
-                                }
-                            }).show();
-                }, () -> new AlertDialog.Builder(this).setTitle(t("Remove this category?", "למחוק את הקטגוריה?"))
-                        .setMessage(category).setNegativeButton(t("Cancel", "ביטול"), null)
-                        .setPositiveButton(t("OK", "אישור"), (dialog, which) -> {
-                            profile.removeCategory(category);
-                            render("categories", "first:add");
-                        }).show()));
+                    if (editFolders(state -> state.setMembers(name, members))) refreshFolderPage(name);
+                }).show();
+        styleLucentDialog(dialog);
+    }
+
+    private void manageCategory(String name) {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (isLucent() && !safe()) {
+            labels.add(t("Open folder", "פתיחת תיקייה"));
+            actions.add(() -> openFolder(name));
+            HomeLayouts.Layout layout = currentComposition();
+            boolean pinned = layout != null && layout.apps.contains("folder:" + name);
+            labels.add(pinned ? t("Remove from dock in editor", "הסרה מהמעגן בעורך")
+                    : t("Add to dock in editor", "הוספה למעגן בעורך"));
+            actions.add(() -> pinFolder(name));
+        }
+        labels.add(t("Choose apps", "בחירת אפליקציות"));
+        actions.add(() -> chooseFolderApps(name));
+        labels.add(t("Rename", "שינוי שם"));
+        actions.add(() -> textPrompt(t("Folder name", "שם התיקייה"), name, 36, value -> {
+            if (name.equals(value) || !editFolders(state -> state.rename(name, value))) return;
+            updateFolderLinks(name, value);
+            refreshFolderPage(value);
+        }));
+        if (isLucent() && !safe()) {
+            labels.add(t("Folder color", "צבע התיקייה"));
+            actions.add(() -> chooseFolderColor(name));
+            labels.add(t("Choose cover image", "בחירת תמונת שער"));
+            actions.add(() -> {
+                artworkTarget = name;
+                Intent picker = new Intent(Build.VERSION.SDK_INT >= 33
+                        ? android.provider.MediaStore.ACTION_PICK_IMAGES : Intent.ACTION_GET_CONTENT).setType("image/*");
+                openDocument(picker, IMPORT_FOLDER_ART);
+            });
+            if (!profile.folderDetail(name, "art").isEmpty()) {
+                labels.add(t("Restore live app preview", "שחזור תצוגה חיה של האפליקציות"));
+                actions.add(() -> setFolderCover(name, ""));
+            }
+        }
+        labels.add(t("Delete folder", "מחיקת תיקייה"));
+        actions.add(() -> styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Delete this folder?", "למחוק תיקייה זו?"))
+                .setMessage(name + "\n" + t("The folder will leave saved docks. All apps stay installed.",
+                        "התיקייה תוסר מהמעגנים השמורים. כל האפליקציות יישארו מותקנות."))
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("Delete", "מחיקה"), (dialog, which) -> {
+                    String art = profile.folderDetail(name, "art");
+                    if (!editFolders(state -> state.remove(name))) return;
+                    updateFolderLinks(name, "");
+                    retireFolderCover(art);
+                    refreshFolderPage("");
+                }).show()));
+        menu(name, labels, actions);
+    }
+
+    private void chooseFolderColor(String name) {
+        String[] names = {t("Ocean", "ים"), t("Jade", "ירקן"), t("Iris", "איריס"), t("Rose", "ורד"), t("Amber", "ענבר")};
+        LinearLayout panel = folderSheet(name);
+        LinearLayout strip = folderShelf(panel);
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        View selected = null;
+        for (int i = 0; i < names.length; i++) {
+            String color = String.valueOf(i);
+            TextView swatch = folderCaption(names[i]);
+            swatch.setTextColor(WHITE);
+            String id = "panel:color:" + i;
+            focusable(swatch, id, FOLDER_COLORS[i], 13, true, () -> {
+                dialog.dismiss();
+                if (editFolders(state -> state.style(name, "color", color))) refreshFolderPage(name);
+            });
+            focusTargets.remove(id);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(108), dp(64));
+            size.setMarginEnd(dp(10));
+            strip.addView(swatch, size);
+            if (FOLDER_COLORS[i] == folderColor(name)) selected = swatch;
+        }
+        presentFolders(dialog, panel, selected == null ? strip.getChildAt(0) : selected);
     }
 
     private void rowPicker() {
@@ -4395,6 +5094,12 @@ public final class MainActivity extends Activity {
         }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (request == IMPORT_FOLDER_ART) {
+            String name = artworkTarget;
+            artworkTarget = null;
+            if (name != null) importFolderArtwork(name, uri);
+            return;
+        }
         if (request == IMPORT_APP_ART) {
             String id = artworkTarget;
             artworkTarget = null;
@@ -4555,10 +5260,6 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(clockUpdate);
         if (date != null) date.setText(dateString());
         if (heroArt != null) heroArt.updatePalette(heroArt.getWidth(), heroArt.getHeight());
-        if (!personalClockViews.isEmpty()) {
-            String now = android.text.format.DateFormat.getTimeFormat(this).format(new Date()) + " · " + dateString();
-            for (TextView item : personalClockViews) item.setText(now);
-        }
         if (lucentClockDate != null) lucentClockDate.setText(new SimpleDateFormat("EEE, d MMM", locale()).format(new Date()));
         if (clock != null) {
             String format = profile.get("clockStyle", "device");
@@ -4688,7 +5389,7 @@ public final class MainActivity extends Activity {
             if (focused && "home".equals(page) && !id.startsWith("panel:")) {
                 homeFocus = id;
                 App app = focusApps.get(id);
-                if (app != null) setZenithFocus(app, true);
+                if (app != null && zenithStage != null) setZenithFocus(app, true);
                 if (app != null && eclipseTitle != null) {
                     if (!app.label.contentEquals(eclipseTitle.getText())) {
                         eclipseTitle.animate().cancel();

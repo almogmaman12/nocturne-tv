@@ -1,0 +1,23 @@
+param(
+    [string]$Sdk = (Split-Path (Split-Path (Get-Command adb -CommandType Application).Source)),
+    [string]$Java = 'C:\Program Files\Android\Android Studio\jbr',
+    [string]$JsonJar,
+    [string]$BuildDirectory = (Join-Path $PSScriptRoot '..\build\folder-fixtures')
+)
+$ErrorActionPreference = 'Stop'
+if (!$JsonJar) {
+    $JsonJar = Get-ChildItem (Join-Path $env:USERPROFILE '.gradle\caches\modules-2\files-2.1\org.json\json') -Recurse -File |
+        Where-Object { $_.Name -match '^json-[0-9]+\.jar$' } | Sort-Object Name -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+if (!$JsonJar) { throw 'Specify a host org.json JAR using -JsonJar.' }
+$platform = Join-Path $Sdk 'platforms\android-34\android.jar'
+$source = Join-Path $PSScriptRoot '..\app\src\main\java\com\almog\nocturnetv'
+$inputs = @('HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
+    ForEach-Object { Join-Path $source $_ }
+$inputs = @($inputs) + @(Join-Path $PSScriptRoot 'FolderFixtures.java')
+New-Item -ItemType Directory -Force -Path $BuildDirectory | Out-Null
+& (Join-Path $Java 'bin\javac.exe') -encoding UTF-8 --release 8 -cp "$platform" -d $BuildDirectory @inputs
+if ($LASTEXITCODE -ne 0) { throw 'Could not compile folder fixtures.' }
+& (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.FolderFixtures
+if ($LASTEXITCODE -ne 0) { throw 'Folder fixtures failed.' }

@@ -52,7 +52,7 @@ final class Profile {
             value.put("appOrder", value.remove("apps"));
         }
         for (String key : new String[]{"favorites", "hidden", "recents", "appOrder", "rowOrder",
-                "hiddenRows", "shortcuts", "searchHistory", "lucentControlApps", "lucentFolderExclusions"}) {
+                "hiddenRows", "shortcuts", "searchHistory", "lucentControlApps", "lucentFolderExclusions", AppFolders.KNOWN}) {
             if (value.has(key)) validateList(value.getJSONArray(key));
         }
         if (value.has("categories")) {
@@ -62,6 +62,36 @@ final class Profile {
                 String key = keys.next();
                 if (key.isEmpty() || key.length() > 36) throw new JSONException("Invalid category");
                 validateList(categories.getJSONArray(key));
+            }
+        }
+        if (value.has(AppFolders.DETAILS)) {
+            JSONObject metadata = value.getJSONObject(AppFolders.DETAILS);
+            if (metadata.length() > AppFolders.MAX_FOLDERS) throw new JSONException("Too many folder details");
+            for (Iterator<String> keys = metadata.keys(); keys.hasNext();) {
+                String name = keys.next();
+                JSONObject detail = metadata.getJSONObject(name);
+                String art = detail.optString("art");
+                if (name.length() > 36 || detail.optString("owner").length() > 43
+                        || (!art.isEmpty() && !art.matches("[a-f0-9]{32}")))
+                    throw new JSONException("Invalid folder details");
+            }
+        }
+        if (value.has(AppFolders.OVERRIDES)) {
+            JSONObject overrides = value.getJSONObject(AppFolders.OVERRIDES);
+            if (overrides.length() > 512) throw new JSONException("Too many folder overrides");
+            for (Iterator<String> keys = overrides.keys(); keys.hasNext();) {
+                String id = keys.next();
+                if (id.length() > 300 || overrides.getString(id).length() > 43) throw new JSONException("Invalid override");
+            }
+        }
+        for (String key : new String[]{AppFolders.UNDO, AppFolders.AUTO_UNDO}) {
+            if (!value.has(key)) continue;
+            JSONObject history = value.getJSONObject(key);
+            if (history.length() > AppFolders.MAX_FOLDERS) throw new JSONException("Folder history too long");
+            for (Iterator<String> keys = history.keys(); keys.hasNext();) {
+                JSONObject change = history.getJSONObject(keys.next());
+                validateList(change.getJSONArray("after"));
+                if (change.has("before")) validateList(change.getJSONArray("before"));
             }
         }
         value.put("version", VERSION);
@@ -106,6 +136,7 @@ final class Profile {
 
     void set(String key, Object value) {
         String previous = data.toString();
+        if ("lucentAutoFolder".equals(key)) data.remove(AppFolders.KNOWN);
         write(data, key, value);
         persist(previous);
     }
@@ -153,6 +184,17 @@ final class Profile {
     }
 
     List<String> categoryApps(String category) { return strings(categories().optJSONArray(category)); }
+
+    String folderDetail(String name, String key) {
+        JSONObject all = data.optJSONObject(AppFolders.DETAILS);
+        JSONObject item = all == null ? null : all.optJSONObject(name);
+        return item == null ? "" : item.optString(key);
+    }
+
+    boolean canUndoFolders(boolean automatic) {
+        JSONObject history = data.optJSONObject(automatic ? AppFolders.AUTO_UNDO : AppFolders.UNDO);
+        return history != null && history.length() > 0;
+    }
 
     boolean addCategory(String name) {
         JSONObject categories = categories();

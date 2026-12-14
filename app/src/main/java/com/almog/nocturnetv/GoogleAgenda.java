@@ -31,6 +31,16 @@ final class GoogleAgenda {
 
     private GoogleAgenda() {}
 
+    static boolean unchanged(List<Event> before, List<Event> after) {
+        if (before == null || before.size() != after.size()) return false;
+        for (int i = 0; i < before.size(); i++) {
+            Event a = before.get(i), b = after.get(i);
+            if (a.start != b.start || a.allDay != b.allDay || !a.day.equals(b.day)
+                    || !java.util.Objects.equals(a.title, b.title)) return false;
+        }
+        return true;
+    }
+
     static List<Event> upcoming(Context context, long now) {
         ZoneId localZone = ZoneId.systemDefault();
         LocalDate today = Instant.ofEpochMilli(now).atZone(localZone).toLocalDate();

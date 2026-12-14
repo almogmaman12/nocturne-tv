@@ -15,7 +15,8 @@ import java.util.Set;
 
 /** Local launcher composition. Account and integration state live outside this schema. */
 final class HomeLayouts {
-    static final List<String> MODULES = Arrays.asList("network", "system", "recent", "calendar", "text", "clock", "folders", "playing", "storage", "date", "countdown", "favorites");
+    static final List<String> MODULES = Arrays.asList("network", "system", "recent", "calendar", "text", "clock", "folders", "playing", "storage", "date", "countdown", "favorites",
+            "weather", "temperature", "hourly", "forecast", "frequent", "shortcut", "resume", "latest");
     static final int MAX_LAYOUTS = 12;
     private static final int SCHEMA = 1;
     private final SharedPreferences store;
@@ -27,6 +28,9 @@ final class HomeLayouts {
         final List<String> modules = new ArrayList<>();
         final Set<String> wide = new LinkedHashSet<>();
         final Set<String> bottomModules = new LinkedHashSet<>();
+        final Map<String,HomeGrid.Cell> cells = new LinkedHashMap<>();
+        String shortcut = "";
+        int dockScale = 100;
         boolean customDock;
         boolean dockTop;
         boolean clockStart;
@@ -41,6 +45,9 @@ final class HomeLayouts {
             snapshot.modules.addAll(modules);
             snapshot.wide.addAll(wide);
             snapshot.bottomModules.addAll(bottomModules);
+            snapshot.cells.putAll(cells);
+            snapshot.shortcut = shortcut;
+            snapshot.dockScale = dockScale;
             snapshot.customDock = customDock;
             snapshot.dockTop = dockTop;
             snapshot.clockStart = clockStart;
@@ -52,7 +59,9 @@ final class HomeLayouts {
         }
 
         JSONObject json() throws JSONException {
-            return new JSONObject().put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
+            JSONObject positions = new JSONObject();
+            for (String key : modules) if (cells.containsKey(key)) positions.put(key, cells.get(key).encode());
+            return new JSONObject().put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
                     .put("wide", new JSONArray(wide)).put("bottom", new JSONArray(bottomModules))
                     .put("customDock", customDock).put("dockTop", dockTop).put("clockStart", clockStart).put("navigationBottom", navigationBottom)
                     .put("dockStyle", dockStyle).put("note", note).put("countdown", countdown);
@@ -71,6 +80,15 @@ final class HomeLayouts {
             strings(json.optJSONArray("bottom"), list, MODULES.size());
             list.retainAll(layout.modules);
             layout.bottomModules.addAll(list);
+            JSONObject positions = json.optJSONObject("cells");
+            if (positions != null) for (String key : layout.modules) {
+                HomeGrid.Cell cell = HomeGrid.Cell.parse(positions.optString(key));
+                if (HomeGrid.fits(layout.cells, key, cell)) layout.cells.put(key, cell);
+            }
+            layout.cells.putAll(HomeGrid.resolve(layout));
+            String shortcut = json.optString("shortcut");
+            if (shortcut.matches("[a-zA-Z0-9._]{1,240}")) layout.shortcut = shortcut;
+            layout.dockScale = Math.max(65, Math.min(100, json.optInt("dockScale", 100)));
             layout.customDock = json.optBoolean("customDock", !layout.apps.isEmpty());
             layout.dockTop = json.optBoolean("dockTop");
             layout.clockStart = json.optBoolean("clockStart");
@@ -126,6 +144,25 @@ final class HomeLayouts {
         active = key;
         persist();
         return true;
+    }
+
+    boolean rename(String from, String name) {
+        String to = name.trim();
+        if (to.isEmpty() || to.length() > 32 || library.containsKey(to) || !library.containsKey(from)) return false;
+        library.put(to, library.remove(from));
+        if (active.equals(from)) active = to;
+        persist();
+        return true;
+    }
+
+    void renameFolder(String from, String to) {
+        for (Layout layout : library.values()) {
+            int index = layout.apps.indexOf("folder:" + from);
+            if (index < 0) continue;
+            layout.apps.remove(index);
+            if (to != null && !to.isEmpty() && !layout.apps.contains("folder:" + to)) layout.apps.add(index, "folder:" + to);
+        }
+        persist();
     }
 
     void activate(String name) {
