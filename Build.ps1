@@ -24,6 +24,10 @@ $env:JAVA_HOME = $JavaRoot
 $env:Path = "$(Join-Path $JavaRoot 'bin');$env:Path"
 $tools = Join-Path $SdkRoot 'build-tools\36.0.0'
 $platform = Join-Path $SdkRoot 'platforms\android-34\android.jar'
+$zxing = Join-Path $env:USERPROFILE '.gradle\caches\modules-2\files-2.1\com.google.zxing\core\3.5.3\ca1349214a356cd7958651b2d5a0e1f3811a9c4b\core-3.5.3.jar'
+if (!(Test-Path $zxing) -or (Get-FileHash $zxing).Hash -ne '8D8064C1636FDAEF7189DD9055C7D59950A8940A12F2293956446EC3C109FD82') {
+    throw 'Verified ZXing core 3.5.3 required in Gradle cache. See README.'
+}
 $source = Join-Path $PSScriptRoot 'app\src\main'
 $build = Join-Path $PSScriptRoot ('build\run-' + [Guid]::NewGuid().ToString('N'))
 $classes = Join-Path $build 'classes'
@@ -53,10 +57,10 @@ if ($VersionCode -gt 0) { $link += @('--version-code',[string]$VersionCode) }
 if ($VersionName) { $link += @('--version-name',$VersionName) }
 Invoke-BuildTool $aapt $link
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $source 'java'),(Join-Path $build 'com') -Filter '*.java' -Recurse | ForEach-Object FullName)
-Invoke-BuildTool 'javac.exe' (@('--release','8','-encoding','UTF-8','-classpath',$platform,'-d',$classes) + $sources)
+Invoke-BuildTool 'javac.exe' (@('--release','8','-encoding','UTF-8','-classpath',"$platform;$zxing",'-d',$classes) + $sources)
 $classesJar = Join-Path $build 'classes.jar'
 Invoke-BuildTool 'jar.exe' @('cf',$classesJar,'-C',$classes,'.')
-Invoke-BuildTool (Join-Path $tools 'd8.bat') @('--min-api','28','--lib',$platform,'--output',$dex,$classesJar)
+Invoke-BuildTool (Join-Path $tools 'd8.bat') @('--min-api','28','--lib',$platform,'--output',$dex,$classesJar,$zxing)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $apkArchive = [IO.Compression.ZipFile]::Open($raw, [IO.Compression.ZipArchiveMode]::Update)
 try {

@@ -13,7 +13,7 @@ if (!$JsonJar) {
 if (!$JsonJar) { throw 'Specify a host org.json JAR using -JsonJar.' }
 $platform = Join-Path $Sdk 'platforms\android-34\android.jar'
 $source = Join-Path $PSScriptRoot '..\app\src\main\java\com\almog\nocturnetv'
-$inputs = @('HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
+$inputs = @('LocalProfiles.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
     ForEach-Object { Join-Path $source $_ }
 $inputs = @($inputs) + @(Join-Path $PSScriptRoot 'FolderFixtures.java')
 New-Item -ItemType Directory -Force -Path $BuildDirectory | Out-Null

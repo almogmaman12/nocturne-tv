@@ -17,7 +17,7 @@ final class Profile {
     private boolean recovered;
 
     Profile(Context context) {
-        store = context.getSharedPreferences("nocturne_ui", Context.MODE_PRIVATE);
+        store = context.getSharedPreferences("nocturne_ui" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
         String primary = store.getString("profile", "");
         if (primary.isEmpty()) {
             data = defaults();
@@ -116,8 +116,14 @@ final class Profile {
         }
     }
 
-    String get(String key, String fallback) { return data.optString(key, fallback); }
-    boolean enabled(String key, boolean fallback) { return data.optBoolean(key, fallback); }
+    private JSONObject appearancePreview;
+    void preview(JSONObject draft) { appearancePreview = draft; }
+    String get(String key, String fallback) {
+        return appearancePreview != null && appearancePreview.has(key) ? appearancePreview.optString(key,fallback) : data.optString(key, fallback);
+    }
+    boolean enabled(String key, boolean fallback) {
+        return appearancePreview != null && appearancePreview.has(key) ? appearancePreview.optBoolean(key,fallback) : data.optBoolean(key, fallback);
+    }
     boolean safeMode() { return store.getBoolean("safe_mode", false); }
     boolean recovered() { return recovered; }
     void setSafeMode(boolean value) { store.edit().putBoolean("safe_mode", value).apply(); }

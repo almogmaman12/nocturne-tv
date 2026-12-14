@@ -108,6 +108,12 @@ public final class MainActivity extends Activity {
     private final Runnable clockUpdate = this::updateClock;
     private final Runnable ambientTimer = this::showAmbient;
     private Profile profile;
+    private PhoneLink phone;
+    private AlertDialog pairingDialog;
+    private HomeLayouts.Layout phonePreview;
+    private String phoneRevision;
+    private android.graphics.Bitmap uploadedPhoto;
+    private boolean loadingPhoto;
     private Jellyfin jellyfin;
     private Updates updates;
     private Jellyfin.Feed feed;
@@ -296,6 +302,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        if (phone != null) phone.close();
         releaseFeedback();
         handler.removeCallbacks(clockUpdate);
         handler.removeCallbacks(ambientTimer);
@@ -303,6 +310,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (phone != null) phone.close();
         unregisterReceiver(packageReceiver);
         handler.removeCallbacksAndMessages(null);
         worker.shutdownNow();
@@ -354,6 +362,12 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if ("ambient".equals(page) && event.getAction() == KeyEvent.ACTION_DOWN) {
             render("home", homeFocus);
+            return true;
+        }
+        if (phonePreview != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            phonePreview = null;
+            profile.preview(null);
+            render("home",null);
             return true;
         }
         if (editingHome && beforeMove != null && handleMoveKey(event)) return true;
@@ -833,7 +847,22 @@ public final class MainActivity extends Activity {
         } else {
             ImageView photo = new ImageView(this);
             photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            photo.setImageResource(lucentWallpaperArt(setting, false));
+            if ("phone".equals(setting) && uploadedPhoto != null) photo.setImageBitmap(uploadedPhoto);
+            else {
+                photo.setImageResource(lucentWallpaperArt(setting, false));
+                if ("phone".equals(setting) && !loadingPhoto && phoneWallpaperFile().isFile()) {
+                    loadingPhoto = true;
+                    File source = phoneWallpaperFile();
+                    worker.execute(() -> {
+                        android.graphics.Bitmap image = android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath());
+                        handler.post(() -> {
+                            if (isDestroyed() || image == null || uploadedPhoto != null) return;
+                            uploadedPhoto = image;
+                            if ("phone".equals(activeWallpaperKey)) render(page,currentFocus());
+                        });
+                    });
+                }
+            }
             photo.setColorFilter(wallpaperColorFilter(setting));
             lucentPhoto = photo;
             if (profile.enabled("lucentDepth", false) && animationMs() > 0) {
@@ -848,6 +877,33 @@ public final class MainActivity extends Activity {
                 lucentTextureId = glassId;
             }
             if ("local".equals(setting)) showLocalWallpaper(frame);
+        }
+        if (frame.getChildCount()>0 && frame.getChildAt(frame.getChildCount()-1) instanceof ImageView) {
+            ImageView image = (ImageView) frame.getChildAt(frame.getChildCount()-1);
+            float zoom = 1f + Math.max(0,wallpaperTuning(setting,"zoom")-50)/50f;
+            if (zoom>1f) {
+                image.setScaleX(zoom); image.setScaleY(zoom);
+                image.setPivotX(getResources().getDisplayMetrics().widthPixels * wallpaperTuning(setting,"panX") / 100f);
+                image.setPivotY(getResources().getDisplayMetrics().heightPixels * wallpaperTuning(setting,"panY") / 100f);
+            }
+            int blur = Math.max(0,wallpaperTuning(setting,"blur")-50);
+            if (blur>0 && Build.VERSION.SDK_INT>=31 && !lowEffects()) {
+                image.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(blur,blur,Shader.TileMode.CLAMP));
+                image.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+            }
+            int edge = Math.max(0,wallpaperTuning(setting,"vignette")-50)*4;
+            if (edge>0) {
+                GradientDrawable mask = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,edge<<24});
+                mask.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+                mask.setGradientRadius(getResources().getDisplayMetrics().widthPixels*.56f);
+                View overlay = new View(this); overlay.setBackground(mask); frame.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
+            }
+            int gradient = Math.max(0,wallpaperTuning(setting,"gradient")-50)*4;
+            if (gradient>0) {
+                View overlay = new View(this);
+                overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,(gradient<<24)|0x00143256}));
+                frame.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
+            }
         }
         updateLucentAppearance(setting);
         lucentShade = new View(this);
@@ -878,7 +934,7 @@ public final class MainActivity extends Activity {
             lucentLight = "light".equals(mode);
             return;
         }
-        android.graphics.Bitmap sample = "local".equals(wallpaper) && localWallpaper != null ? localWallpaper : lucentTexture;
+        android.graphics.Bitmap sample = "phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper : lucentTexture;
         if (sample == null || sample.getConfig() == android.graphics.Bitmap.Config.HARDWARE) return;
         if (luminanceTexture != sample) {
             int total = 0;
@@ -906,7 +962,7 @@ public final class MainActivity extends Activity {
 
     private Drawable lucentGlass(View anchor, int radius, boolean dense) {
         String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
-        android.graphics.Bitmap material = "local".equals(wallpaper) && localWallpaper != null ? localWallpaper
+        android.graphics.Bitmap material = "phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper
                 : "solid".equals(wallpaper) ? null : lucentTexture;
         return new LucentGlass(material, anchor, lucentWallpaper, dp(radius), dense,
                 profile.get("lucentQuality", "balanced"), lucentLight,
@@ -914,11 +970,205 @@ public final class MainActivity extends Activity {
     }
 
     private HomeLayouts.Layout currentComposition() {
-        return editingHome ? homeDraft : scheduledComposition == null ? composition : scheduledComposition;
+        return editingHome ? homeDraft : phonePreview != null ? phonePreview : scheduledComposition == null ? composition : scheduledComposition;
+    }
+
+    private void profilePicker() {
+        if (phone != null) { managePhone(); return; }
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String name : LocalProfiles.names(this)) {
+            labels.add(name + (name.equals(LocalProfiles.current(this)) ? "   ✓" : ""));
+            actions.add(() -> { if (LocalProfiles.select(this,name,false)) recreate(); });
+        }
+        labels.add(t("New local profile", "פרופיל מקומי חדש"));
+        actions.add(() -> textPrompt(t("Name","שם"),"",24,name -> {
+            if (LocalProfiles.select(this,name,true)) recreate();
+            else toast(t("Choose a unique name. Up to eight profiles.","בחרו שם ייחודי. עד שמונה פרופילים."));
+        }));
+        menu(t("Launcher profiles · shared accounts","פרופילים · חשבונות משותפים"),labels,actions);
+    }
+
+    private void managePhone() {
+        if (phone != null) {
+            styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Phone companion","חיבור טלפון"))
+                    .setMessage(t("One local session · expires after 15 minutes","חיבור מקומי אחד · מסתיים אחרי 15 דקות"))
+                    .setNegativeButton(t("Close","סגירה"),null).setPositiveButton(t("Revoke","ניתוק"),(d,w)-> {
+                        if (phone != null) phone.close();
+                    }).show());
+            return;
+        }
+        if (editingHome || !resumed || safe()) return;
+        phone = new PhoneLink(this, new PhoneLink.Host() {
+            @Override public void ready(android.graphics.Bitmap code, String address, String hash) {
+                if (!resumed || phone == null) return;
+                LinearLayout panel = horizontal();
+                panel.setGravity(Gravity.CENTER_VERTICAL);
+                panel.setPadding(dp(20),dp(18),dp(20),dp(18));
+                panel.setBackground(lucentGlass(panel,24,true));
+                ImageView qr = new ImageView(MainActivity.this);
+                qr.setImageBitmap(code);
+                panel.addView(qr,new LinearLayout.LayoutParams(dp(230),dp(230)));
+                LinearLayout details = vertical();
+                details.setPaddingRelative(dp(20),0,dp(8),0);
+                details.addView(text(t("Pair your phone","חיבור הטלפון"),24,WHITE,true));
+                details.addView(text(t("Scan on your Wi-Fi within 2 minutes. Verify this TV’s self-signed certificate before continuing.",
+                        "סרקו ברשת הביתית תוך שתי דקות. ודאו שטביעת האצבע של האישור המקומי תואמת לפני ההמשך."),14,SUBTLE,false));
+                TextView certificate = text(address + "\nSHA-256\n" + hash.substring(0,32)+"\n"+hash.substring(32),12,WHITE,false);
+                certificate.setTextDirection(View.TEXT_DIRECTION_LTR);
+                certificate.setTypeface(Typeface.MONOSPACE);
+                certificate.setPadding(0,dp(12),0,0);
+                details.addView(certificate);
+                panel.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+                pairingDialog = new AlertDialog.Builder(MainActivity.this).setView(panel)
+                        .setOnCancelListener(d -> { if (phone != null) phone.close(); }).show();
+                pairingDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                pairingDialog.getWindow().setLayout(dp(610),-2);
+            }
+            @Override public void approve(String digits, Runnable accept) {
+                if (!resumed || phone == null) return;
+                if (pairingDialog != null) pairingDialog.dismiss();
+                pairingDialog = new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(t("Match this number","בדקו שהמספר תואם") + "   " + digits)
+                        .setMessage(t("Allow this phone to view and edit launcher settings, apps, folders and layouts for 15 minutes? Only allow a matching number on your phone.",
+                                "לאפשר לטלפון לצפות ולערוך הגדרות, אפליקציות, תיקיות ופריסות למשך 15 דקות? אשרו רק אם המספר מופיע בטלפון שלכם."))
+                        .setPositiveButton(t("Allow","אישור"),(d,w)-> {
+                            if (phone == null) return;
+                            accept.run();
+                            search = ""; lucentExpanded = false;
+                            render("home",null);
+                            toast(t("Connected · Revoke in Control Center","מחובר · ניתוק במרכז הבקרה"));
+                        }).setNegativeButton(t("Deny","דחייה"),(d,w)-> { if (phone != null) phone.close(); })
+                        .setOnCancelListener(d -> { if (phone != null) phone.close(); }).show();
+                styleLucentDialog(pairingDialog);
+                pairingDialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+            }
+            @Override public JSONObject command(JSONObject request) throws Exception { return phoneCommand(request); }
+            @Override public void stopped(boolean error) {
+                phone = null;
+                if (pairingDialog != null) pairingDialog.dismiss();
+                pairingDialog = null;
+                boolean reset = phonePreview != null;
+                if (reset) profile.preview(null);
+                phonePreview = null;
+                if (isDestroyed() || isFinishing()) return;
+                if (reset && "home".equals(page)) render("home",null);
+                scheduleAmbient();
+                if (resumed) toast(error ? t("Could not start pairing. Check your local network.","לא ניתן להתחבר. בדקו את הרשת הביתית.")
+                        : t("Phone disconnected","הטלפון נותק"));
+            }
+        });
+        scheduleAmbient();
+        phone.start();
+    }
+
+    private String phoneVersion() throws Exception {
+        StringBuilder raw = new StringBuilder(profile.json()).append(LocalProfiles.current(this)).append(compositions.activeName());
+        for (String name : compositions.names()) raw.append(name).append(compositions.snapshot(name).json());
+        return android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(raw.toString().getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
+    }
+
+    private JSONObject phoneState() throws Exception {
+        JSONObject list = new JSONObject(), layouts = new JSONObject(), widgets = new JSONObject();
+        for (App app : visibleApps()) list.put(app.id, app.label);
+        for (String key : HomeLayouts.MODULES) widgets.put(key, personalWidgetLabel(key));
+        for (String key : compositions.names()) layouts.put(key, compositions.snapshot(key).json());
+        HomeLayouts.Layout current = scheduledComposition != null ? scheduledComposition : composition;
+        HomeLayouts.Layout snapshot = current == null ? new HomeLayouts.Layout() : current.copy();
+        if (!snapshot.customDock) {
+            List<App> pinned = namedApps(profile.list("favorites"),false);
+            if (pinned.isEmpty()) pinned = visibleApps();
+            snapshot.apps.clear();
+            for (App a : pinned) if (snapshot.apps.size()<6) snapshot.apps.add(a.id);
+        }
+        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(info);
+        phoneRevision = phoneVersion();
+        return new JSONObject().put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
+                .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
+                .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
+                .put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
+                .put("settings",PhoneDraft.read(profile)).put("themes",new org.json.JSONArray(themes.names()))
+                .put("ram",info.availMem/1048576).put("build",getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode());
+    }
+
+    private JSONObject phoneCommand(JSONObject request) throws Exception {
+        PhoneDraft.require(phone != null && resumed && !editingHome && !safe());
+        String op = request.getString("op");
+        if ("state".equals(op)) return phoneState();
+        if ("wall".equals(op)) {
+            String key = request.getString("key");
+            PhoneDraft.require(Arrays.asList("stillwater","tideline","obsidian","porcelain","dusk","aurora").contains(key));
+            try (InputStream stream = getResources().openRawResource(lucentWallpaperArt(key,false))) {
+                java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+                byte[] block = new byte[8192];
+                for (int n; (n = stream.read(block)) > 0;) buffer.write(block,0,n);
+                return new JSONObject().put("jpeg",android.util.Base64.encodeToString(buffer.toByteArray(),android.util.Base64.NO_WRAP));
+            }
+        }
+        if ("disconnect".equals(op)) { PhoneLink active = phone; handler.postDelayed(active::close,350); return new JSONObject(); }
+        if ("cancel".equals(op)) {
+            profile.preview(null);
+            phonePreview = null; search = ""; lucentExpanded = false; render("home",null); return phoneState();
+        }
+        if ("search".equals(op)) {
+            phonePreview = null; profile.preview(null);
+            String query = request.getString("query").trim();
+            PhoneDraft.require(!query.isEmpty() && query.length()<=80);
+            performSearch(query); return new JSONObject();
+        }
+        PhoneDraft.require(phoneVersion().equals(phoneRevision) && phoneRevision.equals(request.getString("revision")));
+        if ("profile".equals(op)) {
+            PhoneDraft.require(LocalProfiles.select(this,request.getString("name"),request.getBoolean("create")));
+            PhoneLink active = phone;
+            handler.postDelayed(() -> { active.close(); recreate(); },500);
+            return new JSONObject();
+        }
+        PhoneDraft.require("save".equals(op) || "preview".equals(op));
+        java.util.Set<String> allowed = new java.util.HashSet<>();
+        for (App a : visibleApps()) allowed.add(a.id);
+        profile.preview(null);
+        PhoneDraft draft = new PhoneDraft(request,profile,compositions,allowed,themes);
+        search = ""; lucentExpanded = false; dockPage = 0;
+        if ("preview".equals(op)) {
+            phonePreview = draft.layout;
+            profile.preview(draft.settings);
+            render("home",null);
+            return new JSONObject();
+        }
+        if (request.has("jpeg")) {
+            PhoneDraft.require("phone".equals(draft.settings.optString("wallpaper")));
+            byte[] bytes = android.util.Base64.decode(request.getString("jpeg"),android.util.Base64.NO_WRAP);
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);
+            PhoneDraft.require("image/jpeg".equals(bounds.outMimeType) && bounds.outWidth>0 && bounds.outWidth<=1920
+                    && bounds.outHeight>0 && bounds.outHeight<=1080);
+            android.graphics.Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+            PhoneDraft.require(decoded != null);
+            AtomicFile file = new AtomicFile(phoneWallpaperFile());
+            FileOutputStream out = file.startWrite();
+            try { out.write(bytes); file.finishWrite(out); }
+            catch (Exception failure) { file.failWrite(out); throw failure; }
+            uploadedPhoto = decoded;
+        }
+        profile.preview(null);
+        profile.importJson(draft.settings.toString());
+        if (!draft.themeName.isEmpty()) themes.save(draft.themeName,LucentThemes.fromProfile(profile));
+        PhoneDraft.require(compositions.save(draft.name,draft.layout,true));
+        phonePreview = null;
+        activateComposition(draft.name);
+        return phoneState();
+    }
+
+    private File phoneWallpaperFile() {
+        return new File(getFilesDir(),"phone-wallpaper"+LocalProfiles.suffix(this)+".jpg");
     }
 
     private void beginHomeEdit() {
         if (!isLucent() || safe()) return;
+        if (phone != null) { managePhone(); return; }
         if (!editingHome) {
             HomeLayouts.Layout edited = currentComposition();
             editedLayout = scheduledComposition == null ? compositions.activeName() : appliedSchedule;
@@ -3511,7 +3761,9 @@ public final class MainActivity extends Activity {
         TextView connection = text(network(), 13, SUBTLE, false);
         connection.setPadding(0, dp(2), 0, dp(13));
         panel.addView(connection);
-        AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).create();
+        ScrollView controlsScroll = new ScrollView(this);
+        controlsScroll.addView(panel);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(controlsScroll).create();
         View first = null;
         List<String> labels = new ArrayList<>();
         List<String> keys = new ArrayList<>();
@@ -3535,6 +3787,14 @@ public final class MainActivity extends Activity {
                 keys.add("app");
                 actions.add(() -> launchApp(app));
             }
+        }
+        if (isLucent() && !safe()) {
+            labels.add(t("Phone companion", "חיבור טלפון"));
+            keys.add("phone");
+            actions.add(this::managePhone);
+            labels.add(t("Now Playing", "מתנגן עכשיו"));
+            keys.add("media");
+            actions.add(() -> render("playing",null));
         }
         labels.add(t("Appearance", "מראה"));
         keys.add("appearance");
@@ -3574,6 +3834,8 @@ public final class MainActivity extends Activity {
                 button.setBackground(lucentActionStyle());
                 int resource;
                 switch (keys.get(i)) {
+                    case "phone": resource = android.R.drawable.ic_menu_share; break;
+                    case "media": resource = android.R.drawable.ic_media_play; break;
                     case "wifi": resource = R.drawable.lucent_wifi; break;
                     case "audio": resource = android.R.drawable.ic_lock_silent_mode_off; break;
                     case "ambient": resource = android.R.drawable.ic_menu_gallery; break;
@@ -3595,7 +3857,7 @@ public final class MainActivity extends Activity {
         dialog.show();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setLayout(dp(lucent ? 389 : 570), -2);
+            dialog.getWindow().setLayout(dp(lucent ? 389 : 570), lucent ? dp(420) : -2);
             if (isLucent() && !safe()) {
                 dialog.getWindow().setGravity(Gravity.TOP | Gravity.END);
                 WindowManager.LayoutParams position = dialog.getWindow().getAttributes();
@@ -3807,6 +4069,8 @@ public final class MainActivity extends Activity {
         body.addView(description);
         switch (lucentSettingsGroup) {
             case "home":
+                action(t("Phone companion", "חיבור טלפון"), "settings:phone", this::managePhone);
+                action(t("Launcher profiles", "פרופילים"), "settings:profiles", this::profilePicker);
                 action(t("Edit Home visually", "עריכה חזותית של הבית"), "settings:edit-home", this::beginHomeEdit);
                 action(t("Saved Home layouts", "פריסות בית שמורות"), "settings:saved-home", this::showSavedCompositions);
                 action(t("Evening layout schedule", "תזמון פריסת ערב"), "settings:schedule-home", this::chooseEveningLayout);
@@ -4650,11 +4914,11 @@ public final class MainActivity extends Activity {
                 openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE), IMPORT));
         action(t("Save a local backup", "שמירת גיבוי מקומי"), "transfer:localSave", () -> {
-            getSharedPreferences("nocturne_backups", MODE_PRIVATE).edit().putString("manual", profile.json()).apply();
+            getSharedPreferences("nocturne_backups" + LocalProfiles.suffix(this), MODE_PRIVATE).edit().putString("manual", profile.json()).apply();
             toast(t("Local settings backup saved.", "גיבוי הגדרות מקומי נשמר."));
         });
         action(t("Restore a local backup", "שחזור גיבוי מקומי"), "transfer:localRestore", () -> {
-            String backup = getSharedPreferences("nocturne_backups", MODE_PRIVATE).getString("manual", "");
+            String backup = getSharedPreferences("nocturne_backups" + LocalProfiles.suffix(this), MODE_PRIVATE).getString("manual", "");
             if (backup.isEmpty()) {
                 toast(t("Save a local backup first.", "יש לשמור תחילה גיבוי מקומי."));
                 return;
@@ -4716,8 +4980,15 @@ public final class MainActivity extends Activity {
         int saturation = wallpaperTuning(key, "saturation");
         int contrast = wallpaperTuning(key, "contrast");
         int exposure = wallpaperTuning(key, "exposure");
-        if (saturation == 50 && contrast == 50 && exposure == 50) return null;
-        return tuningFilter(saturation, contrast, exposure);
+        int tint = wallpaperTuning(key,"tint") - 50;
+        int shade = wallpaperTuning(key,"shade") - 50;
+        if (saturation == 50 && contrast == 50 && exposure == 50 && tint == 0 && shade == 0) return null;
+        android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix();
+        tuningFilter(saturation,contrast,exposure).getColorMatrix(matrix);
+        float gain = 1f - shade / 100f;
+        matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
+                gain,0,0,0,tint, 0,gain,0,0,0, 0,0,gain,0,-tint, 0,0,0,1,0}));
+        return new android.graphics.ColorMatrixColorFilter(matrix);
     }
 
     private int wallpaperTuning(String key, String control) {
@@ -5194,7 +5465,7 @@ public final class MainActivity extends Activity {
                 long last = health.getLong("crash_time", 0);
                 health.edit().putLong("crash_time", now).putString("last_crash", error.getClass().getSimpleName()).commit();
                 if (last <= now && now - last <= 90_000) {
-                    context.getSharedPreferences("nocturne_ui", Context.MODE_PRIVATE).edit()
+                    context.getSharedPreferences("nocturne_ui" + LocalProfiles.suffix(context), Context.MODE_PRIVATE).edit()
                             .putBoolean("safe_mode", true).commit();
                 }
             } finally {
@@ -5214,7 +5485,7 @@ public final class MainActivity extends Activity {
 
     private void scheduleAmbient() {
         handler.removeCallbacks(ambientTimer);
-        if (!resumed || safe() || !"home".equals(page)) return;
+        if (!resumed || phone != null || safe() || !"home".equals(page)) return;
         String delay = profile.get("ambient", "off");
         if (Arrays.asList("5", "15", "30").contains(delay)) {
             handler.postDelayed(ambientTimer, Integer.parseInt(delay) * 60_000L);

@@ -112,7 +112,7 @@ final class HomeLayouts {
     }
 
     HomeLayouts(Context context) {
-        store = context.getSharedPreferences("nocturne_layouts", Context.MODE_PRIVATE);
+        store = context.getSharedPreferences("nocturne_layouts" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
         String raw = store.getString("layouts", "");
         if (raw.isEmpty() || raw.length() > 200_000) return;
         try {

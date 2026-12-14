@@ -1,0 +1,101 @@
+package com.almog.nocturnetv;
+
+import java.util.*;
+import org.json.*;
+
+/** Only the editable, portable subset crosses the LAN. Never serialize Profile to a client. */
+final class PhoneDraft {
+    static final String[][] options = {
+        {"theme","ice","mint","violet","amber"}, {"lucentAppearance","auto","dark","light"},
+        {"lucentReflection","normal","soft"}, {"motion","standard","slow","fast"},
+        {"wallpaper","aurora","stillwater","tideline","obsidian","porcelain","dusk","local","solid","phone"},
+        {"lucentQuality","balanced","efficient","ultra"},
+        {"clockStyle","device","12","24"}
+    };
+    static final String[] toggles = {"clock","lucentClockFrame","lucentBrand","lucentDepth","lucentNightWallpaper"};
+    static final String[] tuning = {"exposure","contrast","saturation","zoom","panX","panY","tint","shade","vignette","blur","gradient"};
+    final JSONObject settings;
+    final HomeLayouts.Layout layout;
+    final String name, themeName;
+
+    static JSONObject read(Profile profile) throws JSONException {
+        JSONObject obj = new JSONObject();
+        for (String[] rule : options) {
+            String value = profile.get(rule[0],rule[1]);
+            obj.put(rule[0], Arrays.asList(rule).subList(1,rule.length).contains(value) ? value : rule[1]);
+        }
+        for (String flag : toggles) obj.put(flag,profile.enabled(flag,"clock".equals(flag)));
+        for (String key : tuning) {
+            String raw = profile.get("wallTuning."+obj.getString("wallpaper")+"."+key,"50");
+            obj.put(key,raw.matches("[0-9]{1,2}|100") ? Integer.parseInt(raw) : 50);
+        }
+        obj.put("lucentControlApps",new JSONArray(profile.list("lucentControlApps")));
+        JSONObject folders = new JSONObject();
+        for (String folder : profile.categoriesList()) folders.put(folder,new JSONArray(profile.categoryApps(folder)));
+        obj.put("folders",folders);
+        return obj;
+    }
+
+    static void require(boolean ok) throws JSONException { if (!ok) throw new JSONException("Invalid draft"); }
+    static List<String> ids(JSONArray input, Set<String> allowed, List<String> previous, int max) throws JSONException {
+        require(input.length() <= Math.max(previous.size(),max));
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < input.length(); i++) {
+            String value = input.getString(i);
+            require((allowed.contains(value) || previous.contains(value)) && !result.contains(value));
+            result.add(value);
+        }
+        return result;
+    }
+
+    PhoneDraft(JSONObject request, Profile profile, HomeLayouts layouts, Set<String> allowed, LucentThemes themes) throws JSONException {
+        name = request.getString("name").trim();
+        themeName = request.optString("themeName").trim();
+        require(!name.isEmpty() && name.length() <= 32 && themeName.length() <= 32);
+        require(!layouts.names().contains(name) || request.optBoolean("replace"));
+        require(layouts.names().contains(name) || layouts.names().size() < HomeLayouts.MAX_LAYOUTS);
+        require(themeName.isEmpty() || (themes.names().size()<16 && !themes.names().contains(themeName)));
+        JSONObject input = request.getJSONObject("settings");
+        require(input.toString().length() <= 90000);
+        JSONObject folders = input.getJSONObject("folders");
+        AppFolders changes = new AppFolders(profile.json());
+        for (Iterator<String> it=folders.keys(); it.hasNext();) {
+            String folder=it.next();
+            if (!profile.categoriesList().contains(folder)) changes.create(folder);
+            changes.setMembers(folder,ids(folders.getJSONArray(folder),allowed,profile.categoryApps(folder),60));
+        }
+        settings = new JSONObject(changes.json());
+        List<String> controls = ids(input.getJSONArray("lucentControlApps"),allowed,profile.list("lucentControlApps"),4);
+        settings.put("lucentControlApps",new JSONArray(controls));
+        for (String[] rule : options) {
+            String value = input.getString(rule[0]);
+            require(Arrays.asList(rule).subList(1,rule.length).contains(value));
+            if (!value.equals(readOption(profile,rule))) settings.put(rule[0],value);
+        }
+        for (String flag : toggles) settings.put(flag,input.getBoolean(flag));
+        for (String key : tuning) {
+            int v = input.getInt(key);
+            require(v>=0 && v<=100);
+            settings.put("wallTuning."+input.getString("wallpaper")+"."+key,String.valueOf(v));
+        }
+        require(settings.toString().length()<=Profile.MAX_SIZE);
+        JSONObject raw=request.getJSONObject("layout");
+        require(raw.toString().length()<=24000);
+        layout=HomeLayouts.Layout.read(raw);
+        require(layout.modules.size()==raw.getJSONArray("modules").length());
+        for (String key : layout.modules) {
+            HomeGrid.Cell cell = layout.cells.get(key);
+            require(cell!=null && cell.encode().equals(raw.getJSONObject("cells").getString(key)));
+        }
+        Set<String> tokens = new HashSet<>(allowed);
+        for (Iterator<String> it=folders.keys(); it.hasNext();) tokens.add("folder:"+it.next());
+        HomeLayouts.Layout old = layouts.snapshot(name);
+        ids(raw.getJSONArray("apps"),tokens,old==null ? Collections.emptyList() : old.apps,60);
+        require(layout.apps.size()==raw.getJSONArray("apps").length());
+    }
+
+    private static String readOption(Profile profile, String[] rule) {
+        String current = profile.get(rule[0],rule[1]);
+        return Arrays.asList(rule).subList(1,rule.length).contains(current) ? current : rule[1];
+    }
+}
