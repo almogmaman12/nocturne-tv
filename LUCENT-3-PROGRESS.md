@@ -3,6 +3,8 @@
 
 The preview keeps Lucent as the primary Home design. Cached glass and the existing Android Home role, calendar and Jellyfin connections, package, signing identity, and recovery flows are preserved.
 
+The opening table is a historical baseline. See the dated build entries below for subsequent changes.
+
 | Phase | Implemented in the preview | Open work |
 | --- | --- | --- |
 | Home editor and saved layouts | Long-Select entry, live Home draft, dock app order and style, two widget lanes, compact and wide widgets, clock side, navigation edge, undo/redo, defaults, save, duplicate, activate and delete. Existing settings are separate from drafts. | Free positioning, alignment overlays, arbitrary dimensions, full launcher profiles, per-profile integration configuration. |
@@ -14,6 +16,28 @@ The preview keeps Lucent as the primary Home design. Cached glass and the existi
 | Diagnostics and architecture | Bounded layout/theme schemas, isolated local suggestion storage, new artwork-cache size and safe clear action, glass-cache rebuild, existing system and thermal diagnostics. | Detailed benchmark history in the dashboard, a public extensions API, authenticated phone companion, and broader configuration export for the new independent composition store. |
 
 No cloud recommendation provider, paid service, or third-party executable extension is used. Layout, theme and recommendation data are stored independently. Theme exchange has a fixed appearance-key allowlist and excludes integration and account data. Device media and notification data are obtained on demand using Android APIs and are not persisted by Nocturne. Existing wallpaper source files and bundled application banners remain available.
+
+## Preview 3 · build 27 · installed preview
+
+**Verified on the GO710FR.** The installed base was signed build 26. Preview 3 installs in place. The Android TV app remains native. A Chrome mobile viewport at 390 × 844 opened the TV’s real HTTPS page using a locally decoded TV QR. Matched the digits before approving on the TV. Tested screen width on all eight tabs, widget resizing and dragging, undo, redo, native TV preview, cancellation and disconnect. The TV returned 403 for missing authorization and a replayed invitation, 409 for an unknown command, and stopped listening on disconnect. Chrome used an isolated test context that accepted the self-signed certificate. No physical phone certificate flow is claimed.
+
+**Verified media and editing.** Spotify’s paused session supplied metadata, artwork and duration in the expanded player. Seeking ahead 15 seconds and back read 123270 → 138270 → 123270 ms from Android. Playback remained paused. Inspected the real Hebrew Control Center, categorized gallery, analog preview with D-pad size selection, app artwork menu, Home-based theme and wallpaper adjustments, and cancel. Private screenshots, video, and diagnostic traces are outside Git.
+
+**Host checks.** The folder and grid suite now has 50 checks. Another 28 cover in-memory profile isolation, draft boundaries, invalid values, membership, theme allowlisting and reload. Jellyfin/update fixtures and three Node tests also passed. These do not establish physical-device persistence for every write path.
+
+**Implemented, still to verify.** The one-client companion includes manual folder membership, application ordering, appearance controls, layout saving, JPEG upload, named themes, control tile order and widths, app shortcuts, draft backup/import, launcher profile creation and switching, search and basic memory information. Android Keystore holds a dedicated local TLS key. The APK signer is unchanged. No Android permissions were added. Verify real-phone uploads and persistence, revocation by TV, timeout, cross-device behavior and full backup recovery before stable release. The on-TV layout browser previews selected layouts. Check rename, scheduled changes, profile-specific images and switching on the device. The host fixture uses fake preference storage only.
+
+**Partial.** The phone diagram is schematic. The native renderer previews the layout and appearance. Uploaded photos and newly configured folders apply on save. The browser interface is English with bidirectional labels and a mirrored grid. One paired session is supported. No persistent trusted-device list, PWA install workflow, comprehensive device backup, video wallpaper, full photo collection manager, lyrics provider or full notification action/filter redesign. Theme and wallpaper previews use Home. Ambient adds music, weather, calendar and analog options. Further work remains on context-specific theme previews, animation and scheduling, intelligent suggestions, ambient albums and detailed sensor/diagnostic surfaces. Playback toggles, track changes and multiple usable providers remain unverified. No paid or unsupported provider is represented as working.
+
+**Navigation on build 27.** A populated night Home with wallpaper depth produced 114 missed deadlines in 393 frames and 65 ms p95 in an uncached widget pass. UI p95 was 1.10 ms and render queue p95 was 26.61 ms. A bounded hardware layer for stationary widgets with depth enabled reduced two initial untraced passes to 25 ms p95. Graphics memory grew from about 31,212 to 44,084 KiB. Daytime and nighttime compositions differ, so the build 26 figures below are historical context only.
+
+**Final replay.** Short navigation missed 1 of 437 frames (0.23%, 25 ms p95). Four extended runs missed 1/1320, 3/1316, 3/1328 and 3/1321 (0.19% combined). Their p95 values were 25, 25, 25 and 32 ms. Both warm repeats measured 25 ms. The last extended run exceeded the 28 ms reference and only the first matched the extended 0.08% jank reference. Sampled PSS moved from 112242 to 88905 KiB by the fourth extended run. Graphics fell from 40144 to 28912 KiB. This short sequence cannot establish all-day stability or matched parity with build 26.
+
+**Reboot.** Confirmed a fresh system uptime, boot completion, build 27 in the foreground, unchanged first installation time and Nocturne resolving as Home. The first wireless debugging endpoint stayed offline. Reconnected manually using the TV's advertised ADB service. Projectivy's recovery activity resolved.
+
+**Network recovery.** The TV reported Wi-Fi disabled with Nocturne still foreground. Sent left and right offline. Wi-Fi returned and the same Home activity was resumed over a working ADB connection. Online provider refresh remains unverified.
+
+**Standby pending.** A sleep command disconnected the TV. The scheduled wake commands may be suspended until a physical wake. Neither wake nor Home after standby has been confirmed.
 
 ## December 14 · preview 2 (26) · not stable
 
