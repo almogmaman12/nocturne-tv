@@ -2,12 +2,17 @@
 
 Nocturne TV is a native Android TV launcher for the SkyworthDigital GO710FR. It uses the Android framework and Java, with zero third-party runtime dependencies and no native ABI-specific code.
 
+## Lucent 3.0 preview 2 · build 26
+
+Long-press Select on a dock app and choose **Edit Home visually**. Open Widgets to browse the preview gallery. Select an installed card for size and configuration or hold Select to move. Use arrows to place, OK to accept and Back to cancel a move. The dock has independent width, style and edge controls. Move its apps and folders horizontally. Save under a new name to preserve the previous layout. Back outside a move discards the draft. Separate media and agenda shelves return after editing. Open a saved weather card to search for a city through Open-Meteo.
+
+The [implementation tracker](LUCENT-3-PROGRESS.md) distinguishes tested paths from unfinished features. The [performance notes](reports/lucent-navigation.md) cover the updated test harness. Run `./tests/Test-Folders.ps1`, `./tests/Test-Integrations.ps1` and `node --test tests/lucent-frames.test.cjs` before packaging. The separate Home layout store is not included in legacy profile exports.
+
 ## Build on Windows
 
 Use Android SDK Platform 34, Build Tools 36.0.0, Platform Tools, and a JDK 17 or later. The build defaults to the Android Studio bundled JDK and the SDK beside ADB when it is on PATH, or in the local app data directory. Override them using `-JavaRoot` and `-SdkRoot`.
 
 ```powershell
-.\Build.ps1 -InitializeSigning
 .\Build.ps1
 Get-FileHash .\dist\NocturneTV.apk -Algorithm SHA256
 ```

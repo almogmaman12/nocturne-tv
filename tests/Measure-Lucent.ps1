@@ -94,8 +94,10 @@ function Get-TestConditions {
         versionCode = if ($version -match '\bversionCode=(\d+)') { [int]$Matches[1] }
         uptimeSeconds = if ($uptime -match '^(\d+)') { [long]$Matches[1] }
         thermalStatus = if ($thermal -match '(?im)Thermal Status:\s*(\d+)') { [int]$Matches[1] }
-        displayMode = if ($display -match '(?m)mDisplayInfo=.*?mode (\d+)') { [int]$Matches[1] }
+        displayMode = if ($display -match '(?m)^\s*mActiveModeId=(\d+)') { [int]$Matches[1] }
+            elseif ($display -match '(?m)mDisplayInfo=.*?mode (\d+)') { [int]$Matches[1] }
         refreshHz = if ($display -match '(?m)mDisplayInfo=.*?renderFrameRate[= ]+([\d.]+)') { $Matches[1] }
+            elseif ($display -match '(?m)mBaseDisplayInfo=.*?mode \d+?((?:24|25|29|30|50|59|60|120)(?:\.\d+)?), defaultMode') { $Matches[1] }
         size = Invoke-TvShell @('wm','size')
     }
 }

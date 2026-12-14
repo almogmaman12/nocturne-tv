@@ -15,7 +15,35 @@ The preview keeps Lucent as the primary Home design. Cached glass and the existi
 
 No cloud recommendation provider, paid service, or third-party executable extension is used. Layout, theme and recommendation data are stored independently. Theme exchange has a fixed appearance-key allowlist and excludes integration and account data. Device media and notification data are obtained on demand using Android APIs and are not persisted by Nocturne. Existing wallpaper source files and bundled application banners remain available.
 
-## Device testing
+## December 14 · preview 2 (26) · not stable
+
+**Verified on GO710FR.** Signed in-place updates succeeded. The package retained the original first-install timestamp. Nocturne still resolves as Home and the Projectivy activity still resolves. No role changes or permission grants. Inspected Hebrew Home, the existing saved composition, live Spotify artwork and metadata, the editor, gallery, D-pad grid movement and guides. Cancelled the draft. Removed the separate media and agenda shelves from the editor after an early screenshot showed clipping. A new capture confirmed both widget rows and dock were visible. Normal Home retains optional shelves above the scrollable widget area. Private captures stay outside the repository.
+
+**Host verified.** 49 grid and folder checks including legacy layout migration, bounds, collisions, snapshot isolation, round trips, classification, manual preservation and undo. Integration fixtures and three frame-analysis tests passed.
+
+**Implemented, verification incomplete.** A 20-column grid with six initial rows, legacy overflow, five size choices, independently pinned dock with four scales, app/folder reordering and paging, richer live widget views and gallery, manual city weather with local cache, optional Jellyfin cards, app shortcuts, folder artwork, custom classification and automatic grouping. Test saving and restoring resized layouts, edge navigation, folder edits and new installs, weather with real and unavailable networks, English and additional screen sizes. No bulk changes to existing folders were requested on the device.
+
+**Performance still open.** Same 36 / 108 / 36 harness and saved layout, different boot sessions and live content. External checks showed 1080p at 59.94 Hz. The original script missed the firmware's display mode fields and now has a fallback. Instrumented Perfetto runs were separate. Historical double reads while animation continued explain the discrepant totals. No proven cause for the historical 44 ms p95 or evidence justifying replacing cached glass.
+
+| Measurement | Build 25 | Build 26 |
+| --- | ---: | ---: |
+| Android WARM median, five attempts | 384 ms | 399 ms |
+| Matched | 1/443, 29 ms p95 | 3/446, 28 ms p95 |
+| Extended | 2/1348, 32 ms p95 | 1/1326, 28 ms p95 |
+| Warm repeat | 1/440, 29 ms p95 | 1/442, 28 ms p95 |
+
+PSS after each build 26 pass was 103601, 89910 and 88461 KiB. No COLD launches in these sets. Repeat and analyze traces before claiming an improvement. Long-duration memory, power recovery, reboot, offline operation, launcher restoration and playback transport tests remain open.
+
+**Pending development.** Authenticated phone companion, independent profiles, full visual layout gallery and portable composition backup, full Theme and Wallpaper Studios, dynamic wallpaper engine, modular controls, notification filters, richer ambient modes and further search and routine work. No new unsupported-device conclusions. The historical summary below describes build 25.
+
+### Initial investigation
+
+- Captured all inherited preview sources and bundled resources on local main (73e9296). The installed package reports version code 25, with Nocturne resolved as Home. Existing pairing worked on a newly advertised TLS port.
+- Inspected the cached surface implementation, saved layout schema, on-device layout, signing script, release checks, earlier measurements and raw gfxinfo. The current saved composition differs from the prior screenshot. Build 25 matched and warm repeats each produced 444 frames at 30 ms p95. An extended pass left the dock and recorded 139 frames including 81 deadline misses. Do not use it as a matched dock comparison. All five start attempts reported WARM.
+- Initial scope — capture focus transitions, isolate the viewport from the dock, preserve legacy compositions, add direct manipulation and richer widget/folder support. Android media permissions, physical phone compatibility and power recovery require fresh verification.
+- No public release, remote push, credential export or changes to the Projectivy fallback.
+
+## Device testing (inherited preview)
 
 The installed preview passed long-Select entry, live widget placement, undo and redo, cancelling a draft, saved-layout entry, and the universal-search screen. Android services remain permission-gated. The existing opt-in Jellyfin integration remains optional.
 
