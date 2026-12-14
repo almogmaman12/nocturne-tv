@@ -1,0 +1,71 @@
+package com.almog.nocturnetv;
+
+import android.content.Context;
+import java.util.*;
+import org.json.*;
+
+public final class CompanionFixtures {
+    private static int checks;
+    static void check(boolean value) {
+        checks++;
+        if (!value) throw new AssertionError("Companion check " + checks);
+    }
+    public static void main(String[] args) throws Exception {
+        Context c = new Context();
+        Profile original = new Profile(c);
+        original.set("unrelatedKey","privateFixture");
+        original.setList("favorites",Arrays.asList("tv.player"));
+        HomeLayouts library = new HomeLayouts(c);
+        LucentThemes themes = new LucentThemes(c);
+        HomeLayouts.Layout layout = new HomeLayouts.Layout();
+        layout.modules.add("analog");
+        layout.cells.put("analog",new HomeGrid.Cell(6,0,6,3));
+        check(library.save("Evening",layout,false));
+        String data = original.json();
+        JSONObject settings = PhoneDraft.read(original);
+        check(!settings.toString().contains("privateFixture"));
+        settings.put("theme","mint").put("unrelatedKey","bad").put("lucentControlApps",new JSONArray().put("tv.player"));
+        settings.getJSONObject("folders").put("Cinema",new JSONArray().put("tv.player"));
+        JSONObject payload=new JSONObject().put("settings",settings).put("layout",layout.json()).put("name","Test");
+        Set<String> allowed=Collections.singleton("tv.player");
+        PhoneDraft changes=new PhoneDraft(payload,original,library,allowed,themes);
+        check(original.json().equals(data));
+        check(changes.settings.getString("unrelatedKey").equals("privateFixture"));
+        original.preview(changes.settings);
+        check(original.get("theme","ice").equals("mint"));
+        original.preview(null);
+        check(original.get("theme","ice").equals("ice"));
+        for (int i=0;i<6;i++) {
+            JSONObject invalid=new JSONObject(payload.toString());
+            if(i==0) invalid.put("name","Evening");
+            if(i==1) invalid.getJSONObject("layout").getJSONObject("cells").put("analog","20,6,6,3");
+            if(i==2) invalid.getJSONObject("settings").put("theme","unknown");
+            if(i==3) invalid.getJSONObject("settings").put("zoom",101);
+            if(i==4) invalid.getJSONObject("settings").getJSONArray("lucentControlApps").put("not.installed");
+            if(i==5) invalid.getJSONObject("layout").getJSONArray("apps").put("unknown");
+            boolean rejected=false;
+            try { new PhoneDraft(invalid,original,library,allowed,themes); }
+            catch(JSONException expected){rejected=true;}
+            check(rejected);
+        }
+        original.importJson(changes.settings.toString());
+        check(library.save(changes.name,changes.layout,false));
+        check(themes.save("Mint",LucentThemes.fromProfile(original)));
+        check(!themes.get("Mint").toString().contains("privateFixture"));
+        check(LocalProfiles.select(c,"Guest",true));
+        check(new Profile(c).list("favorites").isEmpty());
+        check(new HomeLayouts(c).names().isEmpty());
+        check(new LucentThemes(c).names().isEmpty());
+        check(!LocalProfiles.select(c,"Guest",true));
+        check(!LocalProfiles.select(c,"Missing",false));
+        check(LocalProfiles.select(c,"Home",false));
+        Profile returned=new Profile(c);
+        check(returned.get("theme","ice").equals("mint"));
+        check(returned.categoryApps("Cinema").equals(Arrays.asList("tv.player")));
+        check(returned.list("lucentControlApps").equals(Arrays.asList("tv.player")));
+        check(new LucentThemes(c).names().contains("Mint"));
+        check(new HomeLayouts(c).active().cells.get("analog").encode().equals("6,0,6,3"));
+        check(new HomeLayouts(c).names().contains("Evening"));
+        System.out.println("Companion and profile fixtures passed ("+checks+" checks)");
+    }
+}

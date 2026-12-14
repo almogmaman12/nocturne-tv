@@ -14,14 +14,16 @@ final class WidgetBoard extends FrameLayout {
     private final Paint lines = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int gap, step, rows;
     private final boolean editing;
+    private final int duration;
     private View moving;
     private boolean blocked;
     private final Rect selection = new Rect();
 
-    WidgetBoard(Context context, Map<String, HomeGrid.Cell> cells, boolean editing) {
+    WidgetBoard(Context context, Map<String, HomeGrid.Cell> cells, boolean editing, int duration) {
         super(context);
         float density = getResources().getDisplayMetrics().density;
         this.editing = editing;
+        this.duration = Math.min(130,duration);
         gap = Math.round(4 * density);
         step = Math.round(41 * density);
         rows = HomeGrid.rows(cells);
@@ -39,7 +41,19 @@ final class WidgetBoard extends FrameLayout {
         params.setMarginStart(left + gap);
         params.topMargin = step * cell.y + gap;
         if (view.getParent() == null) addView(view, params);
-        else view.setLayoutParams(params);
+        else {
+            if (duration > 0) {
+                float fromX=view.getX(), fromY=view.getY();
+                view.animate().cancel();
+                int target = getLayoutDirection()==LAYOUT_DIRECTION_RTL ?
+                        getWidth()-params.getMarginStart()-params.width : params.getMarginStart();
+                view.setTranslationX(fromX-target);
+                view.setTranslationY(fromY-params.topMargin);
+                view.animate().translationX(0).translationY(0).setDuration(duration)
+                        .setInterpolator(LucentRail.SETTLE).start();
+            }
+            view.setLayoutParams(params);
+        }
         if (moving == view) {
             requestReveal(view);
             blocked = false;
@@ -75,7 +89,7 @@ final class WidgetBoard extends FrameLayout {
         for (int x = 0; x <= HomeGrid.COLUMNS; x++)
             for (int y = 0; y <= rows; y++) canvas.drawCircle(x * width, y * step, gap / 3f, lines);
         if (moving == null) return;
-        moving.getHitRect(selection);
+        selection.set(moving.getLeft(),moving.getTop(),moving.getRight(),moving.getBottom());
         selection.inset(-gap / 2, -gap / 2);
         lines.setColor(blocked ? 0xffffa292 : 0xffa9e8ff);
         lines.setStyle(Paint.Style.STROKE);
@@ -87,5 +101,9 @@ final class WidgetBoard extends FrameLayout {
         canvas.drawLine(0, selection.bottom, getWidth(), selection.bottom, lines);
         canvas.drawLine(selection.right, 0, selection.right, getHeight(), lines);
         lines.setStyle(Paint.Style.FILL);
+        canvas.drawCircle(selection.left,selection.centerY(),gap,lines);
+        canvas.drawCircle(selection.right,selection.centerY(),gap,lines);
+        canvas.drawCircle(selection.centerX(),selection.top,gap,lines);
+        canvas.drawCircle(selection.centerX(),selection.bottom,gap,lines);
     }
 }

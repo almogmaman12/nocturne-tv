@@ -10,7 +10,8 @@ final class PhoneDraft {
         {"lucentReflection","normal","soft"}, {"motion","standard","slow","fast"},
         {"wallpaper","aurora","stillwater","tideline","obsidian","porcelain","dusk","local","solid","phone"},
         {"lucentQuality","balanced","efficient","ultra"},
-        {"clockStyle","device","12","24"}
+        {"clockStyle","device","12","24"}, {"glassOpacity","standard","clear","airy"},
+        {"lucentCorners","round","soft","crisp"}, {"lucentType","system","compact","serif"}, {"lucentShadow","none","soft"}
     };
     static final String[] toggles = {"clock","lucentClockFrame","lucentBrand","lucentDepth","lucentNightWallpaper"};
     static final String[] tuning = {"exposure","contrast","saturation","zoom","panX","panY","tint","shade","vignette","blur","gradient"};

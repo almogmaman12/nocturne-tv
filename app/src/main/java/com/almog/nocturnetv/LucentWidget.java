@@ -202,6 +202,51 @@ final class LucentWidget extends LinearLayout {
         addView(quote);
     }
 
+    void analog() {
+        LinearLayout face = row();
+        int diameter = Math.min(heightDp-20,widthDp/2-10);
+        View dial = new View(getContext()) {
+            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                float r = getWidth()/2f;
+                canvas.translate(r,r);
+                paint.setColor(light ? 0x82ffffff : 0x79001223);
+                canvas.drawCircle(0,0,r,paint);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                for(int i=0;i<60;i++) {
+                    paint.setColor(i%5==0 ? primary : secondary);
+                    paint.setStrokeWidth(i%5==0?r*.038f:r*.009f);
+                    canvas.drawLine(0,-r*.91f,0,-r*(i%5==0?.80f:.87f),paint);
+                    canvas.rotate(6);
+                }
+                java.time.LocalTime time=java.time.LocalTime.now();
+                canvas.save();
+                canvas.rotate(30*(time.getHour()%12)+time.getMinute()*.5f);
+                paint.setStrokeWidth(r*.085f);paint.setColor(primary);
+                canvas.drawLine(0,r*.08f,0,-r*.48f,paint);
+                canvas.restore();
+                canvas.rotate(6*time.getMinute());
+                paint.setStrokeWidth(r*.05f); paint.setColor(tint);
+                canvas.drawLine(0,r*.12f,0,-r*.72f,paint);
+                canvas.drawCircle(0,0,r*.065f,paint);
+            }
+        };
+        face.addView(dial,new LayoutParams(dp(diameter),dp(diameter)));
+        LinearLayout words=column();
+        TextView day=heading(""), number=value(""), time=detail("");
+        words.addView(day); words.addView(number);
+        if(roomy) words.addView(time);
+        face.addView(words,new LayoutParams(0,-2,1));
+        addView(face);
+        timed(()->{
+            ZonedDateTime now=ZonedDateTime.now();
+            day.setText(now.format(DateTimeFormatter.ofPattern("EEEE",locale)));
+            number.setText(now.format(DateTimeFormatter.ofPattern("d MMM",locale)));
+            time.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(new java.util.Date()));
+            dial.invalidate();
+        },60000);
+    }
+
     void calendarFace(boolean clock, String format) {
         boolean twentyFour = "24".equals(format)
                 || (!"12".equals(format) && android.text.format.DateFormat.is24HourFormat(getContext()));
@@ -360,6 +405,16 @@ final class LucentWidget extends LinearLayout {
             int db = info.getRssi();
             if (db > -127 && db < 0) link += (link.isEmpty() ? "" : "  ·  ") + db + " dBm";
             if (!link.isEmpty()) detail = link;
+            if (roomy && db > -127 && db < 0) {
+                LinearLayout bars = row();
+                for (int i=0;i<5;i++) {
+                    View bar = new View(getContext());
+                    bar.setBackgroundColor(db >= -90+9*i ? tint : 0x5072899b);
+                    LayoutParams span = new LayoutParams(0,dp(4),1);
+                    span.setMarginEnd(dp(4)); bars.addView(bar,span);
+                }
+                addView(bars,new LayoutParams(-1,dp(10)));
+            }
             if (roomy && info.getFrequency() > 0)
                 addView(detail(info.getFrequency() + " MHz"));
         }
@@ -386,6 +441,29 @@ final class LucentWidget extends LinearLayout {
             } catch (RuntimeException unavailable) { empty(t("Unavailable", "לא זמין")); return; }
             if (total <= 0) { empty(t("Unavailable", "לא זמין")); return; }
             long percent = Math.round(100d * free / total);
+            if (storage && roomy) {
+                LinearLayout content = row();
+                View gauge = new View(getContext()) {
+                    final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    @Override protected void onDraw(Canvas canvas) {
+                        float edge = getWidth()*.09f;
+                        ring.setStyle(Paint.Style.STROKE); ring.setStrokeWidth(edge);
+                        ring.setStrokeCap(Paint.Cap.ROUND); ring.setColor(0x407c97b3);
+                        canvas.drawCircle(getWidth()/2f,getHeight()/2f,getWidth()/2f-edge,ring);
+                        ring.setColor(tint);
+                        canvas.drawArc(edge,edge,getWidth()-edge,getHeight()-edge,-90,percent*3.6f,false,ring);
+                    }
+                };
+                int diameter = dp(tall && wide ? 96 : 56);
+                content.addView(gauge,new LayoutParams(diameter,diameter));
+                LinearLayout text = column();
+                text.addView(heading(title));
+                text.addView(value(percent+"% "+t("free","פנוי")));
+                text.addView(detail(String.format(locale,"%.1f GiB",free/1073741824d)));
+                if(wide) text.addView(detail(t("Total ","סך הכול ")+String.format(locale,"%.1f GiB",total/1073741824d)));
+                content.addView(text,new LayoutParams(0,-2,1));
+                addView(content); return;
+            }
             addView(heading((storage ? title : "RAM") + "  ·  " + percent + "% " + t("free", "פנוי")));
             String units = storage ? String.format(locale, "%.1f / %.1f GiB", free / 1073741824d, total / 1073741824d)
                     : String.format(locale, "%d / %d MiB", free / 1048576L, total / 1048576L);
@@ -446,7 +524,7 @@ final class LucentWidget extends LinearLayout {
                     addView(strip);
                 } else {
                     LinearLayout main = row();
-                    int size = dp(roomy ? 32 : 21);
+                    int size = dp(tall && wide ? 58 : roomy ? 37 : 21);
                     main.addView(new Sky(getContext(), !data.day && data.code == 0 ? -1 : data.code, tint),
                             new LayoutParams(size, size));
                     TextView number = line(data.temperature + "°C", roomy ? 30 : 18, primary, true);

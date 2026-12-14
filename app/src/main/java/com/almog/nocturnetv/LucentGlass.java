@@ -28,6 +28,7 @@ final class LucentGlass extends Drawable {
     private final boolean dense;
     private final boolean light;
     private final float reflectionStrength;
+    private final float opacity;
     private final String quality;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint samplePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -50,7 +51,8 @@ final class LucentGlass extends Drawable {
     private int highlight = 0xfff4f4f1;
     private PorterDuffColorFilter toneFilter;
 
-    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense, String quality, boolean light, float reflectionStrength) {
+    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense, String quality, boolean light, float reflectionStrength, float opacity) {
+        this.opacity = opacity;
         this.texture = texture;
         this.anchor = anchor;
         this.wallpaper = wallpaper;
@@ -170,19 +172,20 @@ final class LucentGlass extends Drawable {
             shader.setLocalMatrix(matrix);
             paint.setShader(shader);
             paint.setColorFilter(toneFilter);
-            paint.setAlpha(dense ? 248 : 233);
+            paint.setAlpha(Math.round((dense ? 248 : 233)*opacity));
             canvas.drawRoundRect(area, curve, curve, paint);
             if (!efficient && (dense || ultra)) {
                 float bend = ultra ? 1.037f : 1.023f;
                 matrix.postScale(bend, bend + .018f, area.centerX(), area.centerY());
                 shader.setLocalMatrix(matrix);
-                paint.setAlpha(ultra ? 172 : 125);
+                paint.setAlpha(Math.round((ultra ? 172 : 125)*opacity));
                 canvas.drawPath(opticalRim, paint);
             }
             paint.setColorFilter(null);
             paint.setShader(null);
         } else {
             paint.setColor(light ? dense ? 0xffece8df : 0xc9ece8df : dense ? 0xff242a30 : 0xc9222830);
+            paint.setAlpha(Math.round(paint.getAlpha()*opacity));
             canvas.drawRoundRect(area, curve, curve, paint);
         }
         paint.setAlpha(255);

@@ -11,7 +11,7 @@ import java.util.List;
 final class LucentThemes {
     static final String[] KEYS = {"lucentAppearance", "lucentReflection", "lucentQuality", "lucentDockWidth",
             "lucentClockFrame", "lucentBrand", "lucentDepth", "dimmingLevel", "theme", "wallpaper",
-            "focus", "motion", "appShape"};
+            "focus", "motion", "appShape", "glassOpacity", "lucentCorners", "lucentType", "lucentShadow"};
     private final SharedPreferences store;
 
     LucentThemes(Context context) {
@@ -33,6 +33,15 @@ final class LucentThemes {
         return true;
     }
 
+    boolean manage(String name, String target) throws JSONException {
+        JSONObject list = all();
+        if (!list.has(name) || target != null && (target.trim().isEmpty() || target.trim().length()>32 || list.has(target.trim()))) return false;
+        Object value = list.remove(name);
+        if (target!=null) list.put(target.trim(),value);
+        store.edit().putString("themes",list.toString()).apply();
+        return true;
+    }
+
     JSONObject get(String name) { return all().optJSONObject(name); }
 
     static JSONObject fromProfile(Profile profile) throws JSONException {
@@ -44,8 +53,15 @@ final class LucentThemes {
         for (String key : KEYS) {
             Object value = input.opt(key);
             if (value instanceof Boolean || value instanceof Number || (value instanceof String && ((String) value).length() <= 64)) {
-                if ("wallpaper".equals(key) && "local".equals(value)) continue;
+                if ("wallpaper".equals(key) && ("local".equals(value) || "phone".equals(value))) continue;
                 result.put(key, value);
+            }
+        }
+        String wallpaper = result.optString("wallpaper");
+        if (wallpaper.matches("aurora|stillwater|tideline|obsidian|porcelain|dusk|solid")) {
+            for (String control : new String[]{"exposure","contrast","saturation","zoom","panX","panY","blur","tint","shade","vignette","gradient"}) {
+                String setting = "wallTuning."+wallpaper+"."+control;
+                if (input.optString(setting).matches("[0-9]{1,2}|100")) result.put(setting,input.optString(setting));
             }
         }
         return result;

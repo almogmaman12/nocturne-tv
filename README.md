@@ -1,6 +1,22 @@
 # Nocturne TV
 
-Nocturne TV is a native Android TV launcher for the SkyworthDigital GO710FR. It uses the Android framework and Java, with zero third-party runtime dependencies and no native ABI-specific code.
+Nocturne TV is a native Android TV launcher for the SkyworthDigital GO710FR. It uses the Android framework and Java, with no native ABI-specific code. Preview 3 adds the Apache-2.0 licensed ZXing Core library for QR encoding.
+
+## Lucent 3.0 Preview 3 · build 27
+
+Open **Control Center → Phone companion** or **Settings → Home → Phone companion**. Use the same trusted Wi-Fi or Ethernet LAN. The TV starts a local HTTPS listener only while you use this feature. No PC or cloud account is needed.
+
+1. Scan the TV QR within two minutes. The TV generates its own local HTTPS certificate, so a browser may show a trust warning. Verify the address and SHA-256 certificate fingerprint against the TV before proceeding. If the browser cannot verify the fingerprint, cancel and use a compatible browser. Do not install a system trust certificate.
+2. Check that the phone and TV display the same six digits. Approve only your own request. The phone gets access to launcher settings, installed app labels, layout names, widget notes and folders. Integrations, credentials, messaging, calendar events and media contents have no companion endpoints.
+3. Drag a widget on the scaled grid, choose its size and change dock, folder, wallpaper, tile or theme options. Use **TV preview** to inspect the draft in the native renderer. The phone diagram uses labels and bundled backgrounds. New photo uploads, changed folder membership and control order take effect on save. Switch between the horizontally scrolling tabs to find Layouts and TV.
+4. **Save** applies the settings and stores the named layout. Use a fresh name to preserve another layout. **Cancel** resets the draft. Draft JSON files contain configuration and may contain personal notes and a selected image. Keep them private. Restoring a draft still requires review and Save. It is a subset of settings, not a device backup.
+5. **TV → Disconnect this phone** or **Control Center → Phone companion → Revoke** ends access. Only one client can pair per invitation. The session expires in 15 minutes or on leaving Nocturne. Reloading the browser discards its in-memory key. Revoke and open a fresh invitation to reconnect.
+
+Local launcher profiles have independent Home preferences, layouts, themes and imported images. Apps and Android accounts stay installed for everyone. Profiles are not authentication boundaries. The first profile, Home, keeps the original preference and wallpaper paths. Switching profiles restarts the activity and requires pairing again.
+
+Use **Appearance → Wallpaper Studio** or **Theme Studio → Design on Home** for a native preview. Select the middle value to pick an adjustment, then use Up/Down or the minus/plus buttons. Zoom before panning. **Before** temporarily restores the original look. **Variant** saves a theme from the draft for supported built-in wallpapers. **Save** applies the changes and **Back** discards them. Overnight Obsidian takes priority over rotation, which takes priority over the manually selected wallpaper.
+
+**Build dependency.** In addition to the Android tools below, Build.ps1 checks the Gradle cache for Maven coordinate `com.google.zxing:core:3.5.3` (SHA-256 `8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82`). Resolve this artifact with Gradle before building on another machine. Its license ships in `res/raw/zxing_license.txt`. Keep the existing signing files and never initialize a new identity for an upgrade. For TV installation use the in-place instructions below. [Testing and known limitations](LUCENT-3-PROGRESS.md).
 
 ## Lucent 3.0 preview 2 · build 26
 

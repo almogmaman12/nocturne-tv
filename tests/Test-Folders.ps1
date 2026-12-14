@@ -13,11 +13,15 @@ if (!$JsonJar) {
 if (!$JsonJar) { throw 'Specify a host org.json JAR using -JsonJar.' }
 $platform = Join-Path $Sdk 'platforms\android-34\android.jar'
 $source = Join-Path $PSScriptRoot '..\app\src\main\java\com\almog\nocturnetv'
-$inputs = @('LocalProfiles.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
+$inputs = @('PhoneDraft.java', 'LocalProfiles.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
     ForEach-Object { Join-Path $source $_ }
 $inputs = @($inputs) + @(Join-Path $PSScriptRoot 'FolderFixtures.java')
+$inputs += @('CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 New-Item -ItemType Directory -Force -Path $BuildDirectory | Out-Null
 & (Join-Path $Java 'bin\javac.exe') -encoding UTF-8 --release 8 -cp "$platform" -d $BuildDirectory @inputs
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile folder fixtures.' }
 & (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.FolderFixtures
 if ($LASTEXITCODE -ne 0) { throw 'Folder fixtures failed.' }
+
+& (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.CompanionFixtures
+if ($LASTEXITCODE -ne 0) { throw 'Companion fixtures failed.' }

@@ -16,7 +16,7 @@ import java.util.Set;
 /** Local launcher composition. Account and integration state live outside this schema. */
 final class HomeLayouts {
     static final List<String> MODULES = Arrays.asList("network", "system", "recent", "calendar", "text", "clock", "folders", "playing", "storage", "date", "countdown", "favorites",
-            "weather", "temperature", "hourly", "forecast", "frequent", "shortcut", "resume", "latest");
+            "weather", "temperature", "hourly", "forecast", "frequent", "shortcut", "resume", "latest", "analog");
     static final int MAX_LAYOUTS = 12;
     private static final int SCHEMA = 1;
     private final SharedPreferences store;
