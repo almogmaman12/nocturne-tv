@@ -1,0 +1,152 @@
+package com.almog.nocturnetv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Local launcher composition. Account and integration state live outside this schema. */
+final class HomeLayouts {
+    static final List<String> MODULES = Arrays.asList("network", "system", "recent", "calendar", "text", "clock", "folders", "playing", "storage", "date", "countdown", "favorites");
+    static final int MAX_LAYOUTS = 12;
+    private static final int SCHEMA = 1;
+    private final SharedPreferences store;
+    private final Map<String, Layout> library = new LinkedHashMap<>();
+    private String active = "";
+
+    static final class Layout {
+        final List<String> apps = new ArrayList<>();
+        final List<String> modules = new ArrayList<>();
+        final Set<String> wide = new LinkedHashSet<>();
+        final Set<String> bottomModules = new LinkedHashSet<>();
+        boolean customDock;
+        boolean dockTop;
+        boolean clockStart;
+        boolean navigationBottom;
+        String dockStyle = "";
+        String note = "";
+        String countdown = "";
+
+        Layout copy() {
+            Layout snapshot = new Layout();
+            snapshot.apps.addAll(apps);
+            snapshot.modules.addAll(modules);
+            snapshot.wide.addAll(wide);
+            snapshot.bottomModules.addAll(bottomModules);
+            snapshot.customDock = customDock;
+            snapshot.dockTop = dockTop;
+            snapshot.clockStart = clockStart;
+            snapshot.navigationBottom = navigationBottom;
+            snapshot.dockStyle = dockStyle;
+            snapshot.note = note;
+            snapshot.countdown = countdown;
+            return snapshot;
+        }
+
+        JSONObject json() throws JSONException {
+            return new JSONObject().put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
+                    .put("wide", new JSONArray(wide)).put("bottom", new JSONArray(bottomModules))
+                    .put("customDock", customDock).put("dockTop", dockTop).put("clockStart", clockStart).put("navigationBottom", navigationBottom)
+                    .put("dockStyle", dockStyle).put("note", note).put("countdown", countdown);
+        }
+
+        static Layout read(JSONObject json) {
+            Layout layout = new Layout();
+            strings(json.optJSONArray("apps"), layout.apps, 60);
+            strings(json.optJSONArray("modules"), layout.modules, MODULES.size());
+            layout.modules.retainAll(MODULES);
+            List<String> list = new ArrayList<>();
+            strings(json.optJSONArray("wide"), list, MODULES.size());
+            list.retainAll(layout.modules);
+            layout.wide.addAll(list);
+            list.clear();
+            strings(json.optJSONArray("bottom"), list, MODULES.size());
+            list.retainAll(layout.modules);
+            layout.bottomModules.addAll(list);
+            layout.customDock = json.optBoolean("customDock", !layout.apps.isEmpty());
+            layout.dockTop = json.optBoolean("dockTop");
+            layout.clockStart = json.optBoolean("clockStart");
+            layout.navigationBottom = json.optBoolean("navigationBottom");
+            String style = json.optString("dockStyle");
+            if (Arrays.asList("full", "compact", "frameless", "square", "adaptive").contains(style)) layout.dockStyle = style;
+            String note = json.optString("note");
+            layout.note = note.substring(0, Math.min(100, note.length()));
+            String date = json.optString("countdown");
+            if (date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) layout.countdown = date;
+            return layout;
+        }
+
+        private static void strings(JSONArray from, List<String> into, int limit) {
+            if (from == null) return;
+            for (int i = 0; i < from.length() && into.size() < limit; i++) {
+                String text = from.optString(i);
+                if (!text.isEmpty() && text.length() <= 240 && !into.contains(text)) into.add(text);
+            }
+        }
+    }
+
+    HomeLayouts(Context context) {
+        store = context.getSharedPreferences("nocturne_layouts", Context.MODE_PRIVATE);
+        String raw = store.getString("layouts", "");
+        if (raw.isEmpty() || raw.length() > 200_000) return;
+        try {
+            JSONObject root = new JSONObject(raw);
+            if (root.optInt("schema") != SCHEMA) return;
+            JSONObject snapshots = root.getJSONObject("layouts");
+            java.util.Iterator<String> keys = snapshots.keys();
+            while (keys.hasNext() && library.size() < MAX_LAYOUTS) {
+                String key = keys.next();
+                if (key.length() > 0 && key.length() <= 32 && snapshots.optJSONObject(key) != null) {
+                    library.put(key, Layout.read(snapshots.getJSONObject(key)));
+                }
+            }
+            String selected = root.optString("active");
+            if (library.containsKey(selected)) active = selected;
+        } catch (JSONException ignored) { }
+    }
+
+    Layout active() { return active.isEmpty() ? null : library.get(active).copy(); }
+    String activeName() { return active; }
+    Layout snapshot(String name) { return library.containsKey(name) ? library.get(name).copy() : null; }
+    List<String> names() { return new ArrayList<>(library.keySet()); }
+
+    boolean save(String name, Layout layout, boolean overwrite) {
+        String key = name.trim();
+        if (key.isEmpty() || key.length() > 32 || (library.containsKey(key) && !overwrite)
+                || (!library.containsKey(key) && library.size() >= MAX_LAYOUTS)) return false;
+        library.put(key, layout.copy());
+        active = key;
+        persist();
+        return true;
+    }
+
+    void activate(String name) {
+        if (name.isEmpty() || library.containsKey(name)) {
+            active = name;
+            persist();
+        }
+    }
+
+    void delete(String name) {
+        if (library.remove(name) == null) return;
+        if (active.equals(name)) active = "";
+        persist();
+    }
+
+    private void persist() {
+        try {
+            JSONObject layouts = new JSONObject();
+            for (Map.Entry<String, Layout> entry : library.entrySet()) layouts.put(entry.getKey(), entry.getValue().json());
+            JSONObject root = new JSONObject().put("schema", SCHEMA).put("active", active).put("layouts", layouts);
+            store.edit().putString("layouts", root.toString()).apply();
+        } catch (JSONException ignored) { }
+    }
+}

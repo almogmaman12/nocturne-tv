@@ -51,6 +51,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Consumer;
 
 public final class Jellyfin implements AutoCloseable {
     private static final int ROW_LIMIT = 10;
@@ -64,6 +65,7 @@ public final class Jellyfin implements AutoCloseable {
 
     private final Activity activity;
     private final BooleanSupplier useHebrew;
+    private final Consumer<AlertDialog> styleDetails;
     private final SharedPreferences preferences;
     private final File artworkDirectory;
     private final AtomicFile cachedFeed;
@@ -79,9 +81,10 @@ public final class Jellyfin implements AutoCloseable {
     private volatile Session session;
     private boolean signingIn;
 
-    public Jellyfin(Activity activity, BooleanSupplier useHebrew) {
+    public Jellyfin(Activity activity, BooleanSupplier useHebrew, Consumer<AlertDialog> styleDetails) {
         this.activity = activity;
         this.useHebrew = useHebrew;
+        this.styleDetails = styleDetails;
         preferences = activity.getSharedPreferences("jellyfin", Context.MODE_PRIVATE);
         artworkDirectory = new File(activity.getCacheDir(), "jellyfin-artwork");
         cachedFeed = new AtomicFile(new File(activity.getCacheDir(), "jellyfin-feed.json"));
@@ -606,7 +609,14 @@ public final class Jellyfin implements AutoCloseable {
         }
     }
 
-    private synchronized void clearArtwork() {
+    synchronized long artworkCacheBytes() {
+        File[] files = artworkDirectory.listFiles();
+        long size = 0;
+        if (files != null) for (File file : files) if (file.isFile()) size += file.length();
+        return size;
+    }
+
+    synchronized void clearArtwork() {
         File[] files = artworkDirectory.listFiles();
         if (files != null) for (File file : files) file.delete();
     }
@@ -651,6 +661,7 @@ public final class Jellyfin implements AutoCloseable {
                 .setPositiveButton(label("Open on Jellyfin", "פתיחה ב־Jellyfin"), (d, w) -> openInClient(item))
                 .create();
         showDialog(dialog);
+        styleDetails.accept(dialog);
         if (dialog.getWindow() != null) {
             int width = Math.min(650, activity.getResources().getConfiguration().screenWidthDp - 56);
             dialog.getWindow().setLayout(detailDp(width), detailDp(430));

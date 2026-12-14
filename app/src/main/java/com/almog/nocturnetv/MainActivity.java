@@ -77,6 +77,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String TAG = "Nocturne";
@@ -91,6 +92,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT = 120;
     private static final int IMPORT = 121;
     private static final int HOME_ROLE = 122;
+    private static final int LUCENT_WALLPAPER = 123;
     private static final int BACKGROUND = 0xff080b13;
     private static final int WHITE = 0xfff1f6fc;
     private static final int SUBTLE = 0xffa9b9cd;
@@ -111,12 +113,51 @@ public final class MainActivity extends Activity {
     private Jellyfin.Feed feed;
     private LinearLayout body;
     private TextView clock;
+    private TextView lucentClockDate;
+    private String calendarReturnPage = "home";
+    private List<GoogleAgenda.Event> homeAgenda;
+    private long agendaChecked;
+    private boolean agendaBusy;
+    private static final int READ_AGENDA = 124;
     private TextView date;
     private TextView status;
+    private HomeLayouts compositions;
+    private LocalSuggestions recommendations;
+    private LucentThemes themes;
+    private static final int IMPORT_THEME = 125;
+    private static final int IMPORT_APP_ART = 126;
+    private String artworkTarget;
+    private android.media.ToneGenerator feedback;
+    private HomeLayouts.Layout composition;
+    private HomeLayouts.Layout scheduledComposition;
+    private String appliedSchedule = "";
+    private boolean manualScheduleOverride;
+    private HomeLayouts.Layout homeDraft;
+    private final java.util.ArrayDeque<HomeLayouts.Layout> homeUndo = new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<HomeLayouts.Layout> homeRedo = new java.util.ArrayDeque<>();
+    private boolean editingHome;
+    private String activeWallpaperKey;
+    private final List<TextView> personalClockViews = new ArrayList<>();
+    private final List<String> suggestedFolderUndo = new ArrayList<>();
+    private final Map<String, List<String>> suggestedFolderMembers = new HashMap<>();
     private Aurora heroArt;
     private FocusBackdrop backdrop;
     private ScrollView pageScroll;
     private EclipseSky eclipseSky;
+    private boolean lucentExpanded;
+    private String lucentSettingsGroup = "appearance";
+    private String lucentCategory;
+    private FrameLayout lucentWallpaper;
+    private boolean lucentLight;
+    private android.graphics.Bitmap luminanceTexture;
+    private boolean luminanceLight;
+    private View lucentShade;
+    private android.graphics.Bitmap lucentTexture;
+    private int lucentTextureId;
+    private LucentRail lucentNavigation;
+    private LucentRail lucentDock;
+    private View lucentPhoto;
+    private int lucentDockOrigin = Integer.MIN_VALUE;
     private ZenithField zenithField;
     private View zenithStage;
     private TextView zenithTitle;
@@ -154,25 +195,33 @@ public final class MainActivity extends Activity {
         final ComponentName component;
         final Drawable icon;
         final Drawable banner;
+        final int category;
 
-        App(String id, String label, ComponentName component, Drawable icon, Drawable banner) {
+        App(String id, String label, ComponentName component, Drawable icon, Drawable banner, int category) {
             this.id = id;
             this.label = label;
             this.component = component;
             this.icon = icon;
             this.banner = banner;
+            this.category = category;
         }
     }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         profile = new Profile(this);
+        compositions = new HomeLayouts(this);
+        recommendations = new LocalSuggestions(this);
+        themes = new LucentThemes(this);
+        composition = compositions.active();
+        refreshCompositionSchedule();
         installCrashProtection(getApplicationContext());
-        jellyfin = new Jellyfin(this, this::usesHebrew);
+        jellyfin = new Jellyfin(this, this::usesHebrew, this::styleLucentDialog);
         updates = new Updates(this, this::usesHebrew);
         if (state != null) {
             homeFocus = state.getString("focus", "nav:home");
             search = state.getString("search", "");
+            artworkTarget = state.getString("artworkTarget");
         }
         IntentFilter packages = new IntentFilter();
         packages.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -197,6 +246,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(state);
         state.putString("focus", homeFocus);
         state.putString("search", search);
+        state.putString("artworkTarget", artworkTarget);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -204,7 +254,10 @@ public final class MainActivity extends Activity {
         setIntent(intent);
         handleUpdateIntent(intent);
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
-            if (!"home".equals(page)) render("home", homeFocus);
+            if (isLucent() && lucentExpanded) {
+                lucentExpanded = false;
+                render("home", null);
+            } else if (!"home".equals(page)) render("home", homeFocus);
             if (zenithStage != null && !lowEffects()) {
                 zenithStage.animate().cancel();
                 zenithStage.setAlpha(.88f);
@@ -228,11 +281,13 @@ public final class MainActivity extends Activity {
                 || SystemClock.elapsedRealtime() - lastMediaLoad > 5 * 60_000)) {
             refreshMedia();
         }
-        if ("launcher".equals(page)) render("launcher", currentFocus());
+        if ("launcher".equals(page) || "calendar".equals(page)) render(page, currentFocus());
+        if ("home".equals(page)) refreshHomeAgenda();
     }
 
     @Override protected void onPause() {
         resumed = false;
+        releaseFeedback();
         handler.removeCallbacks(clockUpdate);
         handler.removeCallbacks(ambientTimer);
         super.onPause();
@@ -253,18 +308,32 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (editingHome) {
+            finishHomeEdit(false);
+            return;
+        }
         if (previewPreset != null) {
             previewPreset = null;
-            render("appearance", "appearance:preset");
+            if (isLucent() && !safe()) {
+                lucentSettingsGroup = "home";
+                render("settings", "settings:layout");
+            } else render("appearance", "appearance:preset");
             return;
         }
         if (Arrays.asList("launcher", "dashboard", "troubleshoot", "layout", "appearance", "categories", "transfer").contains(page)) {
             render("settings", "settings:" + page);
+        } else if ("calendar".equals(page)) {
+            boolean settings = "settings".equals(calendarReturnPage);
+            render(calendarReturnPage, settings ? "settings:calendar" : "nav:clock");
         } else if (!"home".equals(page)) {
             render("home", homeFocus);
         } else if (!search.isEmpty()) {
             search = "";
             render("home", "nav:search");
+        } else if (isLucent() && lucentExpanded) {
+            rememberLucentDock();
+            lucentExpanded = false;
+            render("home", "first:lucent-apps");
         } else if (!"nav:home".equals(currentFocus())) {
             requestFocus("nav:home");
         } else if (!isDefaultHome()) {
@@ -308,17 +377,21 @@ public final class MainActivity extends Activity {
                     } catch (RuntimeException unavailable) {
                         banner = null;
                     }
-                    android.graphics.Bitmap custom = LocalArtwork.load(this, id + ".jpg", 320);
+                    android.graphics.Bitmap custom = LocalArtwork.customApp(this, id);
+                    if (custom == null) custom = LocalArtwork.load(this, id + ".jpg", 320);
                     if (custom != null) banner = new android.graphics.drawable.BitmapDrawable(getResources(), custom);
-                    discovered.add(new App(id, label, new ComponentName(id, info.activityInfo.name), icon, banner));
+                    int appCategory = info.activityInfo.applicationInfo == null ? -1 : info.activityInfo.applicationInfo.category;
+                    discovered.add(new App(id, label, new ComponentName(id, info.activityInfo.name), icon, banner, appCategory));
                 }
             }
             Collator collator = Collator.getInstance(locale());
             discovered.sort((left, right) -> collator.compare(left.label, right.label));
             handler.post(() -> {
                 if (isDestroyed() || generation != packageGeneration) return;
+                java.util.Set<String> previous = new java.util.HashSet<>(apps.keySet());
                 apps.clear();
                 for (App app : discovered) apps.put(app.id, app);
+                if (appsLoaded && isLucent() && !safe() && profile.enabled("lucentAutoFolder", false)) autoGroupNewApps(discovered, previous);
                 if (!safe() && !profile.enabled("favoritesInitialized", false)) {
                     List<String> favorites = profile.list("favorites");
                     for (String id : Arrays.asList("il.co.partnertv.atv", "org.jellyfin.androidtv",
@@ -343,8 +416,8 @@ public final class MainActivity extends Activity {
         jellyfin.load(result -> {
             if (isDestroyed()) return;
             feed = result;
-            if ("home".equals(page) && (!("eclipse".equals(preset()) || "zenith".equals(preset()))
-                    || profile.enabled("eclipseMedia", false) || !search.isEmpty())) render("home", currentFocus());
+            if ("home".equals(page) && (!(isLucent() || "eclipse".equals(preset()) || "zenith".equals(preset()))
+                    || profile.enabled(isLucent() ? "lucentMedia" : "eclipseMedia", false) || !search.isEmpty())) render("home", currentFocus());
         });
     }
 
@@ -361,7 +434,7 @@ public final class MainActivity extends Activity {
     private String t(String english, String hebrew) { return rtl() ? hebrew : english; }
     private boolean safe() { return profile.safeMode(); }
     private String preset() {
-        return previewPreset == null ? profile.get("preset", "zenith") : previewPreset;
+        return previewPreset == null ? profile.get("preset", "lucent") : previewPreset;
     }
 
     private boolean lowEffects() {
@@ -409,9 +482,11 @@ public final class MainActivity extends Activity {
 
     private void render(String target, String focus) {
         int scrollPosition = "home".equals(target) && target.equals(page) && pageScroll != null
+                && !"lucent:folder-filter".equals(focus)
                 ? pageScroll.getScrollY() : 0;
         page = target;
         clock = null;
+        lucentClockDate = null;
         date = null;
         status = null;
         heroArt = null;
@@ -425,6 +500,13 @@ public final class MainActivity extends Activity {
         eclipseTitle = null;
         zenithField = null;
         zenithStage = null;
+        lucentWallpaper = null;
+        personalClockViews.clear();
+        lucentLight = false;
+        lucentShade = null;
+        lucentNavigation = null;
+        lucentDock = null;
+        lucentPhoto = null;
         zenithTitle = null;
         zenithPosition = null;
         zenithApps = null;
@@ -438,9 +520,11 @@ public final class MainActivity extends Activity {
         LinearLayout root = vertical();
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(BACKGROUND);
-        if ("home".equals(target) && search.isEmpty() && "zenith".equals(preset()) && !safe()) {
+        if (isLucent() && !safe()) {
+            installLucentWallpaper(frame);
+        } else if ("home".equals(target) && search.isEmpty() && "zenith".equals(preset()) && !safe()) {
             frame.setBackgroundColor(0xff12110e);
-            String wallpaper = profile.get("wallpaper", "aurora");
+            String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
             if ("local".equals(wallpaper)) showLocalWallpaper(frame);
             else if (!"solid".equals(wallpaper)) {
                 zenithField = new ZenithField(this, zenithLight(null));
@@ -448,7 +532,7 @@ public final class MainActivity extends Activity {
                 frame.addView(zenithField, new FrameLayout.LayoutParams(-1, -1));
             }
         } else if ("home".equals(target) && search.isEmpty() && "eclipse".equals(preset()) && !safe()) {
-            String wallpaper = profile.get("wallpaper", "aurora");
+            String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
             if ("local".equals(wallpaper)) showLocalWallpaper(frame);
             else if (!"solid".equals(wallpaper)) {
                 eclipseSky = new EclipseSky(this, eclipseLight(null));
@@ -457,7 +541,7 @@ public final class MainActivity extends Activity {
             }
         } else if ("home".equals(target) && search.isEmpty() && !lowEffects()
                 && !"classic".equals(preset()) && !"solid".equals(profile.get("wallpaper", "aurora"))) {
-            String wallpaper = profile.get("wallpaper", "aurora");
+            String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
             heroArt = new Aurora(this, wallpaper);
             frame.addView(heroArt, new FrameLayout.LayoutParams(-1, -1));
             if ("local".equals(wallpaper)) showLocalWallpaper(frame);
@@ -473,7 +557,10 @@ public final class MainActivity extends Activity {
             }
         }
         root.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.addView(navBar());
+        LinearLayout navigation = navBar();
+        HomeLayouts.Layout activeHome = "home".equals(target) && isLucent() && !safe() ? currentComposition() : null;
+        boolean bottomNavigation = activeHome != null && activeHome.navigationBottom;
+        if (!bottomNavigation) root.addView(navigation);
         ScrollView scroll = new ScrollView(this);
         pageScroll = scroll;
         scroll.setFillViewport(true);
@@ -483,13 +570,25 @@ public final class MainActivity extends Activity {
         body = vertical();
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (bottomNavigation) root.addView(navigation);
         frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frame);
 
+        if (isLucent() && !safe() && Arrays.asList("launcher", "appearance", "layout",
+                "categories", "dashboard", "transfer", "troubleshoot").contains(target)) {
+            LinearLayout surface = vertical();
+            surface.setPaddingRelative(dp(23), dp(16), dp(23), dp(23));
+            surface.setBackground(lucentGlass(surface, 24, true));
+            body.addView(surface, new LinearLayout.LayoutParams(-1, -2));
+            body = surface;
+        }
         switch (target) {
             case "home": renderHome(); break;
             case "quick": renderQuick(); break;
             case "search": renderSearch(); break;
+            case "calendar": renderCalendar(); break;
+            case "playing": renderNowPlaying(); break;
+            case "notifications": renderNotifications(); break;
             case "settings": renderSettings(); break;
             case "launcher": renderLauncher(); break;
             case "appearance": renderAppearance(); break;
@@ -520,15 +619,16 @@ public final class MainActivity extends Activity {
         frame.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if (localWallpaper != null) {
             image.setImageBitmap(localWallpaper);
+            if (isLucent() && !safe()) image.setColorFilter(wallpaperColorFilter("local"));
         } else if (!localWallpaperRequested) {
             localWallpaperRequested = true;
             worker.execute(() -> {
-                android.graphics.Bitmap wallpaper = LocalArtwork.load(this, "wallpaper.jpg", 1280);
+                android.graphics.Bitmap wallpaper = LocalArtwork.wallpaper(this);
                 handler.post(() -> {
                     localWallpaper = wallpaper;
-                    if (wallpaper != null && !isDestroyed() && "home".equals(page)
+                    if (wallpaper != null && !isDestroyed() && ("home".equals(page) || isLucent())
                             && "local".equals(profile.get("wallpaper", "aurora"))) {
-                        render("home", currentFocus());
+                        render(page, currentFocus());
                     }
                 });
             });
@@ -536,12 +636,19 @@ public final class MainActivity extends Activity {
     }
 
     private String firstHomeFocus() {
+        if (isLucent() && !safe() && search.isEmpty()) {
+            return focusTargets.keySet().stream().filter(id -> id.startsWith("app:lucent:"))
+                    .findFirst().orElse(focusTargets.containsKey("first:lucent-apps") ? "first:lucent-apps" : "nav:home");
+        }
         return focusTargets.keySet().stream()
                 .filter(id -> id.startsWith("app:") || id.startsWith("media:"))
                 .findFirst().orElse("nav:home");
     }
 
     private String firstContentFocus() {
+        if ("settings".equals(page) && isLucent() && !safe()) {
+            return "first:lucent-settings-" + lucentSettingsGroup;
+        }
         return focusTargets.keySet().stream().filter(key -> key.startsWith("first:"))
                 .findFirst().orElse("nav:settings");
     }
@@ -570,19 +677,64 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams logoLayout = new LinearLayout.LayoutParams(-2, -2);
         logoLayout.setMarginStart(dp(8));
         brand.addView(logo, logoLayout);
-        bar.addView(brand);
+        if (!isLucent() || safe() || profile.enabled("lucentBrand", false)) bar.addView(brand);
+        else bar.addView(new View(this), new LinearLayout.LayoutParams(dp(125), 1));
 
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        addNav(bar, "home", t("Home", "בית"), () -> render("home", "nav:home"));
-        addNav(bar, "search", t("Search", "חיפוש"), () -> render("search", null));
-        addNav(bar, "quick", t("Quick controls", "בקרה מהירה"), this::showControlCenter);
-        addNav(bar, "settings", t("Settings", "הגדרות"), () -> render("settings", null));
+        LinearLayout navigation = isLucent() && !safe() ? horizontal() : bar;
+        if (navigation != bar) {
+            navigation.setPadding(dp(4), dp(3), dp(8), dp(3));
+            lucentNavigation = new LucentRail(this, false, lucentLight);
+            lucentNavigation.setBackground(lucentGlass(lucentNavigation, 29, false));
+            lucentNavigation.addView(navigation, new FrameLayout.LayoutParams(-2, -2));
+            bar.addView(lucentNavigation);
+        }
+        addNav(navigation, "home", t("Home", "בית"), () -> render("home", "nav:home"));
+        addNav(navigation, "search", t("Search", "חיפוש"), () -> render("search", null));
+        addNav(navigation, "quick", t("Quick controls", "בקרה מהירה"), this::showControlCenter);
+        addNav(navigation, "settings", t("Settings", "הגדרות"), () -> render("settings", null));
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
 
         status = text("", 11, SUBTLE, true);
         status.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         status.setSingleLine(true);
-        if (profile.enabled("status", true)) bar.addView(status, new LinearLayout.LayoutParams(dp(122), -2));
+        if (isLucent() && !safe()) status.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
+        boolean showStatus = profile.enabled("status", true);
+        if (isLucent() && !safe() && "home".equals(page) && profile.enabled("clock", true)) {
+            LinearLayout indicators = vertical();
+            indicators.setPaddingRelative(dp(13), dp(6), dp(13), dp(6));
+            indicators.setGravity(Gravity.CENTER_VERTICAL);
+            clock = text("", 27, WHITE, false);
+            clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            clock.setLetterSpacing(-.035f);
+            clock.setFontFeatureSettings("tnum");
+            clock.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            clock.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
+            clock.setTextDirection(View.TEXT_DIRECTION_LTR);
+            clock.setSingleLine(true);
+            clock.setIncludeFontPadding(false);
+            lucentClockDate = text("", 11, 0xffdce7f5, true);
+            lucentClockDate.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
+            lucentClockDate.setSingleLine(true);
+            lucentClockDate.setEllipsize(TextUtils.TruncateAt.END);
+            indicators.addView(clock, new LinearLayout.LayoutParams(-1, -2));
+            indicators.addView(lucentClockDate, new LinearLayout.LayoutParams(-1, -2));
+            if (showStatus) indicators.addView(status, new LinearLayout.LayoutParams(-1, -2));
+            indicators.setContentDescription(t("Clock and calendar", "שעון ויומן"));
+            focusable(indicators, "nav:clock", 0xff162c42, 19, false, () -> openCalendar("home"));
+            StateListDrawable clockSurface = new StateListDrawable();
+            clockSurface.addState(new int[]{android.R.attr.state_focused}, shape(lucentLight ? 0xffe4edf1 : 0xff34485a, 19));
+            clockSurface.addState(new int[]{}, profile.enabled("lucentClockFrame", false)
+                    ? lucentGlass(indicators, 19, false) : shape(Color.TRANSPARENT, 19));
+            indicators.setBackground(clockSurface);
+            HomeLayouts.Layout active = currentComposition();
+            if (active != null && active.clockStart) {
+                bar.removeViewAt(1);
+                bar.addView(indicators, 0, new LinearLayout.LayoutParams(dp(147), -2));
+            } else bar.addView(indicators, new LinearLayout.LayoutParams(dp(147), -2));
+        } else if (showStatus) {
+            bar.addView(status, new LinearLayout.LayoutParams(dp(122), -2));
+        }
         return bar;
     }
 
@@ -600,9 +752,830 @@ public final class MainActivity extends Activity {
             navState.addState(new int[]{}, shape(id.equals(page) ? 0x402e271a : Color.TRANSPARENT, 3));
             button.setBackground(navState);
         }
+        if (isLucent() && !safe()) {
+            button.setBackgroundColor(Color.TRANSPARENT);
+            int iconId;
+            switch (id) {
+                case "search": iconId = R.drawable.lucent_nav_search; break;
+                case "quick": iconId = R.drawable.lucent_nav_quick; break;
+                case "settings": iconId = R.drawable.lucent_nav_settings; break;
+                default: iconId = R.drawable.lucent_nav_home;
+            }
+            Drawable icon = getDrawable(iconId);
+            icon.setBounds(0, 0, dp(15), dp(15));
+            icon.setTint(lucentTextColor(WHITE));
+            button.setCompoundDrawablesRelative(icon, null, null, null);
+            button.setCompoundDrawablePadding(dp(6));
+            LucentRail rail = lucentNavigation;
+            if (rail != null) {
+                if (id.equals(page) || ("home".equals(id) && !Arrays.asList("search", "settings", "quick").contains(page))) {
+                    rail.select(button, null, false);
+                }
+                View.OnFocusChangeListener original = button.getOnFocusChangeListener();
+                button.setOnFocusChangeListener((view, focused) -> {
+                    original.onFocusChange(view, focused);
+                    if (focused) rail.select(view, null, animationMs() > 0);
+                });
+            }
+        }
         LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-2, dp(36));
         layout.setMarginStart(dp(5));
         row.addView(button, layout);
+    }
+
+    private boolean isLucent() {
+        return "lucent".equals(preset());
+    }
+
+    private void installLucentWallpaper(FrameLayout frame) {
+        lucentWallpaper = frame;
+        String setting = effectiveLucentWallpaper();
+        activeWallpaperKey = setting;
+        if ("solid".equals(setting)) {
+            lucentLight = "light".equals(profile.get("lucentAppearance", "auto"));
+            frame.setBackgroundColor(lucentLight ? 0xffe1ddd4 : 0xff10171a);
+            return;
+        }
+        if ("local".equals(setting) && localWallpaper != null) {
+            showLocalWallpaper(frame);
+        } else {
+            ImageView photo = new ImageView(this);
+            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            photo.setImageResource(lucentWallpaperArt(setting, false));
+            photo.setColorFilter(wallpaperColorFilter(setting));
+            lucentPhoto = photo;
+            if (profile.enabled("lucentDepth", false) && animationMs() > 0) {
+                photo.setScaleX(1.018f);
+                photo.setScaleY(1.018f);
+            }
+            photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            frame.addView(photo, new FrameLayout.LayoutParams(-1, -1));
+            int glassId = lucentWallpaperArt(setting, true);
+            if (lucentTexture == null || glassId != lucentTextureId) {
+                lucentTexture = android.graphics.BitmapFactory.decodeResource(getResources(), glassId);
+                lucentTextureId = glassId;
+            }
+            if ("local".equals(setting)) showLocalWallpaper(frame);
+        }
+        updateLucentAppearance(setting);
+        lucentShade = new View(this);
+        updateLucentDimming(dimmingLevel());
+        frame.addView(lucentShade, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private String effectiveLucentWallpaper() {
+        if (profile.enabled("lucentNightWallpaper", false)) {
+            int hour = java.time.LocalTime.now().getHour();
+            if (hour >= 22 || hour < 7) return "obsidian";
+        }
+        return profile.get("wallpaper", "aurora");
+    }
+
+    private int lucentWallpaperArt(String key, boolean glass) {
+        switch (key) {
+            case "porcelain": return glass ? R.drawable.lucent_porcelain_glass : R.drawable.lucent_porcelain;
+            case "obsidian": return glass ? R.drawable.lucent_obsidian_glass : R.drawable.lucent_obsidian;
+            case "tideline": return glass ? R.drawable.lucent_tideline_glass : R.drawable.lucent_tideline;
+            default: return glass ? R.drawable.lucent_stillwater_glass : R.drawable.lucent_stillwater;
+        }
+    }
+
+    private void updateLucentAppearance(String wallpaper) {
+        String mode = profile.get("lucentAppearance", "auto");
+        if (!"auto".equals(mode)) {
+            lucentLight = "light".equals(mode);
+            return;
+        }
+        android.graphics.Bitmap sample = "local".equals(wallpaper) && localWallpaper != null ? localWallpaper : lucentTexture;
+        if (sample == null || sample.getConfig() == android.graphics.Bitmap.Config.HARDWARE) return;
+        if (luminanceTexture != sample) {
+            int total = 0;
+            for (int y = 1; y <= 3; y++) for (int x = 1; x <= 5; x++) {
+                int pixel = sample.getPixel(sample.getWidth() * x / 6, sample.getHeight() * y / 4);
+                total += 2 * Color.red(pixel) + 5 * Color.green(pixel) + Color.blue(pixel);
+            }
+            luminanceLight = total >= 144 * 8 * 15;
+            luminanceTexture = sample;
+        }
+        lucentLight = luminanceLight;
+    }
+
+    private void updateLucentDimming(int level) {
+        if (lucentShade == null) return;
+        String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
+        boolean dusk = "dusk".equals(wallpaper);
+        int headerShade = "porcelain".equals(wallpaper) ? 0x7808101b : 0x1c080f1b;
+        int dim = 20 + Math.round((level - 45) * .88f) + (dusk ? 34 : 0);
+        int[] stops = lucentLight
+                ? new int[]{0x66fffaf0, Math.min(66, dim / 2) << 24 | 0x001a1e21, 0x48fffaf0}
+                : new int[]{headerShade, dim << 24 | 0x0008101b, 0xa008101b};
+        lucentShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, stops));
+    }
+
+    private Drawable lucentGlass(View anchor, int radius, boolean dense) {
+        String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
+        android.graphics.Bitmap material = "local".equals(wallpaper) && localWallpaper != null ? localWallpaper
+                : "solid".equals(wallpaper) ? null : lucentTexture;
+        return new LucentGlass(material, anchor, lucentWallpaper, dp(radius), dense,
+                profile.get("lucentQuality", "balanced"), lucentLight,
+                "soft".equals(profile.get("lucentReflection", "normal")) ? .60f : 1f);
+    }
+
+    private HomeLayouts.Layout currentComposition() {
+        return editingHome ? homeDraft : scheduledComposition == null ? composition : scheduledComposition;
+    }
+
+    private void beginHomeEdit() {
+        if (!isLucent() || safe()) return;
+        if (!editingHome) {
+            HomeLayouts.Layout edited = currentComposition();
+            homeDraft = edited == null ? new HomeLayouts.Layout() : edited.copy();
+            if (!homeDraft.customDock) {
+                homeDraft.customDock = true;
+                List<App> seeds = namedApps(profile.list("favorites"), false);
+                if (seeds.isEmpty()) seeds = visibleApps();
+                for (int i = 0; i < Math.min(seeds.size(), 6); i++) homeDraft.apps.add(seeds.get(i).id);
+            }
+            homeUndo.clear();
+            homeRedo.clear();
+        }
+        editingHome = true;
+        lucentExpanded = false;
+        search = "";
+        render("home", "first:edit-options");
+    }
+
+    private void finishHomeEdit(boolean saved) {
+        if (saved) { composition = compositions.active(); scheduledComposition = null; manualScheduleOverride = true; }
+        homeDraft = null;
+        editingHome = false;
+        homeUndo.clear();
+        homeRedo.clear();
+        render("home", null);
+    }
+
+    private void changeHomeDraft(Runnable change, String focus) {
+        if (!editingHome) return;
+        if (homeUndo.size() >= 20) homeUndo.removeLast();
+        homeUndo.push(homeDraft.copy());
+        homeRedo.clear();
+        change.run();
+        render("home", focus);
+    }
+
+    private void historyHomeEdit(boolean undo) {
+        java.util.ArrayDeque<HomeLayouts.Layout> from = undo ? homeUndo : homeRedo;
+        java.util.ArrayDeque<HomeLayouts.Layout> to = undo ? homeRedo : homeUndo;
+        if (from.isEmpty()) return;
+        to.push(homeDraft.copy());
+        homeDraft = from.pop();
+        render("home", undo ? "edit:undo" : "edit:redo");
+    }
+
+    private void showHomeEditBar() {
+        LinearLayout rail = carousel();
+        rail.setPaddingRelative(dp(7), dp(5), dp(7), dp(6));
+        rail.setBackground(lucentGlass(rail, 21, true));
+        rail.addView(text(t("Edit Home", "עריכת הבית"), 17, WHITE, true));
+        editButton(rail, t("Layout", "פריסה"), "first:edit-options", this::showHomeEditOptions);
+        editButton(rail, t("Widgets", "רכיבים"), "edit:widgets", this::choosePersonalWidgets);
+        editButton(rail, t("Undo", "בטל"), "edit:undo", () -> historyHomeEdit(true)).setEnabled(!homeUndo.isEmpty());
+        editButton(rail, t("Redo", "בצע שוב"), "edit:redo", () -> historyHomeEdit(false)).setEnabled(!homeRedo.isEmpty());
+        editButton(rail, t("Save", "שמור"), "edit:save", () -> saveHomeEdit(false));
+        editButton(rail, t("Cancel", "ביטול"), "edit:cancel", () -> finishHomeEdit(false));
+    }
+
+    private TextView editButton(LinearLayout rail, String label, String id, Runnable action) {
+        TextView button = text(label, 14, WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPaddingRelative(dp(12), 0, dp(12), 0);
+        focusable(button, id, 0xff263647, 12, false, action);
+        button.setBackground(lucentActionStyle());
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, dp(38));
+        size.setMarginStart(dp(7));
+        rail.addView(button, size);
+        return button;
+    }
+
+    private void saveHomeEdit(boolean duplicate) {
+        String previous = compositions.activeName();
+        textPrompt(t("Save Home layout", "שמירת פריסת הבית"), duplicate ? "" : previous, 32, name -> {
+            if (!editingHome) return;
+            if (compositions.save(name, homeDraft, !duplicate && name.equals(previous))) finishHomeEdit(true);
+            else toast(t("Choose a unique name. Up to 12 layouts can be saved.", "בחרו שם ייחודי. אפשר לשמור עד 12 פריסות."));
+        });
+    }
+
+    private void showHomeEditOptions() {
+        menu(t("Home layout", "פריסת הבית"), Arrays.asList(
+                homeDraft.dockTop ? t("Dock at bottom", "סרגל בתחתית") : t("Dock at top", "סרגל למעלה"),
+                t("Switch clock side", "החלפת צד השעון"),
+                t("Switch navigation edge", "החלפת מיקום הניווט"),
+                t("Choose dock style", "בחירת סגנון סרגל"),
+                t("Add apps to dock", "הוספת אפליקציות לסרגל"),
+                t("Save as new layout", "שמירה כפריסה חדשה"),
+                t("Reset draft", "איפוס הטיוטה")),
+                Arrays.asList(
+                        () -> changeHomeDraft(() -> homeDraft.dockTop = !homeDraft.dockTop, "first:edit-options"),
+                        () -> changeHomeDraft(() -> homeDraft.clockStart = !homeDraft.clockStart, "first:edit-options"),
+                        () -> changeHomeDraft(() -> homeDraft.navigationBottom = !homeDraft.navigationBottom, "first:edit-options"),
+                        this::chooseDraftDockStyle, this::chooseDraftApps, () -> saveHomeEdit(true),
+                        () -> changeHomeDraft(() -> homeDraft = new HomeLayouts.Layout(), "first:edit-options")));
+    }
+
+    private void chooseDraftDockStyle() {
+        String[] keys = {"full", "compact", "frameless", "square", "adaptive"};
+        List<Runnable> actions = new ArrayList<>();
+        for (String key : keys) actions.add(() -> changeHomeDraft(() -> homeDraft.dockStyle = key, "first:edit-options"));
+        menu(t("Dock style", "סגנון סרגל"), Arrays.asList(t("Full width", "רוחב מלא"), t("Compact", "קומפקטי"),
+                t("Frameless", "ללא מסגרת"), t("Square icons", "סמלים מרובעים"), t("Adaptive", "מותאם")), actions);
+    }
+
+    private void chooseDraftApps() {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (App app : visibleApps()) {
+            if (homeDraft.apps.contains(app.id)) continue;
+            names.add(app.label);
+            actions.add(() -> changeHomeDraft(() -> {
+                homeDraft.customDock = true;
+                homeDraft.apps.add(0, app.id);
+                if (homeDraft.apps.size() > 60) homeDraft.apps.remove(homeDraft.apps.size() - 1);
+            }, "first:edit-options"));
+        }
+        if (names.isEmpty()) toast(t("All visible apps are already included.", "כל האפליקציות כבר נכללות."));
+        else menu(t("Add app", "הוספת אפליקציה"), names, actions);
+    }
+
+    private void editDockApp(App app, String focus) {
+        int index = homeDraft.apps.indexOf(app.id);
+        if (index < 0) return;
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (index > 0) {
+            labels.add(t("Move one position toward start", "הזזה למיקום הקודם"));
+            actions.add(() -> changeHomeDraft(() -> java.util.Collections.swap(homeDraft.apps, index, index - 1), focus));
+        }
+        if (index + 1 < homeDraft.apps.size()) {
+            labels.add(t("Move one position toward end", "הזזה למיקום הבא"));
+            actions.add(() -> changeHomeDraft(() -> java.util.Collections.swap(homeDraft.apps, index, index + 1), focus));
+        }
+        labels.add(t("Remove from this dock", "הסרה מסרגל זה"));
+        actions.add(() -> changeHomeDraft(() -> homeDraft.apps.remove(app.id), "first:edit-options"));
+        menu(app.label, labels, actions);
+    }
+
+    private void showSavedCompositions() {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        names.add(t("Default layout", "פריסת ברירת המחדל"));
+        actions.add(() -> activateComposition(""));
+        for (String name : compositions.names()) {
+            names.add(name + (name.equals(compositions.activeName()) ? "  ✓" : ""));
+            actions.add(() -> menu(name, Arrays.asList(t("Activate", "הפעלה"), t("Duplicate", "שכפול"),
+                    t("Delete layout", "מחיקת פריסה")), Arrays.asList(
+                    () -> activateComposition(name),
+                    () -> {
+                        HomeLayouts.Layout source = compositions.snapshot(name);
+                        if (source != null) {
+                            beginHomeEdit();
+                            homeDraft = source;
+                            render("home", "edit:save");
+                            saveHomeEdit(true);
+                        }
+                    },
+                    () -> {
+                        AlertDialog confirmation = new AlertDialog.Builder(this).setTitle(t("Delete saved layout?", "למחוק פריסה שמורה?"))
+                                .setMessage(name).setNegativeButton(t("Cancel", "ביטול"), null)
+                                .setPositiveButton(t("Delete", "מחיקה"), (dialog, which) -> {
+                                    compositions.delete(name);
+                                    composition = compositions.active();
+                                    showSavedCompositions();
+                                }).show();
+                        styleLucentDialog(confirmation);
+                    })));
+        }
+        menu(t("Saved Home layouts", "פריסות בית שמורות"), names, actions);
+    }
+
+    private void chooseEveningLayout() {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(t("Off", "כבוי"));
+        actions.add(() -> setEveningLayout(""));
+        String selected = profile.get("lucentEveningLayout", "");
+        for (String name : compositions.names()) {
+            labels.add(name + (name.equals(selected) ? "  ✓" : ""));
+            actions.add(() -> setEveningLayout(name));
+        }
+        menu(t("Home layout · 22:00–07:00", "פריסת בית · 22:00–07:00"), labels, actions);
+    }
+
+    private void setEveningLayout(String name) {
+        profile.set("lucentEveningLayout", name);
+        appliedSchedule = "";
+        scheduledComposition = null;
+        manualScheduleOverride = false;
+        refreshCompositionSchedule();
+        render("settings", "settings:schedule-home");
+    }
+
+    private boolean refreshCompositionSchedule() {
+        String name = profile.get("lucentEveningLayout", "");
+        int hour = java.time.LocalTime.now().getHour();
+        if (hour >= 7 && hour < 22) {
+            manualScheduleOverride = false;
+            name = "";
+        }
+        if (name.equals(appliedSchedule)) return false;
+        appliedSchedule = name;
+        scheduledComposition = name.isEmpty() || manualScheduleOverride ? null : compositions.snapshot(name);
+        return true;
+    }
+
+    private void activateComposition(String name) {
+        scheduledComposition = null;
+        manualScheduleOverride = true;
+        compositions.activate(name);
+        composition = compositions.active();
+        lucentExpanded = false;
+        search = "";
+        render("home", null);
+    }
+
+    private String personalWidgetLabel(String key) {
+        switch (key) {
+            case "network": return t("Network", "רשת");
+            case "system": return t("Device information", "מידע על המכשיר");
+            case "storage": return t("Storage", "אחסון");
+            case "recent": return t("Recent apps", "אפליקציות אחרונות");
+            case "calendar": return t("Google Calendar", "יומן Google");
+            case "playing": return t("Now Playing", "מתנגן עכשיו");
+            case "date": return t("Date", "תאריך");
+            case "countdown": return t("Countdown", "ספירה לאחור");
+            case "favorites": return t("Favorites", "מועדפים");
+            case "text": return t("Custom text", "טקסט מותאם");
+            case "clock": return t("Clock and date", "שעון ותאריך");
+            default: return t("App folders", "תיקיות אפליקציות");
+        }
+    }
+
+    private void choosePersonalWidgets() {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String key : HomeLayouts.MODULES) {
+            boolean installed = homeDraft.modules.contains(key);
+            names.add(personalWidgetLabel(key) + (installed ? "  ✓" : "  +"));
+            actions.add(() -> {
+                if (installed) editPersonalWidget(key);
+                else changeHomeDraft(() -> homeDraft.modules.add(key), "widget:" + key);
+            });
+        }
+        menu(t("Home widgets", "רכיבי מסך הבית"), names, actions);
+    }
+
+    private void editPersonalWidget(String key) {
+        String focus = "widget:" + key;
+        List<String> labels = new ArrayList<>(Arrays.asList(
+                homeDraft.wide.contains(key) ? t("Use compact size", "גודל קומפקטי") : t("Use wide size", "גודל רחב"),
+                homeDraft.bottomModules.contains(key) ? t("Move to upper row", "הזזה לשורה העליונה") : t("Move to lower row", "הזזה לשורה התחתונה"),
+                t("Move earlier in its row", "הזזה לתחילת השורה"),
+                t("Remove widget", "הסרת רכיב")));
+        List<Runnable> actions = new ArrayList<>(Arrays.asList(
+                () -> changeHomeDraft(() -> toggleWidgetSet(homeDraft.wide, key), focus),
+                () -> changeHomeDraft(() -> toggleWidgetSet(homeDraft.bottomModules, key), focus),
+                () -> changeHomeDraft(() -> { homeDraft.modules.remove(key); homeDraft.modules.add(0, key); }, focus),
+                () -> changeHomeDraft(() -> { homeDraft.modules.remove(key); homeDraft.wide.remove(key); homeDraft.bottomModules.remove(key); }, "edit:widgets")));
+        if ("text".equals(key)) {
+            labels.add(t("Edit text", "עריכת טקסט"));
+            actions.add(() -> textPrompt(t("Widget text", "טקסט לרכיב"), homeDraft.note, 100,
+                    text -> changeHomeDraft(() -> homeDraft.note = text, focus)));
+        }
+        if ("countdown".equals(key)) {
+            labels.add(t("Set target date", "הגדרת תאריך יעד"));
+            actions.add(() -> textPrompt(t("Target date · YYYY-MM-DD", "תאריך יעד · YYYY-MM-DD"), homeDraft.countdown, 10, input -> {
+                try {
+                    java.time.LocalDate target = java.time.LocalDate.parse(input);
+                    changeHomeDraft(() -> homeDraft.countdown = target.toString(), focus);
+                } catch (java.time.DateTimeException invalid) {
+                    toast(t("Enter a calendar date in YYYY-MM-DD format.", "יש להזין תאריך בפורמט YYYY-MM-DD."));
+                }
+            }));
+        }
+        menu(personalWidgetLabel(key), labels, actions);
+    }
+
+    private void toggleWidgetSet(java.util.Set<String> values, String value) {
+        if (!values.remove(value)) values.add(value);
+    }
+
+    private void showPersonalModules(HomeLayouts.Layout active, boolean bottom) {
+        if (active == null) return;
+        boolean any = false;
+        for (String key : active.modules) if (active.bottomModules.contains(key) == bottom) any = true;
+        if (!any) return;
+        LinearLayout row = carousel();
+        row.setPaddingRelative(dp(3), dp(8), dp(3), dp(6));
+        for (String key : active.modules) {
+            if (active.bottomModules.contains(key) != bottom) continue;
+            LinearLayout card = vertical();
+            card.setPaddingRelative(dp(14), dp(9), dp(14), dp(10));
+            card.addView(text(personalWidgetLabel(key), 12, SUBTLE, true));
+            String summary;
+            switch (key) {
+                case "network": summary = network(); break;
+                case "system":
+                    android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
+                    ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
+                    summary = (memory.availMem / 1048576L) + " MB " + t("free RAM", "זיכרון פנוי");
+                    break;
+                case "storage":
+                    StatFs disk = new StatFs(Environment.getDataDirectory().getAbsolutePath());
+                    summary = gb(disk.getAvailableBytes()) + " " + t("free", "פנוי");
+                    break;
+                case "recent":
+                    List<App> recent = namedApps(profile.list("recents"), false);
+                    summary = recent.isEmpty() ? t("No recent apps", "אין אפליקציות אחרונות") : recent.get(0).label;
+                    break;
+                case "calendar":
+                    summary = homeAgenda == null || homeAgenda.isEmpty() ? t("Open agenda", "פתיחת יומן")
+                            : homeAgenda.get(0).title == null ? t("Upcoming event", "אירוע קרוב") : homeAgenda.get(0).title;
+                    break;
+                case "playing": summary = mediaTitle(activeMedia()); break;
+                case "date": summary = dateString(); break;
+                case "favorites":
+                    summary = profile.list("favorites").size() + " " + t("pinned apps", "אפליקציות מוצמדות");
+                    break;
+                case "countdown":
+                    try {
+                        long days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(),
+                                java.time.LocalDate.parse(active.countdown));
+                        summary = days <= 0 ? t("Target date reached", "תאריך היעד הגיע") : days + " " + t("days left", "ימים נותרו");
+                    } catch (java.time.DateTimeException invalid) {
+                        summary = t("Set a target date in the editor", "בחרו תאריך יעד בעורך");
+                    }
+                    break;
+                case "clock":
+                    summary = android.text.format.DateFormat.getTimeFormat(this).format(new Date()) + " · " + dateString();
+                    break;
+                case "text":
+                    summary = active.note.isEmpty() ? t("Add text in the editor", "הוסיפו טקסט בעורך") : active.note;
+                    break;
+                default:
+                    summary = profile.categoriesList().size() + " " + t("folders", "תיקיות");
+            }
+            TextView value = text(summary, 16, WHITE, true);
+            value.setMaxLines(2);
+            value.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(value);
+            if ("clock".equals(key)) personalClockViews.add(value);
+            focusable(card, "widget:" + key, 0xff253a49, 17, false, () -> {
+                if (editingHome) { editPersonalWidget(key); return; }
+                switch (key) {
+                    case "calendar": openCalendar("home"); break;
+                    case "playing": render("playing", null); break;
+                    case "recent": showAppSwitcher(); break;
+                    case "favorites": showPersonalAppOverlay(t("Favorites", "מועדפים"), namedApps(profile.list("favorites"), false)); break;
+                    case "storage":
+                    case "system": render("dashboard", null); break;
+                    case "network": openQuick(0); break;
+                    case "folders": showPersonalFolders(); break;
+                    default: beginHomeEdit();
+                }
+            });
+            StateListDrawable state = new StateListDrawable();
+            state.addState(new int[]{android.R.attr.state_focused}, lucentActionStyle());
+            state.addState(new int[]{}, lucentGlass(card, 17, true));
+            card.setBackground(state);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(active.wide.contains(key) ? 279 : 174), dp(72));
+            size.setMarginEnd(dp(9));
+            row.addView(card, size);
+        }
+    }
+
+    private void showAppSwitcher() {
+        List<App> combined = namedApps(profile.list("recents"), false);
+        for (App app : namedApps(profile.list("favorites"), false)) if (!combined.contains(app)) combined.add(app);
+        showPersonalAppOverlay(t("App switcher", "מעבר בין אפליקציות"), combined);
+    }
+
+    private void showPersonalFolders() {
+        List<String> folders = profile.categoriesList();
+        List<Runnable> actions = new ArrayList<>();
+        for (String name : folders) actions.add(() -> showPersonalAppOverlay(name, namedApps(profile.categoryApps(name), false)));
+        if (folders.isEmpty()) render("categories", null);
+        else menu(t("App folders", "תיקיות אפליקציות"), folders, actions);
+    }
+
+    private void showPersonalAppOverlay(String title, List<App> appsToShow) {
+        if (appsToShow.isEmpty()) {
+            toast(t("No applications to display", "אין אפליקציות להצגה"));
+            return;
+        }
+        View origin = getCurrentFocus();
+        LinearLayout panel = vertical();
+        panel.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        panel.setPaddingRelative(dp(19), dp(15), dp(19), dp(18));
+        panel.setBackground(lucentGlass(panel, 23, true));
+        panel.addView(text(title, 24, WHITE, true));
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        LinearLayout tiles = horizontal();
+        tiles.setPaddingRelative(dp(3), dp(13), dp(5), dp(10));
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(tiles);
+        panel.addView(scroll);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).create();
+        View initial = null;
+        for (App app : appsToShow) {
+            ImageView art = new ImageView(this);
+            art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Drawable image = app.banner == null ? app.icon : app.banner;
+            art.setImageDrawable(image == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(image));
+            art.setContentDescription(app.label);
+            String id = "personal-overlay:" + app.id;
+            focusable(art, id, 0xff192330, 12, true, () -> { dialog.dismiss(); launchApp(app); });
+            focusTargets.remove(id);
+            art.setClipToOutline(true);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(128), dp(72));
+            size.setMarginEnd(dp(8));
+            tiles.addView(art, size);
+            if (initial == null) initial = art;
+        }
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(dp(Math.min(785, getResources().getConfiguration().screenWidthDp - 48)), -2);
+        }
+        if (initial != null) initial.requestFocus();
+        animateLucentOverlay(panel, origin);
+    }
+
+    private String suggestedCategory(App app) {
+        String id = app.id.toLowerCase(Locale.ROOT);
+        if (id.contains("netflix") || id.contains("disney") || id.contains("primevideo") || id.contains("hbo")) return t("Streaming", "סטרימינג");
+        if (id.contains("partnertv") || id.contains("iptv") || id.contains("tivimate")) return t("Live TV", "טלוויזיה חיה");
+        if (id.contains("spotify") || id.contains("music") || id.contains("deezer")) return t("Music", "מוזיקה");
+        if (id.contains("moonlight") || id.contains("steamlink") || id.contains("psplay")) return t("Game streaming", "הזרמת משחקים");
+        if (id.contains("jellyfin") || id.contains("plex") || id.contains("videolan") || id.contains("kodi")) return t("Media players", "נגני מדיה");
+        if (id.contains("speedtest") || id.contains("tailscale") || id.contains("wireguard")) return t("Network tools", "כלי רשת");
+        if (id.contains("downloader")) return t("Downloads", "הורדות");
+        switch (app.category) {
+            case android.content.pm.ApplicationInfo.CATEGORY_GAME: return t("Games", "משחקים");
+            case android.content.pm.ApplicationInfo.CATEGORY_AUDIO: return t("Music", "מוזיקה");
+            case android.content.pm.ApplicationInfo.CATEGORY_VIDEO: return t("Entertainment", "בידור");
+            case android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY: return t("Productivity", "פרודוקטיביות");
+            default: return "";
+        }
+    }
+
+    private void autoGroupNewApps(List<App> discovered, java.util.Set<String> previous) {
+        List<String> excluded = profile.list("lucentFolderExclusions");
+        for (App app : discovered) {
+            if (previous.contains(app.id) || excluded.contains(app.id)) continue;
+            if (!Arrays.asList("com.netflix.ninja", "com.spotify.tv.android", "org.jellyfin.androidtv",
+                    "com.plexapp.android", "com.limelight", "org.videolan.vlc", "il.co.partnertv.atv").contains(app.id)) continue;
+            String category = suggestedCategory(app);
+            if (category.isEmpty() && "com.limelight".equals(app.id)) category = t("Game streaming", "הזרמת משחקים");
+            if (category.isEmpty()) continue;
+            String group = t("Auto", "אוטומטי") + " · " + category;
+            if (!profile.categoriesList().contains(group) && !profile.addCategory(group)) continue;
+            profile.categoryMembership(group, app.id, true);
+        }
+    }
+
+    private void previewSuggestedFolders() {
+        Map<String, List<String>> groups = new LinkedHashMap<>();
+        List<String> current = profile.categoriesList();
+        List<String> excluded = profile.list("lucentFolderExclusions");
+        for (App app : visibleApps()) {
+            if (excluded.contains(app.id)) continue;
+            boolean manuallyGrouped = false;
+            for (String folder : current) {
+                if (profile.categoryApps(folder).contains(app.id)) { manuallyGrouped = true; break; }
+            }
+            if (manuallyGrouped) continue;
+            String category = suggestedCategory(app);
+            if (category.isEmpty() || current.contains(category)) continue;
+            groups.computeIfAbsent(category, key -> new ArrayList<>()).add(app.id);
+        }
+        groups.entrySet().removeIf(group -> group.getValue().size() < 2);
+        if (groups.isEmpty()) {
+            toast(t("No new folder suggestions", "אין הצעות חדשות לתיקיות"));
+            return;
+        }
+        StringBuilder preview = new StringBuilder();
+        for (Map.Entry<String, List<String>> group : groups.entrySet()) {
+            if (preview.length() > 0) preview.append("\n\n");
+            preview.append(group.getKey()).append("  ·  ");
+            List<String> names = new ArrayList<>();
+            for (String id : group.getValue()) if (apps.containsKey(id)) names.add(apps.get(id).label);
+            preview.append(TextUtils.join(", ", names));
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Suggested folders", "תיקיות מוצעות"))
+                .setMessage(preview.toString()).setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("Create folders", "יצירת תיקיות"), (window, result) -> {
+                    suggestedFolderUndo.clear();
+                    suggestedFolderMembers.clear();
+                    for (Map.Entry<String, List<String>> group : groups.entrySet()) {
+                        if (!profile.addCategory(group.getKey())) continue;
+                        for (String id : group.getValue()) profile.categoryMembership(group.getKey(), id, true);
+                        suggestedFolderUndo.add(group.getKey());
+                        suggestedFolderMembers.put(group.getKey(), new ArrayList<>(group.getValue()));
+                    }
+                    render("categories", "categories:suggest");
+                }).show();
+        styleLucentDialog(dialog);
+    }
+
+    private void renderLucentHome(List<App> visible, List<String> hidden) {
+        List<App> pinned = hidden.contains("favorites") ? new ArrayList<>()
+                : namedApps(profile.list("favorites"), false);
+        List<App> dockApps = pinned.isEmpty() && !hidden.contains("apps") ? visible : pinned;
+        HomeLayouts.Layout active = currentComposition();
+        if (active != null && active.customDock) dockApps = namedApps(active.apps, false);
+        if (editingHome) showHomeEditBar();
+        boolean dockTop = active != null && active.dockTop;
+        if (!lucentExpanded && !editingHome && profile.enabled("lucentMedia", false) && !hidden.contains("resume")
+                && feed != null && !feed.resume.isEmpty()) {
+            addMediaRow("resume", t("Continue Watching", "המשך צפייה"),
+                    feed.resume.subList(0, Math.min(3, feed.resume.size())));
+        }
+        if (!lucentExpanded && !dockTop) {
+            if (!editingHome && (active == null || !active.modules.contains("calendar"))) renderHomeAgenda();
+            showPersonalModules(active, false);
+            body.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+        }
+        if (!dockApps.isEmpty()) {
+            LucentRail rail = new LucentRail(this, true, lucentLight);
+            lucentDock = rail;
+            String dockStyle = active != null && !active.dockStyle.isEmpty()
+                    ? active.dockStyle : profile.get("lucentDockWidth", "full");
+            boolean squareDock = "square".equals(dockStyle);
+            boolean frameless = "frameless".equals(dockStyle);
+            int captionHeight = dp(34);
+            if (!frameless) rail.setBackground(new android.graphics.drawable.InsetDrawable(
+                    lucentGlass(rail, 25, false), 0, captionHeight, 0, 0));
+            rail.setPadding(0, 0, 0, 0);
+            LinearLayout dock = horizontal();
+            dock.setClipChildren(false);
+            dock.setClipToPadding(false);
+            int inset = frameless ? 6 : 10;
+            dock.setPadding(dp(inset), dp(inset), dp(inset), dp(inset));
+            FrameLayout.LayoutParams dockSize = new FrameLayout.LayoutParams(-1, -2);
+            dockSize.topMargin = captionHeight;
+            rail.addView(dock, dockSize);
+            int count = Math.min(6, dockApps.size());
+            int screen = getResources().getConfiguration().screenWidthDp;
+            int fullWidth = Math.max(1, screen - 76);
+            int widthDp;
+            switch (dockStyle) {
+                case "compact": widthDp = Math.min(fullWidth, Math.max(278, screen - 190)); break;
+                case "adaptive": widthDp = Math.min(fullWidth, 24 + count * 122); break;
+                case "square": widthDp = Math.min(fullWidth, 24 + count * 86); break;
+                default: widthDp = fullWidth;
+            }
+            int height = Math.max(42, Math.min(104, Math.round(
+                    (widthDp - inset * 2 - (count - 1) * 9f) / count * (squareDock ? 1f : .5625f))));
+            for (int i = 0; i < count; i++) {
+                App app = dockApps.get(i);
+                ImageView tile = new ImageView(this);
+                tile.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Drawable artwork = squareDock && app.icon != null ? app.icon : app.banner == null ? app.icon : app.banner;
+                if (squareDock && app.icon != null) tile.setPadding(dp(10), dp(10), dp(10), dp(10));
+                tile.setImageDrawable(artwork == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(artwork));
+                tile.setContentDescription(app.label);
+                String id = "app:lucent:" + app.id;
+                focusApps.put(id, app);
+                focusable(tile, id, app.banner == null ? 0xff152941 : 0xff142132, 13, false,
+                        () -> { if (editingHome) editDockApp(app, id); else launchApp(app); });
+                tile.setClipToOutline(true);
+                if (i == 0) rail.select(tile, app.label, false);
+                View.OnFocusChangeListener original = tile.getOnFocusChangeListener();
+                tile.setOnFocusChangeListener((view, focused) -> {
+                    original.onFocusChange(view, focused);
+                    boolean moving = animationMs() > 0;
+                    if (focused) {
+                        rail.select(view, app.label, moving);
+                        if (moving && lucentPhoto != null && profile.enabled("lucentDepth", false)) {
+                            float shift = ((view.getLeft() + view.getWidth() / 2f) / dock.getWidth() - .5f) * dp(9);
+                            lucentPhoto.animate().cancel();
+                            lucentPhoto.animate().translationX(-shift).setInterpolator(LucentRail.SETTLE).setDuration(410).start();
+                        }
+                    }
+                    if (!focused) rail.reconcileFocus();
+                    view.animate().cancel();
+                    float lift = focused && moving ? 1.036f : 1f;
+                    view.setTranslationZ(0f);
+                    if (moving) view.animate().scaleX(lift).scaleY(lift)
+                            .setInterpolator(LucentRail.SETTLE).setDuration(255).start();
+                    else { view.setScaleX(lift); view.setScaleY(lift); }
+                });
+                tile.setOnLongClickListener(view -> {
+                    if (editingHome) editDockApp(app, id);
+                    else appMenu(pinned.isEmpty() ? "apps" : "favorites", app, id);
+                    return true;
+                });
+                LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, dp(height), 1);
+                if (i + 1 < count) size.setMarginEnd(dp(9));
+                dock.addView(tile, size);
+            }
+            int railWidth = widthDp < fullWidth ? dp(widthDp) : -1;
+            LinearLayout.LayoutParams railSize = new LinearLayout.LayoutParams(railWidth, -2);
+            railSize.gravity = Gravity.CENTER_HORIZONTAL;
+            body.addView(rail, railSize);
+            int origin = lucentDockOrigin;
+            lucentDockOrigin = Integer.MIN_VALUE;
+            if (origin != Integer.MIN_VALUE && animationMs() > 0) rail.post(() -> {
+                if (!rail.isAttachedToWindow()) return;
+                int[] position = new int[2];
+                rail.getLocationOnScreen(position);
+                rail.setTranslationY(origin - position[1]);
+                rail.animate().translationY(0f).setDuration(360).setInterpolator(LucentRail.SETTLE).start();
+            });
+        }
+        if (!lucentExpanded) {
+            if (dockTop) {
+                if (!editingHome && (active == null || !active.modules.contains("calendar"))) renderHomeAgenda();
+                showPersonalModules(active, false);
+            }
+            showPersonalModules(active, true);
+        }
+        if (!hidden.contains("apps") && !editingHome) {
+            String label = lucentExpanded ? t("Hide all apps", "הסתרת כל האפליקציות") : t("All apps", "כל האפליקציות");
+            TextView control = text(label, 14, WHITE, true);
+            control.setGravity(Gravity.CENTER);
+            control.setPaddingRelative(dp(17), 0, dp(17), 0);
+            focusable(control, "first:lucent-apps", 0xff243b53, 20, false, () -> {
+                rememberLucentDock();
+                lucentExpanded = !lucentExpanded;
+                lucentCategory = null;
+                render("home", lucentExpanded && !visible.isEmpty()
+                        ? "app:apps:" + visible.get(0).id : "first:lucent-apps");
+            });
+            LinearLayout.LayoutParams controlSize = new LinearLayout.LayoutParams(-2, dp(35));
+            controlSize.topMargin = dp(9);
+            controlSize.setMarginStart(dp(6));
+            body.addView(control, controlSize);
+            StateListDrawable material = new StateListDrawable();
+            GradientDrawable selected = shape(0xff405b76, 20);
+            if (lucentLight) selected.setColor(0xffe3edf4);
+            selected.setStroke(dp(1), lucentLight ? 0xff567383 : 0xffd5eaff);
+            material.addState(new int[]{android.R.attr.state_focused}, selected);
+            material.addState(new int[]{}, lucentGlass(control, 20, false));
+            control.setBackground(material);
+            if (lucentExpanded) renderLucentAppLibrary(visible);
+        }
+    }
+
+    private void rememberLucentDock() {
+        if (lucentDock == null || animationMs() <= 0) return;
+        int[] position = new int[2];
+        lucentDock.getLocationOnScreen(position);
+        lucentDockOrigin = position[1];
+    }
+
+    private void renderLucentAppLibrary(List<App> visible) {
+        LinearLayout parent = body;
+        LinearLayout library = vertical();
+        library.setPadding(dp(10), dp(6), dp(10), dp(9));
+        library.setClipChildren(false);
+        library.setBackground(lucentGlass(library, 21, true));
+        LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-1, -2);
+        space.topMargin = dp(12);
+        parent.addView(library, space);
+        if (animationMs() > 0 && lucentCategory == null) {
+            library.setAlpha(.35f);
+            library.setTranslationY(dp(16));
+            library.animate().alpha(1f).translationY(0f).setInterpolator(LucentRail.SETTLE).setDuration(310).start();
+        }
+        body = library;
+        List<String> categories = profile.categoriesList();
+        if (!categories.contains(lucentCategory)) lucentCategory = null;
+        if (!categories.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            List<Runnable> select = new ArrayList<>();
+            names.add(t("All apps", "כל האפליקציות"));
+            select.add(() -> selectLucentCategory(null));
+            for (String category : categories) {
+                names.add(category);
+                select.add(() -> selectLucentCategory(category));
+            }
+            action(lucentCategory == null ? t("Filter by folder", "סינון לפי תיקייה") : lucentCategory,
+                    "lucent:folder-filter", () -> menu(t("App folders", "תיקיות אפליקציות"), names, select));
+        }
+        List<App> filtered = new ArrayList<>(visible);
+        if (lucentCategory != null) {
+            List<String> members = profile.categoryApps(lucentCategory);
+            filtered.removeIf(app -> !members.contains(app.id));
+        }
+        addAppsRow("apps", lucentCategory == null ? "" : lucentCategory, filtered,
+                appsLoaded ? t("No apps to show", "אין אפליקציות להצגה") : t("Loading applications…", "טוען אפליקציות…"));
+        body = parent;
+    }
+
+    private void selectLucentCategory(String category) {
+        lucentCategory = category;
+        render("home", "lucent:folder-filter");
     }
 
     private void renderHome() {
@@ -645,6 +1618,10 @@ public final class MainActivity extends Activity {
         }
         List<App> visible = visibleApps();
         List<String> hidden = profile.list("hiddenRows");
+        if (isLucent()) {
+            renderLucentHome(visible, hidden);
+            return;
+        }
         boolean classic = "classic".equals(preset());
         boolean minimal = "minimal".equals(preset());
         boolean zenith = "zenith".equals(preset());
@@ -1132,12 +2109,13 @@ public final class MainActivity extends Activity {
         if (items.isEmpty() && empty == null) return;
         boolean dock = "favorites".equals(row);
         boolean square = "square".equals(profile.get("appShape", "landscape")) || "minimal".equals(preset());
-        rowHeader(title);
+        if (!title.isEmpty()) rowHeader(title);
         if (items.isEmpty()) {
             note(empty);
             return;
         }
-        boolean grid = "classic".equals(preset()) && "apps".equals(row);
+        boolean lucentGrid = isLucent() && !safe() && "apps".equals(row);
+        boolean grid = ("classic".equals(preset()) || lucentGrid) && "apps".equals(row);
         LinearLayout line = grid ? null : carousel();
         int rowWidth = safe() ? 144 : moduleWidth(row, tileWidth());
         int columns = Math.max(2, (getResources().getConfiguration().screenWidthDp - 88) / (rowWidth + 12));
@@ -1153,6 +2131,10 @@ public final class MainActivity extends Activity {
             String id = "app:" + row + ":" + app.id;
             int width = square && !safe() ? Math.min(moduleWidth(row, 96), rowWidth) : rowWidth;
             focusApps.put(id, app);
+            if ((lucentGrid || (isLucent() && "liveSearch".equals(row))) && !square) {
+                addLucentGridTile(line, app, id, width, row);
+                continue;
+            }
             if ("eclipse".equals(preset()) && dock && !square && app.banner != null) {
                 ImageView banner = new ImageView(this);
                 banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -1201,6 +2183,47 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void addLucentGridTile(LinearLayout line, App app, String id, int width, String row) {
+        FrameLayout card = new FrameLayout(this);
+        card.setContentDescription(app.label);
+        card.setClipToOutline(true);
+        ImageView art = new ImageView(this);
+        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        boolean banner = app.banner != null;
+        art.setScaleType(banner ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        Drawable artwork = banner ? app.banner : app.icon;
+        art.setImageDrawable(artwork == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(artwork));
+        FrameLayout.LayoutParams picture = new FrameLayout.LayoutParams(banner ? -1 : dp(42), banner ? -1 : dp(42),
+                banner ? Gravity.FILL : Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        if (!banner) picture.topMargin = dp(8);
+        card.addView(art, picture);
+
+        TextView caption = text(app.label, 12, WHITE, true);
+        caption.setTextColor(WHITE);
+        caption.setGravity(Gravity.CENTER);
+        caption.setSingleLine(true);
+        caption.setEllipsize(TextUtils.TruncateAt.END);
+        caption.setPadding(dp(6), 0, dp(6), 0);
+        caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        caption.setBackground(shape(banner ? 0xdd131a22 : Color.TRANSPARENT, 0));
+        caption.setAlpha(banner ? 0f : 1f);
+        card.addView(caption, new FrameLayout.LayoutParams(-1, dp(23), Gravity.BOTTOM));
+        focusable(card, id, 0xff151e26, 12, true, () -> launchApp(app));
+        View.OnFocusChangeListener original = card.getOnFocusChangeListener();
+        card.setOnFocusChangeListener((view, focused) -> {
+            original.onFocusChange(view, focused);
+            if (banner) {
+                caption.animate().cancel();
+                if (animationMs() == 0) caption.setAlpha(focused ? 1f : 0f);
+                else caption.animate().alpha(focused ? 1f : 0f).setDuration(120).start();
+            }
+        });
+        card.setOnLongClickListener(view -> { appMenu(row, app, id); return true; });
+        LinearLayout.LayoutParams tile = new LinearLayout.LayoutParams(dp(width), dp(Math.max(76, width * .5625f)));
+        tile.setMarginEnd(dp(12));
+        line.addView(card, tile);
+    }
+
     private Drawable cloneIcon(Drawable icon) {
         Drawable.ConstantState constant = icon.getConstantState();
         return constant == null ? icon : constant.newDrawable(getResources()).mutate();
@@ -1208,7 +2231,7 @@ public final class MainActivity extends Activity {
 
     private void addMediaRow(String row, String title, List<Jellyfin.Item> items) {
         if (items.isEmpty()) return;
-        rowHeader(title);
+        if (!title.isEmpty()) rowHeader(title);
         LinearLayout line = carousel();
         int index = 0;
         for (Jellyfin.Item item : items) {
@@ -1233,12 +2256,14 @@ public final class MainActivity extends Activity {
                 tile.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
             }
             TextView label = text(item.title, 12, WHITE, true);
+            label.setTextColor(WHITE);
             label.setPaddingRelative(dp(9), dp(6), dp(9), dp(1));
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
             tile.addView(label);
             if (item.subtitle != null && !item.subtitle.isEmpty()) {
                 TextView subtitle = text(item.subtitle, 10, SUBTLE, false);
+                subtitle.setTextColor(SUBTLE);
                 subtitle.setPaddingRelative(dp(9), 0, dp(9), dp(5));
                 subtitle.setSingleLine(true);
                 subtitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -1280,6 +2305,7 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(app.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (!start(intent)) return;
+        if (!safe() && profile.enabled("lucentSuggestions", false)) recommendations.record(app.id);
         if (!safe()) {
             List<String> recent = profile.list("recents");
             recent.remove(app.id);
@@ -1293,6 +2319,12 @@ public final class MainActivity extends Activity {
         boolean favorite = profile.list("favorites").contains(app.id);
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        if (isLucent() && !safe()) {
+            labels.add(t("Edit Home visually", "עריכה חזותית של הבית"));
+            actions.add(this::beginHomeEdit);
+            labels.add(t("App artwork", "תמונת אפליקציה"));
+            actions.add(() -> showAppArtworkEditor(app));
+        }
         labels.add(favorite ? t("Remove from favorites", "הסרה מהמועדפים") : t("Add to favorites", "הוספה למועדפים"));
         actions.add(() -> {
             profile.membership("favorites", app.id, !favorite);
@@ -1310,6 +2342,12 @@ public final class MainActivity extends Activity {
                 profile.setList("favorites".equals(row) ? "favorites" : "appOrder", order);
                 render("home", focus);
             });
+        }
+        if (isLucent() && !safe()) {
+            boolean excluded = profile.list("lucentFolderExclusions").contains(app.id);
+            labels.add(excluded ? t("Include in folder suggestions", "הכללה בהצעות לתיקיות")
+                    : t("Exclude from folder suggestions", "הסרה מהצעות לתיקיות"));
+            actions.add(() -> profile.membership("lucentFolderExclusions", app.id, !excluded));
         }
         labels.add(t("Hide on Home", "הסתרה ממסך הבית"));
         actions.add(() -> {
@@ -1337,13 +2375,297 @@ public final class MainActivity extends Activity {
     }
 
     private void searchDialog() {
-        textPrompt(t("Search apps and media", "חיפוש אפליקציות ומדיה"), search, 90, value -> {
+        textPrompt(jellyfin.configured() ? t("Search apps and media", "חיפוש אפליקציות ומדיה")
+                : t("Search apps", "חיפוש אפליקציות"), search, 90, value -> {
             if (!value.isEmpty()) performSearch(value);
         });
     }
 
+    private void openCalendar(String from) {
+        calendarReturnPage = from;
+        render("calendar", null);
+    }
+
+    private boolean hasCalendarPermission() {
+        return checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == READ_AGENDA && "calendar".equals(page)) render("calendar", null);
+    }
+
+    private void renderCalendar() {
+        heading(t("Google Calendar", "יומן Google"), t("Today and tomorrow", "היום ומחר"));
+        action(t("Connect Google account", "חיבור חשבון Google"), "first:google-account", () -> {
+            Intent intent = new Intent(Settings.ACTION_ADD_ACCOUNT)
+                    .putExtra(Settings.EXTRA_ACCOUNT_TYPES, new String[]{"com.google"});
+            openCalendarAccountSettings(intent);
+        });
+        action(t("Manage accounts and sync", "ניהול חשבונות וסנכרון"), "calendar:sync", () ->
+                openCalendarAccountSettings(new Intent(Settings.ACTION_SYNC_SETTINGS)));
+        if (!hasCalendarPermission()) {
+            action(t("Allow calendar access", "מתן גישה ליומן"), "first:calendar", () ->
+                    requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, READ_AGENDA));
+            note(t("Add or select a Google account above, then allow Lucent to read its synced calendars.",
+                    "מוצגים יומני Google שכבר מסונכרנים לטלוויזיה. הגישה היא לקריאה בלבד."));
+            return;
+        }
+        action(t("Refresh agenda", "רענון היומן"), "first:calendar", () -> {
+            agendaChecked = 0;
+            render("calendar", "first:calendar");
+        });
+        toggle("calendar:widget", "lucentAgenda", t("Calendar on Home", "יומן במסך הבית"), false);
+        LinearLayout agenda = vertical();
+        agenda.setPaddingRelative(dp(22), dp(16), dp(22), dp(16));
+        agenda.setBackground(lucentGlass(agenda, 22, true));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
+        size.topMargin = dp(16);
+        body.addView(agenda, size);
+        agenda.addView(text(t("Loading agenda…", "טוען יומן…"), 15, SUBTLE, false));
+        worker.execute(() -> {
+            List<GoogleAgenda.Event> events = null;
+            try {
+                events = GoogleAgenda.upcoming(this, System.currentTimeMillis());
+            } catch (RuntimeException unavailable) {
+                // Calendar access or the provider can become unavailable during a query.
+            }
+            List<GoogleAgenda.Event> result = events;
+            handler.post(() -> {
+                if (isDestroyed()) return;
+                homeAgenda = result;
+                agendaChecked = SystemClock.elapsedRealtime();
+                if (!agenda.isAttachedToWindow() || !"calendar".equals(page)) return;
+                agenda.removeAllViews();
+                if (result == null || result.isEmpty()) {
+                    String message = result == null
+                            ? t("Calendar data is unavailable.", "נתוני היומן אינם זמינים.")
+                            : t("No events from a synced Google calendar.", "אין אירועים מיומן Google מסונכרן.");
+                    agenda.addView(text(message, 17, WHITE, true));
+                    agenda.addView(text(t("Check Google Calendar sync in Android account settings.",
+                            "בדקו את סנכרון יומן Google בהגדרות החשבון של Android."), 14, SUBTLE, false));
+                    return;
+                }
+                for (GoogleAgenda.Event event : result) {
+                    String pattern = event.allDay ? "EEE, d MMM" : android.text.format.DateFormat.is24HourFormat(this)
+                            ? "EEE, d MMM · HH:mm" : "EEE, d MMM · h:mm a";
+                    SimpleDateFormat when = new SimpleDateFormat(pattern, locale());
+                    if (event.allDay) when.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                    TextView dateLabel = text(when.format(new Date(event.start)) + (event.allDay
+                            ? t(" · All day", " · כל היום") : ""), 13, SUBTLE, true);
+                    dateLabel.setPaddingRelative(0, dp(7), 0, 0);
+                    agenda.addView(dateLabel);
+                    TextView title = text(event.title == null || event.title.trim().isEmpty()
+                            ? t("Untitled event", "אירוע ללא שם") : event.title, 19, WHITE, true);
+                    title.setMaxLines(2);
+                    title.setEllipsize(TextUtils.TruncateAt.END);
+                    title.setPaddingRelative(0, 0, 0, dp(8));
+                    agenda.addView(title);
+                }
+            });
+        });
+    }
+
+    private void openCalendarAccountSettings(Intent intent) {
+        intent.setFlags(0);
+        if (!start(intent) && !Settings.ACTION_SYNC_SETTINGS.equals(intent.getAction())) {
+            start(new Intent(Settings.ACTION_SYNC_SETTINGS));
+        }
+    }
+
+    private boolean usesHomeAgenda() {
+        HomeLayouts.Layout active = currentComposition();
+        return profile.enabled("lucentAgenda", false) || (active != null && active.modules.contains("calendar"));
+    }
+
+    private void refreshHomeAgenda() {
+        if (!isLucent() || safe() || !hasCalendarPermission() || !usesHomeAgenda()
+                || agendaBusy || (agendaChecked != 0 && SystemClock.elapsedRealtime() - agendaChecked < 60_000)) return;
+        agendaBusy = true;
+        worker.execute(() -> {
+            List<GoogleAgenda.Event> events;
+            try {
+                events = GoogleAgenda.upcoming(this, System.currentTimeMillis());
+            } catch (RuntimeException unavailable) {
+                events = new ArrayList<>();
+            }
+            List<GoogleAgenda.Event> result = events;
+            handler.post(() -> {
+                agendaBusy = false;
+                agendaChecked = SystemClock.elapsedRealtime();
+                homeAgenda = result;
+                if (!isDestroyed() && isLucent() && "home".equals(page) && !lucentExpanded
+                        && search.isEmpty() && hasCalendarPermission() && usesHomeAgenda()) {
+                    render("home", currentFocus());
+                }
+            });
+        });
+    }
+
+    private void renderHomeAgenda() {
+        if (!hasCalendarPermission() || !profile.enabled("lucentAgenda", false)) return;
+        refreshHomeAgenda();
+        if (homeAgenda == null) return;
+        LinearLayout card = vertical();
+        card.setPaddingRelative(dp(16), dp(10), dp(16), dp(12));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (java.time.LocalDate day : Arrays.asList(today, today.plusDays(1))) {
+            GoogleAgenda.Event first = null;
+            int count = 0;
+            for (GoogleAgenda.Event event : homeAgenda) {
+                if (!day.equals(event.day)) continue;
+                if (first == null) first = event;
+                count++;
+            }
+            if (first == null) continue;
+            TextView label = text(today.equals(day) ? t("Today", "היום") : t("Tomorrow", "מחר"),
+                    11, SUBTLE, true);
+            String summary = first.title == null || first.title.isEmpty() ? t("Untitled event", "אירוע ללא שם") : first.title;
+            if (count > 1) summary += "  +" + (count - 1);
+            TextView title = text(summary, 17, WHITE, true);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(label);
+            card.addView(title);
+        }
+        if (card.getChildCount() == 0) return;
+        focusable(card, "first:agenda-widget", 0xff263647, 18, false, () -> openCalendar("home"));
+        StateListDrawable material = new StateListDrawable();
+        material.addState(new int[]{android.R.attr.state_focused}, shape(lucentLight ? 0xffdce8ee : 0xff34485a, 18));
+        material.addState(new int[]{}, lucentGlass(card, 18, true));
+        card.setBackground(material);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(268), -2);
+        size.topMargin = dp(8);
+        body.addView(card, size);
+    }
+
+    private android.media.session.MediaController activeMedia() {
+        List<android.media.session.MediaController> sessions = LucentNotificationAccess.sessions(this);
+        for (android.media.session.MediaController controller : sessions) {
+            android.media.session.PlaybackState state = controller.getPlaybackState();
+            if (state != null && state.getState() == android.media.session.PlaybackState.STATE_PLAYING) return controller;
+        }
+        return sessions.isEmpty() ? null : sessions.get(0);
+    }
+
+    private String mediaTitle(android.media.session.MediaController controller) {
+        if (controller == null) return t("No active media", "אין מדיה פעילה");
+        android.media.MediaMetadata metadata = controller.getMetadata();
+        if (metadata != null) {
+            CharSequence title = metadata.getDescription().getTitle();
+            if (title != null && title.length() > 0) return title.toString();
+        }
+        App app = apps.get(controller.getPackageName());
+        return app == null ? t("Active media session", "הפעלת מדיה פעילה") : app.label;
+    }
+
+    private void showMediaPermissionHelp() {
+        note(t("Android notification access exposes compatible media sessions and notifications. Nocturne reads them only for these views.",
+                "גישת Android להתראות מאפשרת לראות הפעלות מדיה והתראות. Nocturne קוראת אותן רק לתצוגות אלה."));
+        action(t("Open Android notification access", "פתיחת גישה להתראות ב־Android"), "first:notification-permission", () ->
+                start(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+    }
+
+    private void renderNowPlaying() {
+        heading(t("Now Playing", "מתנגן עכשיו"), "");
+        if (!LucentNotificationAccess.isAuthorized(this)) {
+            showMediaPermissionHelp();
+            return;
+        }
+        android.media.session.MediaController controller = activeMedia();
+        if (controller == null) {
+            note(t("Start playback in a compatible app, then refresh.", "התחילו לנגן באפליקציה תואמת ואז רעננו."));
+        } else {
+            android.media.MediaMetadata data = controller.getMetadata();
+            android.media.session.PlaybackState playback = controller.getPlaybackState();
+            String artist = data == null ? "" : data.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST);
+            String album = data == null ? "" : data.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM);
+            LinearLayout card = vertical();
+            card.setPaddingRelative(dp(19), dp(13), dp(19), dp(15));
+            card.setBackground(lucentGlass(card, 22, true));
+            card.addView(text(mediaTitle(controller), 24, WHITE, true));
+            if (artist != null && !artist.isEmpty()) card.addView(text(artist, 15, SUBTLE, false));
+            if (album != null && !album.isEmpty()) card.addView(text(album, 14, SUBTLE, false));
+            App app = apps.get(controller.getPackageName());
+            if (app != null) card.addView(text(app.label, 13, SUBTLE, false));
+            if (data != null && playback != null) {
+                long duration = data.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION);
+                if (duration > 0 && playback.getPosition() >= 0) {
+                    android.widget.ProgressBar progress = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                    progress.setMax(1000);
+                    progress.setProgress((int) Math.min(1000, playback.getPosition() * 1000d / duration));
+                    card.addView(progress, new LinearLayout.LayoutParams(-1, dp(5)));
+                }
+                android.graphics.Bitmap art = data.getDescription().getIconBitmap();
+                if (art != null && art.getWidth() <= 1600 && art.getHeight() <= 1600) {
+                    ImageView image = new ImageView(this);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    image.setImageBitmap(art);
+                    card.addView(image, 0, new LinearLayout.LayoutParams(dp(112), dp(112)));
+                }
+            }
+            body.addView(card, new LinearLayout.LayoutParams(-1, -2));
+            if (playback != null) {
+                android.media.session.MediaController.TransportControls controls = controller.getTransportControls();
+                long supported = playback.getActions();
+                if (playback.getState() == android.media.session.PlaybackState.STATE_PLAYING
+                        && (supported & android.media.session.PlaybackState.ACTION_PAUSE) != 0) {
+                    action(t("Pause", "השהיה"), "first:transport", controls::pause);
+                } else if ((supported & android.media.session.PlaybackState.ACTION_PLAY) != 0) {
+                    action(t("Play", "ניגון"), "first:transport", controls::play);
+                }
+                if ((supported & android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0)
+                    action(t("Previous", "הקודם"), "transport:previous", controls::skipToPrevious);
+                if ((supported & android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT) != 0)
+                    action(t("Next", "הבא"), "transport:next", controls::skipToNext);
+            }
+        }
+        action(t("Refresh", "רענון"), "first:refresh-media", () -> render("playing", "first:refresh-media"));
+    }
+
+    private void renderNotifications() {
+        heading(t("Notification Center", "מרכז התראות"), t("Notification text is hidden until you open an item.", "תוכן ההתראות מוסתר עד לפתיחת פריט."));
+        if (!LucentNotificationAccess.isAuthorized(this)) {
+            showMediaPermissionHelp();
+            return;
+        }
+        android.service.notification.StatusBarNotification[] records = LucentNotificationAccess.notifications();
+        if (records.length == 0) note(t("No notifications available.", "אין התראות זמינות."));
+        for (int i = 0, count = 0; i < records.length && count < 20; i++) {
+            android.service.notification.StatusBarNotification record = records[i];
+            if (record.getPackageName().equals(getPackageName())) continue;
+            App caller = apps.get(record.getPackageName());
+            String label = caller == null ? record.getPackageName() : caller.label;
+            action(label, "first:notice:" + count++, () -> showPersonalNotification(record, label));
+        }
+    }
+
+    private void showPersonalNotification(android.service.notification.StatusBarNotification item, String label) {
+        android.app.Notification notification = item.getNotification();
+        CharSequence title = notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
+        CharSequence message = notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(label)
+                .setMessage((title == null ? "" : title.toString()) + (message == null ? "" : "\n" + message))
+                .setNegativeButton(t("Back", "חזרה"), null);
+        if (item.isClearable()) builder.setNeutralButton(t("Dismiss", "הסרה"), (dialog, which) -> {
+            LucentNotificationAccess.dismiss(item.getKey());
+            render("notifications", null);
+        });
+        if (notification.contentIntent != null) builder.setPositiveButton(t("Open", "פתיחה"), (dialog, which) -> {
+            try { notification.contentIntent.send(); }
+            catch (android.app.PendingIntent.CanceledException ignored) { toast(t("Action unavailable", "הפעולה אינה זמינה")); }
+        });
+        styleLucentDialog(builder.show());
+    }
+
     private void renderSearch() {
-        heading(t("Search", "חיפוש"), t("Apps and items on your Jellyfin shelves", "אפליקציות ופריטים ממדפי Jellyfin"));
+        if (isLucent() && !safe()) {
+            renderLucentSearch();
+            return;
+        }
+        heading(t("Search", "חיפוש"), jellyfin.configured()
+                ? t("Find apps and Jellyfin titles", "חיפוש אפליקציות ותכנים ב־Jellyfin")
+                : t("Find an app on this TV", "חיפוש אפליקציה בטלוויזיה"));
         action(t("Enter a search", "הקלדת חיפוש"), "first:query", this::searchDialog);
         List<String> recent = profile.list("searchHistory");
         if (recent.isEmpty()) return;
@@ -1352,6 +2674,128 @@ public final class MainActivity extends Activity {
             String query = recent.get(i);
             action(query, "search:recent:" + i, () -> performSearch(query));
         }
+    }
+
+    private void renderLucentSearch() {
+        heading(t("Search", "חיפוש"), "");
+        LinearLayout panel = vertical();
+        panel.setPaddingRelative(dp(19), dp(12), dp(19), dp(17));
+        panel.setBackground(lucentGlass(panel, 24, true));
+        body.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setSelectAllOnFocus(false);
+        field.setTextColor(lucentTextColor(WHITE));
+        field.setHintTextColor(lucentTextColor(SUBTLE));
+        field.setTextSize(20);
+        field.setPaddingRelative(dp(15), dp(7), dp(15), dp(7));
+        field.setHint(t("Find an app", "חיפוש אפליקציה"));
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        field.setBackground(lucentActionStyle());
+        field.setText(search);
+        field.setTag("first:query");
+        focusTargets.put("first:query", field);
+        panel.addView(field, new LinearLayout.LayoutParams(-1, dp(49)));
+        LinearLayout results = vertical();
+        panel.addView(results, new LinearLayout.LayoutParams(-1, -2));
+        java.util.function.Consumer<String> refresh = query -> {
+            focusTargets.keySet().removeIf(key -> key.startsWith("app:liveSearch:") || key.startsWith("search:recent:") || key.startsWith("search:personal:"));
+            focusApps.keySet().removeIf(key -> key.startsWith("app:liveSearch:"));
+            results.removeAllViews();
+            LinearLayout previous = body;
+            body = results;
+            try {
+                String needle = query.toLowerCase(locale()).trim();
+                if (needle.isEmpty()) {
+                    List<String> history = profile.list("searchHistory");
+                    if (!history.isEmpty()) {
+                        rowHeader(t("Recent searches", "חיפושים אחרונים"));
+                        LinearLayout chips = carousel();
+                        for (int i = 0; i < Math.min(6, history.size()); i++) {
+                            String term = history.get(i);
+                            TextView chip = text(term, 13, WHITE, true);
+                            chip.setMaxWidth(dp(195));
+                            chip.setSingleLine(true);
+                            chip.setEllipsize(TextUtils.TruncateAt.END);
+                            chip.setGravity(Gravity.CENTER);
+                            chip.setPaddingRelative(dp(14), 0, dp(14), 0);
+                            focusable(chip, "search:recent:" + i, 0xff253545, 18, false, () -> {
+                                field.setText(term);
+                                field.setSelection(field.length());
+                            });
+                            chip.setBackground(lucentActionStyle());
+                            LinearLayout.LayoutParams chipSize = new LinearLayout.LayoutParams(-2, dp(36));
+                            chipSize.setMarginEnd(dp(8));
+                            chips.addView(chip, chipSize);
+                        }
+                    }
+                    List<App> suggestions = profile.enabled("lucentSuggestions", false)
+                            ? namedApps(recommendations.ranked(), false) : new ArrayList<>();
+                    if (suggestions.isEmpty()) suggestions = namedApps(profile.list("favorites"), false);
+                    if (suggestions.isEmpty()) suggestions = visibleApps();
+                    if (!suggestions.isEmpty()) addAppsRow("liveSearch", t("Suggested apps", "אפליקציות מוצעות"),
+                            suggestions.subList(0, Math.min(5, suggestions.size())), null);
+                } else {
+                    List<App> matches = new ArrayList<>();
+                    for (App app : visibleApps()) {
+                        if (app.label.toLowerCase(locale()).contains(needle)) matches.add(app);
+                    }
+                    addAppsRow("liveSearch", t("Applications", "אפליקציות"), matches,
+                            t("No matching apps", "אין אפליקציות מתאימות"));
+                    addPersonalSearchActions(needle);
+                }
+            } finally {
+                body = previous;
+            }
+        };
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                refresh.accept(value.toString());
+            }
+            @Override public void afterTextChanged(android.text.Editable value) {}
+        });
+        field.setOnEditorActionListener((view, action, event) -> {
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
+            String value = field.getText().toString().trim();
+            if (!value.isEmpty()) {
+                android.view.inputmethod.InputMethodManager keyboard = getSystemService(android.view.inputmethod.InputMethodManager.class);
+                if (keyboard != null) keyboard.hideSoftInputFromWindow(field.getWindowToken(), 0);
+                performSearch(value);
+            }
+            return true;
+        });
+        refresh.accept(field.getText().toString());
+    }
+
+    private void addPersonalSearchActions(String needle) {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String folder : profile.categoriesList()) {
+            if (!folder.toLowerCase(locale()).contains(needle)) continue;
+            labels.add(t("Folder", "תיקייה") + " · " + folder);
+            actions.add(() -> showPersonalAppOverlay(folder, namedApps(profile.categoryApps(folder), false)));
+        }
+        String[] labelsToSearch = {t("Home editor", "עורך הבית"), t("Home layouts", "פריסות בית"),
+                t("Google Calendar", "יומן Google"), t("Control Center", "מרכז הבקרה"), t("Wallpaper", "טפט"),
+                t("App switcher", "מעבר בין אפליקציות"), t("Ambient display", "תצוגת אווירה"),
+                t("Performance", "ביצועים"), "Jellyfin"};
+        Runnable[] routes = {this::beginHomeEdit, this::showSavedCompositions, () -> openCalendar("home"),
+                this::showControlCenter, this::showLucentWallpaperMenu, this::showAppSwitcher, this::showAmbient,
+                () -> render("dashboard", null), () -> jellyfin.configure(this::refreshMedia)};
+        for (int i = 0; i < labelsToSearch.length; i++) if (labelsToSearch[i].toLowerCase(locale()).contains(needle)) {
+            labels.add(labelsToSearch[i]);
+            actions.add(routes[i]);
+        }
+        for (String widget : HomeLayouts.MODULES) {
+            String label = personalWidgetLabel(widget);
+            if (!label.toLowerCase(locale()).contains(needle)) continue;
+            labels.add(t("Widget", "רכיב") + " · " + label);
+            actions.add(() -> { beginHomeEdit(); choosePersonalWidgets(); });
+        }
+        if (!labels.isEmpty()) rowHeader(t("Nocturne", "Nocturne"));
+        for (int i = 0; i < labels.size(); i++) action(labels.get(i), "search:personal:" + i, actions.get(i));
     }
 
     private void performSearch(String query) {
@@ -1396,6 +2840,7 @@ public final class MainActivity extends Activity {
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         dialog.setOnShowListener(ignored -> {
             dialog.getWindow().getDecorView().setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            styleLucentDialog(dialog);
             field.requestFocus();
             field.setSelection(field.length());
         });
@@ -1422,12 +2867,39 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void chooseControlShortcuts() {
+        List<App> available = visibleApps();
+        List<String> chosen = profile.list("lucentControlApps");
+        String[] labels = new String[available.size()];
+        boolean[] selected = new boolean[available.size()];
+        for (int i = 0; i < available.size(); i++) {
+            labels[i] = available.get(i).label;
+            selected[i] = chosen.contains(available.get(i).id);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Control Center shortcuts", "קיצורי מרכז הבקרה"))
+                .setMultiChoiceItems(labels, selected, (window, index, checked) -> selected[index] = checked)
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("Save", "שמור"), (window, which) -> {
+                    List<String> result = new ArrayList<>();
+                    for (String id : chosen) {
+                        for (int i = 0; i < available.size(); i++) if (selected[i] && id.equals(available.get(i).id)) result.add(id);
+                    }
+                    for (int i = 0; i < available.size(); i++) {
+                        if (selected[i] && !result.contains(available.get(i).id)) result.add(available.get(i).id);
+                    }
+                    if (result.size() > 4) toast(t("Choose up to four shortcuts.", "בחרו עד ארבעה קיצורים."));
+                    else profile.setList("lucentControlApps", result);
+                }).show();
+        styleLucentDialog(dialog);
+    }
+
     private void showControlCenter() {
+        View origin = focusTargets.get("nav:quick");
         LinearLayout panel = vertical();
         panel.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         panel.setPaddingRelative(dp(24), dp(22), dp(24), dp(22));
         boolean zenith = "zenith".equals(preset());
-        panel.setBackground(shape(zenith ? 0xff252017 : 0xff121c2c, zenith ? 8 : 24));
+        panel.setBackground(isLucent() && !safe() ? lucentGlass(panel, 26, true) : shape(zenith ? 0xff252017 : 0xff121c2c, zenith ? 8 : 24));
         panel.addView(text(t("Control center", "מרכז הבקרה"), 27, WHITE, true));
         TextView connection = text(network(), 13, SUBTLE, false);
         connection.setPadding(0, dp(2), 0, dp(13));
@@ -1435,26 +2907,52 @@ public final class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).create();
         View first = null;
         List<String> labels = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         for (int i = 0; i < QUICK_KEYS.length; i++) {
-            if (!quickAvailable(i)) continue;
+            if (!quickAvailable(i) || (isLucent() && !safe()
+                    && Arrays.asList("network", "android", "installed", "dream").contains(QUICK_KEYS[i]))) continue;
             int index = i;
             labels.add(quickLabel(QUICK_KEYS[i]));
+            keys.add(QUICK_KEYS[i]);
             actions.add(() -> openQuick(index));
         }
-        if (apps.containsKey(AERIAL)) {
+        if ((!isLucent() || safe()) && apps.containsKey(AERIAL)) {
             labels.add("Aerial Views");
+            keys.add("aerial");
             actions.add(() -> launchApp(apps.get(AERIAL)));
         }
-        labels.add(t("Appearance & motion", "מראה ותנועה"));
-        actions.add(() -> render("appearance", null));
+        if (isLucent() && !safe()) {
+            for (App app : namedApps(profile.list("lucentControlApps"), false)) {
+                labels.add(app.label);
+                keys.add("app");
+                actions.add(() -> launchApp(app));
+            }
+        }
+        labels.add(t("Appearance", "מראה"));
+        keys.add("appearance");
+        actions.add(() -> {
+            if (isLucent() && !safe()) {
+                lucentSettingsGroup = "appearance";
+                render("settings", null);
+            } else render("appearance", null);
+        });
+        boolean lucent = isLucent() && !safe();
+        int columns = lucent ? 2 : 3;
+        if (lucent) {
+            addLucentVolume(panel);
+            TextView shortcuts = text(t("Quick actions", "פעולות מהירות"), 12, SUBTLE, true);
+            shortcuts.setPaddingRelative(dp(5), dp(13), dp(5), dp(6));
+            panel.addView(shortcuts);
+        }
         LinearLayout line = null;
         for (int i = 0; i < labels.size(); i++) {
-            if (i % 3 == 0) {
+            boolean single = lucent && (i == 0 || i == labels.size() - 1);
+            if (lucent ? single || i % 2 == 1 : i % columns == 0) {
                 line = horizontal();
-                panel.addView(line);
+                panel.addView(line, new LinearLayout.LayoutParams(-1, -2));
             }
-            TextView button = text(labels.get(i), 15, WHITE, true);
+            TextView button = text(labels.get(i), keys.get(i).equals("wifi") && lucent ? 17 : 15, WHITE, true);
             button.setGravity(Gravity.CENTER);
             button.setPaddingRelative(dp(9), 0, dp(9), 0);
             int choice = i;
@@ -1464,7 +2962,25 @@ public final class MainActivity extends Activity {
                 actions.get(choice).run();
             });
             focusTargets.remove(id);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(166), dp(58));
+            if (lucent) {
+                button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                button.setBackground(lucentActionStyle());
+                int resource;
+                switch (keys.get(i)) {
+                    case "wifi": resource = R.drawable.lucent_wifi; break;
+                    case "audio": resource = android.R.drawable.ic_lock_silent_mode_off; break;
+                    case "ambient": resource = android.R.drawable.ic_menu_gallery; break;
+                    case "appearance": resource = R.drawable.lucent_nav_settings; break;
+                    default: resource = R.drawable.lucent_nav_quick;
+                }
+                Drawable icon = getDrawable(resource).mutate();
+                icon.setBounds(0, 0, dp(16), dp(16));
+                icon.setTint(lucentTextColor(WHITE));
+                button.setCompoundDrawablesRelative(icon, null, null, null);
+                button.setCompoundDrawablePadding(dp(8));
+            }
+            LinearLayout.LayoutParams size = lucent ? new LinearLayout.LayoutParams(0, dp(single ? 48 : 52), 1)
+                    : new LinearLayout.LayoutParams(dp(166), dp(58));
             size.setMargins(dp(3), dp(3), dp(3), dp(3));
             line.addView(button, size);
             if (first == null) first = button;
@@ -1472,9 +2988,69 @@ public final class MainActivity extends Activity {
         dialog.show();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setLayout(dp(570), -2);
+            dialog.getWindow().setLayout(dp(lucent ? 389 : 570), -2);
+            if (isLucent() && !safe()) {
+                dialog.getWindow().setGravity(Gravity.TOP | Gravity.END);
+                WindowManager.LayoutParams position = dialog.getWindow().getAttributes();
+                position.x = dp(38);
+                position.y = dp(63);
+                position.dimAmount = .22f;
+                dialog.getWindow().setAttributes(position);
+            }
         }
         if (first != null) first.requestFocus();
+        if (lucent) animateLucentOverlay(panel, origin);
+    }
+
+    private void addLucentVolume(LinearLayout panel) {
+        android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+        if (audio == null || audio.isVolumeFixed()) return;
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        int min = audio.getStreamMinVolume(stream);
+        int max = audio.getStreamMaxVolume(stream);
+        if (max <= min) return;
+        TextView label = text(t("Media volume", "עוצמת מדיה"), 13, WHITE, true);
+        label.setPaddingRelative(dp(5), 0, dp(5), 0);
+        LinearLayout levelHeader = horizontal();
+        levelHeader.setGravity(Gravity.CENTER_VERTICAL);
+        levelHeader.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView percent = text(Math.round(100f * (audio.getStreamVolume(stream) - min) / (max - min)) + "%", 13, SUBTLE, true);
+        levelHeader.addView(percent);
+        panel.addView(levelHeader);
+        android.widget.SeekBar volume = new android.widget.SeekBar(this);
+        volume.setContentDescription(label.getText());
+        volume.setThumbTintList(ColorStateList.valueOf(lucentLight ? 0xff3f657c : 0xffedf6fc));
+        volume.setProgressTintList(ColorStateList.valueOf(lucentLight ? 0xff567f93 : 0xffb8d8e6));
+        volume.setProgressBackgroundTintList(ColorStateList.valueOf(lucentLight ? 0xffa4b4bd : 0xff586976));
+        GradientDrawable track = shape(lucentLight ? 0xffc0cfd7 : 0xff394957, 12);
+        GradientDrawable fill = shape(lucentLight ? 0xff456e83 : 0xffb7d6e5, 12);
+        android.graphics.drawable.ClipDrawable clipped = new android.graphics.drawable.ClipDrawable(
+                fill, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        android.graphics.drawable.LayerDrawable capsule = new android.graphics.drawable.LayerDrawable(
+                new Drawable[]{track, clipped});
+        capsule.setId(0, android.R.id.background);
+        capsule.setId(1, android.R.id.progress);
+        volume.setProgressDrawable(capsule);
+        GradientDrawable thumb = shape(lucentLight ? 0xfff6fafc : 0xfff0f8ff, 10);
+        thumb.setSize(dp(18), dp(18));
+        thumb.setStroke(dp(1), lucentLight ? 0xff486576 : 0xff7fa2b5);
+        volume.setThumb(thumb);
+        volume.setMax(max - min);
+        volume.setProgress(audio.getStreamVolume(stream) - min);
+        volume.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                if (!fromUser) return;
+                try {
+                    audio.setStreamVolume(stream, min + value, 0);
+                    percent.setText(Math.round(100f * value / (max - min)) + "%");
+                } catch (SecurityException restricted) {
+                    bar.setProgress(audio.getStreamVolume(stream) - min);
+                }
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {}
+        });
+        panel.addView(volume, new LinearLayout.LayoutParams(-1, dp(43)));
     }
 
     private String quickLabel(String key) {
@@ -1538,13 +3114,180 @@ public final class MainActivity extends Activity {
         button.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         button.setPaddingRelative(dp(15), dp(9), dp(12), dp(9));
         focusable(button, id, 0xff192539, 11, false, command);
+        if (isLucent() && !safe()) button.setBackground(lucentActionStyle());
         int width = Math.min(getResources().getConfiguration().screenWidthDp - 76, 445);
         LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(dp(Math.max(1, width)), -2);
         layout.topMargin = dp(8);
         body.addView(button, layout);
     }
 
+
+    private void renderLucentSettings() {
+        boolean compact = getResources().getConfiguration().screenWidthDp < 710;
+        LinearLayout shell = compact ? vertical() : horizontal();
+        shell.setClipChildren(false);
+        body.addView(shell, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout rail = compact ? horizontal() : vertical();
+        rail.setPadding(dp(10), dp(11), dp(10), dp(11));
+        rail.setBackground(lucentGlass(rail, 24, true));
+        LinearLayout.LayoutParams railSize = new LinearLayout.LayoutParams(compact ? -1 : dp(215), -2);
+        if (compact) railSize.bottomMargin = dp(13);
+        else railSize.setMarginEnd(dp(19));
+        shell.addView(rail, railSize);
+
+        String[] labels = {t("Appearance", "מראה"), t("Home", "בית"), "Jellyfin", t("System", "מערכת")};
+        String[] ids = {"appearance", "home", "jellyfin", "system"};
+        LinearLayout content = vertical();
+        content.setPadding(dp(23), dp(18), dp(23), dp(21));
+        content.setBackground(lucentGlass(content, 25, true));
+        shell.addView(content, new LinearLayout.LayoutParams(compact ? -1 : 0, -2, compact ? 0 : 1));
+        for (int i = 0; i < ids.length; i++) {
+            String group = ids[i];
+            TextView tab = text(labels[i], 15, WHITE, true);
+            tab.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            tab.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            tab.setPaddingRelative(dp(13), 0, dp(9), 0);
+            String id = "first:lucent-settings-" + group;
+            focusable(tab, id, 0xff253954, 15, false, () -> {
+                if (!group.equals(lucentSettingsGroup)) {
+                    lucentSettingsGroup = group;
+                    render("settings", id);
+                } else if (content.getChildCount() > 2) {
+                    content.getChildAt(2).requestFocus();
+                }
+            });
+            StateListDrawable material = new StateListDrawable();
+            GradientDrawable tabFocus = shape(lucentLight ? 0xffdce8ee : 0xff394f60, 15);
+            tabFocus.setStroke(dp(1), lucentLight ? 0xff5f7b8b : 0xffadbed0);
+            material.addState(new int[]{android.R.attr.state_focused}, tabFocus);
+            material.addState(new int[]{}, shape(group.equals(lucentSettingsGroup) ? lucentLight ? 0x754a7186 : 0x6246748c : Color.TRANSPARENT, 15));
+            tab.setBackground(material);
+            int[] sectionIcons = {R.drawable.lucent_nav_search, R.drawable.lucent_nav_home,
+                    R.drawable.lucent_nav_quick, R.drawable.lucent_nav_settings};
+            Drawable icon = getDrawable(sectionIcons[i]).mutate();
+            icon.setBounds(0, 0, dp(15), dp(15));
+            icon.setTint(lucentTextColor(WHITE));
+            if (!compact) {
+                tab.setCompoundDrawablesRelative(icon, null, null, null);
+                tab.setCompoundDrawablePadding(dp(10));
+            }
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(compact ? 0 : -1, dp(43), compact ? 1 : 0);
+            if (compact) size.setMarginEnd(dp(3));
+            else size.bottomMargin = dp(5);
+            rail.addView(tab, size);
+        }
+        LinearLayout parent = body;
+        body = content;
+        int index = Arrays.asList(ids).indexOf(lucentSettingsGroup);
+        body.addView(text(labels[Math.max(0, index)], 24, WHITE, true));
+        String copy;
+        switch (lucentSettingsGroup) {
+            case "home":
+                copy = t("Choose what appears on your Home screen.", "בחרו מה יוצג במסך הבית.");
+                break;
+            case "jellyfin":
+                copy = jellyfin.configured() ? t("Server connected", "השרת מחובר") : t("No server connected", "אין שרת מחובר");
+                break;
+            case "system":
+                copy = t("Updates, backups and recovery.", "עדכונים, גיבוי ושחזור.");
+                break;
+            default:
+                copy = t("Adjust the wallpaper and glass.", "התאימו את הטפט ואת מראה הזכוכית.");
+        }
+        TextView description = text(copy, 13, SUBTLE, false);
+        description.setPaddingRelative(0, dp(3), 0, dp(10));
+        body.addView(description);
+        switch (lucentSettingsGroup) {
+            case "home":
+                action(t("Edit Home visually", "עריכה חזותית של הבית"), "settings:edit-home", this::beginHomeEdit);
+                action(t("Saved Home layouts", "פריסות בית שמורות"), "settings:saved-home", this::showSavedCompositions);
+                action(t("Evening layout schedule", "תזמון פריסת ערב"), "settings:schedule-home", this::chooseEveningLayout);
+                toggle("lucent:clock", "clock", t("Clock on Home", "שעון במסך הבית"), true);
+                if (profile.enabled("clock", true)) {
+                    choices("lucent:clock-format", "clockStyle", t("Clock format", "פורמט שעון"), "device",
+                            new String[]{"device", "12", "24"}, new String[]{t("Device setting", "הגדרת המכשיר"), "12-hour", "24-hour"});
+                }
+                action(t("Google Calendar", "יומן Google"), "settings:calendar", () -> openCalendar("settings"));
+                toggle("lucent:brand", "lucentBrand", t("Nocturne branding", "מיתוג Nocturne"), false);
+                choices("lucent:dock-width", "lucentDockWidth", t("Dock style", "סגנון סרגל האפליקציות"), "full",
+                        new String[]{"full", "compact", "frameless", "square", "adaptive"},
+                        new String[]{t("Full width", "רוחב מלא"), t("Compact", "קומפקטי"), t("Frameless", "ללא מסגרת"),
+                                t("Square icons", "סמלים מרובעים"), t("Adaptive width", "רוחב מותאם")});
+                if (profile.enabled("clock", true)) {
+                    toggle("lucent:clock-frame", "lucentClockFrame", t("Glass clock frame", "מסגרת זכוכית לשעון"), false);
+                }
+                action(t("App folders", "תיקיות אפליקציות"), "settings:categories", () -> render("categories", null));
+                action(t("App switcher", "מעבר בין אפליקציות"), "settings:switcher", this::showAppSwitcher);
+                action(t("Now Playing", "מתנגן עכשיו"), "settings:playing", () -> render("playing", null));
+                action(t("Notifications", "התראות"), "settings:notifications", () -> render("notifications", null));
+                action(t("Control Center shortcuts", "קיצורי מרכז הבקרה"), "settings:control-shortcuts", this::chooseControlShortcuts);
+                toggle("lucent:suggestions", "lucentSuggestions", t("Local app suggestions", "הצעות מקומיות לאפליקציות"), false);
+                action(t("Reset suggestion history", "איפוס היסטוריית ההצעות"), "settings:reset-suggestions", () -> {
+                    AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Reset local launch counts?", "לאפס ספירות הפעלה מקומיות?"))
+                            .setNegativeButton(t("Cancel", "ביטול"), null).setPositiveButton(t("Reset", "איפוס"),
+                                    (window, which) -> recommendations.reset()).show();
+                    styleLucentDialog(dialog);
+                });
+                choices("lucent:ambient-style", "lucentAmbientStyle", t("Ambient style", "סגנון תצוגת אווירה"), "landscape",
+                        new String[]{"landscape", "black", "glass"}, new String[]{t("Landscape", "נוף"), t("Black clock", "שעון על שחור"), t("Glass clock", "שעון זכוכית")});
+                action(t("Hidden apps", "אפליקציות מוסתרות"), "layout:hidden", this::unhidePicker);
+                action(t("Home layout", "פריסת הבית"), "settings:layout", this::chooseHomeLayout);
+                break;
+            case "jellyfin":
+                toggle("lucent:resume", "lucentMedia", t("Continue Watching on Home", "המשך צפייה במסך הבית"), false);
+                action(t("Manage Jellyfin connection", "ניהול החיבור ל־Jellyfin"), "settings:jellyfin", () -> jellyfin.configure(this::refreshMedia));
+                break;
+            case "system":
+                action(t("Updates", "עדכונים"), "settings:updates", updates::show);
+                action(t("Backup and restore", "גיבוי ושחזור"), "settings:transfer", () -> render("transfer", null));
+                action(t("Home app and Projectivy", "מסך הבית ו־Projectivy"), "settings:launcher", () -> render("launcher", null));
+                action(t("Performance", "ביצועים"), "settings:dashboard", () -> render("dashboard", null));
+                action(t("Troubleshooting and safe mode", "פתרון בעיות ומצב בטוח"), "settings:troubleshoot", () -> render("troubleshoot", null));
+                break;
+            default:
+                String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
+                String caption = "solid".equals(wallpaper) ? t("Solid", "אחיד")
+                        : "local".equals(wallpaper) && localWallpaper != null ? t("Local image", "תמונה מקומית")
+                        : "obsidian".equals(wallpaper) ? t("Obsidian", "אובסידיאן")
+                        : "tideline".equals(wallpaper) ? t("Tideline", "קו גאות")
+                        : "porcelain".equals(wallpaper) ? t("Porcelain", "חרסינה")
+                        : "dusk".equals(wallpaper) ? t("Stillwater at dusk", "אגם בדמדומים") : t("Stillwater", "אגם שקט");
+                action(t("Wallpaper", "טפט") + "  ·  " + caption, "lucent:wallpaper", this::showLucentWallpaperMenu);
+                choices("lucent:appearance-mode", "lucentAppearance", t("Appearance mode", "מצב מראה"), "auto",
+                        new String[]{"auto", "light", "dark"}, new String[]{t("Automatic", "אוטומטי"), t("Light", "בהיר"), t("Dark", "כהה")});
+                choices("lucent:reflection", "lucentReflection", t("Reflections", "השתקפויות"), "normal",
+                        new String[]{"normal", "soft"}, new String[]{t("Standard", "רגיל"), t("Soft", "רך")});
+                choices("lucent:glass", "lucentQuality", t("Glass quality", "איכות זכוכית"), "balanced",
+                        new String[]{"efficient", "balanced", "ultra"},
+                        new String[]{t("Efficient", "חסכונית"), t("Balanced", "מאוזנת"), t("Ultra", "גבוהה")});
+                addDimmingControl();
+                action(t("Theme Studio", "סטודיו ערכות עיצוב"), "settings:themes", this::showThemeStudio);
+                action(t("Wallpaper Studio", "סטודיו טפטים"), "settings:wall-studio", this::showWallpaperStudio);
+                toggle("lucent:motion", "focus", t("Focus animations", "הנפשה במיקוד"), true);
+                choices("lucent:sound", "lucentSound", t("Interface sounds", "צלילי ממשק"), "off",
+                        new String[]{"off", "soft", "clear"}, new String[]{t("Off", "כבוי"), t("Soft", "עדין"), t("Clear", "ברור")});
+                toggle("lucent:night-wallpaper", "lucentNightWallpaper",
+                        t("Obsidian at night · 22:00–07:00", "אובסידיאן בלילה · 22:00–07:00"), false);
+                toggle("lucent:depth", "lucentDepth", t("Wallpaper depth", "עומק טפט"), false);
+                choices("lucent:language", "language", t("Language", "שפה"), "device",
+                        new String[]{"device", "en", "he"}, new String[]{t("Device language", "שפת המכשיר"), "English", "עברית"});
+        }
+        for (int i = 2; i < body.getChildCount(); i++) {
+            View control = body.getChildAt(i);
+            ViewGroup.LayoutParams sizing = control.getLayoutParams();
+            if (sizing.width > 0) sizing.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        }
+        body = parent;
+    }
+
+
     private void renderSettings() {
+        if (isLucent() && !safe()) {
+            heading(t("Settings", "הגדרות"), "");
+            renderLucentSettings();
+            return;
+        }
         heading(t("Settings", "הגדרות"), "");
         LinearLayout original = body;
         TextView detailTitle = text("", 26, WHITE, true);
@@ -1647,6 +3390,23 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void chooseHomeLayout() {
+        String[] values = {"lucent", "zenith", "eclipse", "cinematic", "minimal", "classic", "media"};
+        String[] labels = {t("Lucent · Glass dock and inline apps", "לוסנט · סרגל זכוכית ואפליקציות בבית"), t("Zenith · Vertical app rail", "זנית · סרגל אפליקציות אנכי"),
+                t("Eclipse · App dock and ambient lighting", "אקליפס · אפליקציות ותאורת אווירה"),
+                t("Cinematic · Artwork and app shelves", "קולנועי · רקע ומדפים"),
+                t("Minimal · Clock and favorite apps", "מינימלי · שעון ומועדפים"),
+                t("Classic · Application grid", "קלאסי · רשת אפליקציות"),
+                t("Media · Jellyfin shelves first", "מדיה · מדפי Jellyfin בראש")};
+        new AlertDialog.Builder(this).setTitle(t("Home layout", "פריסת הבית"))
+                .setItems(labels, (dialog, position) -> {
+                    previewPreset = values[position];
+                    search = "";
+                    render("home", "first:preview-apply");
+                }).setNegativeButton(t("Cancel", "ביטול"), null).show();
+
+    }
+
     private void renderAppearance() {
         heading(t("Appearance & motion", "מראה ותנועה"), "");
         LinearLayout original = body;
@@ -1680,21 +3440,7 @@ public final class MainActivity extends Activity {
             previewSize.topMargin = dp(8);
             split.addView(preview, previewSize);
         }
-        action(t("Preview a Home layout", "תצוגה מקדימה של סגנון מסך הבית"), "appearance:preset", () -> {
-            String[] values = {"zenith", "eclipse", "cinematic", "minimal", "classic", "media"};
-            String[] labels = {t("Zenith · Vertical app rail", "זנית · סרגל אפליקציות אנכי"),
-                    t("Eclipse · App dock and ambient lighting", "אקליפס · אפליקציות ותאורת אווירה"),
-                    t("Cinematic · Artwork and app shelves", "קולנועי · רקע ומדפים"),
-                    t("Minimal · Clock and favorite apps", "מינימלי · שעון ומועדפים"),
-                    t("Classic · Application grid", "קלאסי · רשת אפליקציות"),
-                    t("Media · Jellyfin shelves first", "מדיה · מדפי Jellyfin בראש")};
-            new AlertDialog.Builder(this).setTitle(t("Home layout", "פריסת הבית"))
-                    .setItems(labels, (dialog, position) -> {
-                        previewPreset = values[position];
-                        search = "";
-                        render("home", "first:preview-apply");
-                    }).setNegativeButton(t("Cancel", "ביטול"), null).show();
-        });
+        action(t("Preview a Home layout", "תצוגה מקדימה של סגנון מסך הבית"), "appearance:preset", this::chooseHomeLayout);
         choices("appearance:appShape", "appShape", t("App tiles", "כרטיסי אפליקציות"), "landscape",
                 new String[]{"landscape", "square"},
                 new String[]{t("Landscape", "לרוחב"), t("Square", "ריבועי")});
@@ -1703,6 +3449,9 @@ public final class MainActivity extends Activity {
                 new String[]{t("Landscape", "לרוחב"), t("Poster", "כרזה")});
         toggle("appearance:dynamic", "dynamicArtwork", t("Focus-driven backgrounds", "רקעים לפי הפריט המסומן"), true);
         addDimmingControl();
+        choices("appearance:lucent-quality", "lucentQuality", t("Lucent glass quality", "איכות זכוכית בלוסנט"), "balanced",
+                new String[]{"efficient", "balanced", "ultra"},
+                new String[]{t("Efficient", "חסכונית"), t("Balanced", "מאוזנת"), t("Ultra", "גבוהה")});
         choices("appearance:profile", "motionProfile", t("Motion profile", "פרופיל תנועה"), "balanced",
                 new String[]{"performance", "balanced", "cinematic"},
                 new String[]{t("Performance", "ביצועים"), t("Balanced", "מאוזן"), t("Cinematic", "קולנועי")});
@@ -1744,6 +3493,7 @@ public final class MainActivity extends Activity {
         heading(t("Home layout", "פריסת הבית"), t("Choose which rows appear and put them in order.", "אפשר לבחור שורות ולשנות את הסדר שלהן."));
         action(t("Order and visibility", "סדר ותצוגה"), "first:rows", this::rowPicker);
         action(t("Module sizes", "גודל רכיבים"), "layout:module-sizes", this::showModuleSizes);
+        toggle("layout:lucent-media", "lucentMedia", t("Continue Watching in Lucent", "המשך צפייה בלוסנט"), false);
         toggle("layout:eclipse-media", "eclipseMedia", t("Jellyfin shelves in Eclipse", "מדפי Jellyfin באקליפס"), false);
         toggle("layout:module-network", "module.network", t("Network module", "רכיב רשת"), false);
         toggle("layout:module-performance", "module.performance", t("Performance module", "רכיב ביצועים"), false);
@@ -1772,7 +3522,19 @@ public final class MainActivity extends Activity {
     }
 
     private void renderCategories() {
-        heading(t("App categories", "קטגוריות אפליקציות"), t("Hold Select on an app to assign it to categories.",
+        if (isLucent() && !safe()) {
+            action(t("Preview suggested folders", "תצוגת תיקיות מוצעות"), "categories:suggest", this::previewSuggestedFolders);
+            toggle("categories:auto", "lucentAutoFolder", t("Group recognized new apps", "מיון אפליקציות חדשות מוכרות"), false);
+            if (!suggestedFolderUndo.isEmpty()) action(t("Undo suggested folders", "ביטול תיקיות מוצעות"), "categories:undo", () -> {
+                for (String name : suggestedFolderUndo) {
+                    if (profile.categoryApps(name).equals(suggestedFolderMembers.get(name))) profile.removeCategory(name);
+                }
+                suggestedFolderUndo.clear();
+                suggestedFolderMembers.clear();
+                render("categories", "categories:suggest");
+            });
+        }
+        heading(isLucent() ? t("App folders", "תיקיות אפליקציות") : t("App categories", "קטגוריות אפליקציות"), t("Hold Select on an app to assign it to categories.",
                 "כדי לשייך אפליקציה לקטגוריות, יש ללחוץ עליה לחיצה ארוכה."));
         action(t("Create a category", "יצירת קטגוריה"), "first:add", () -> textPrompt(t("Name of category", "שם הקטגוריה"),
                 "", 36, name -> {
@@ -1906,7 +3668,7 @@ public final class MainActivity extends Activity {
         boolean active = profile.enabled(key, fallback);
         android.widget.Switch control = new android.widget.Switch(this);
         control.setText(label);
-        control.setTextColor(WHITE);
+        control.setTextColor(lucentTextColor(WHITE));
         control.setTextSize(15);
         control.setChecked(active);
         control.setPaddingRelative(dp(14), 0, dp(14), 0);
@@ -1914,6 +3676,13 @@ public final class MainActivity extends Activity {
             profile.set(key, !active);
             render(page, id);
         });
+        if (isLucent() && !safe()) {
+            control.setBackground(lucentActionStyle());
+            int[][] states = {new int[]{android.R.attr.state_checked}, new int[]{}};
+            control.setThumbTintList(new ColorStateList(states, new int[]{0xffedf6fc, lucentLight ? 0xfff8fbfc : 0xffb0bfcd}));
+            control.setTrackTintList(new ColorStateList(states, new int[]{lucentLight ? 0xff527a8d : 0xff83adc4,
+                    lucentLight ? 0xff9aabb2 : 0xff465560}));
+        }
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(445), dp(46));
         size.topMargin = dp(8);
         body.addView(control, size);
@@ -1934,12 +3703,19 @@ public final class MainActivity extends Activity {
         android.widget.SeekBar slider = new android.widget.SeekBar(this);
         slider.setContentDescription(label);
         slider.setFocusable(true);
+        if (isLucent() && !safe()) {
+            slider.setThumbTintList(ColorStateList.valueOf(lucentLight ? 0xff3f657c : 0xffedf6fc));
+            slider.setProgressTintList(ColorStateList.valueOf(lucentLight ? 0xff567f93 : 0xffb8d8e6));
+        }
         slider.setMax(145);
         slider.setProgress(dimmingLevel() - 45);
         slider.setKeyProgressIncrement(10);
         slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
-                if (fromUser) profile.set("dimmingLevel", Integer.toString(value + 45));
+                if (fromUser) {
+                    profile.set("dimmingLevel", Integer.toString(value + 45));
+                    updateLucentDimming(value + 45);
+                }
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {}
@@ -1952,13 +3728,36 @@ public final class MainActivity extends Activity {
         int index = Arrays.asList(values).indexOf(profile.get(key, fallback));
         if (index < 0) index = Arrays.asList(values).indexOf(fallback);
         int selected = index;
-        action(heading + "  ·  " + labels[selected], id, () -> new AlertDialog.Builder(this).setTitle(heading)
-                .setSingleChoiceItems(labels, selected, (dialog, choice) -> {
-                    dialog.dismiss();
-                    profile.set(key, values[choice]);
-                    if ("language".equals(key)) scanApps();
-                    render(page, id);
-                }).setNegativeButton(t("Cancel", "ביטול"), null).show());
+        Runnable choose = () -> {
+            AlertDialog dialog = new AlertDialog.Builder(this).setTitle(heading)
+                    .setSingleChoiceItems(labels, selected, (window, choice) -> {
+                        window.dismiss();
+                        profile.set(key, values[choice]);
+                        if ("language".equals(key)) scanApps();
+                        render(page, id);
+                    }).setNegativeButton(t("Cancel", "ביטול"), null).show();
+            styleLucentDialog(dialog);
+        };
+        if (!isLucent() || safe()) {
+            action(heading + "  ·  " + labels[selected], id, choose);
+            return;
+        }
+        LinearLayout row = horizontal();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(14), dp(7), dp(14), dp(7));
+        TextView title = text(heading, 15, WHITE, true);
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        TextView value = text(labels[selected], 13, SUBTLE, false);
+        value.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(value, new LinearLayout.LayoutParams(-2, -2));
+        row.setContentDescription(heading + "  ·  " + labels[selected]);
+        focusable(row, id, 0xff1b2934, 14, false, choose);
+        row.setBackground(lucentActionStyle());
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(Math.min(445,
+                getResources().getConfiguration().screenWidthDp - 76)), dp(43));
+        size.topMargin = dp(8);
+        body.addView(row, size);
     }
 
     private void renderLauncher() {
@@ -2035,6 +3834,22 @@ public final class MainActivity extends Activity {
         heading(t("Performance dashboard", "לוח ביצועים"), t("Metrics are collected when you open or refresh this page.",
                 "הנתונים נאספים בפתיחת המסך או ברענון ידני."));
         action(t("Refresh metrics", "רענון מדדים"), "first:refresh", () -> render("dashboard", "first:refresh"));
+        if (isLucent() && !safe()) {
+            action(t("Rebuild cached glass", "בנייה מחדש של מטמון הזכוכית"), "dashboard:glass", () -> {
+                lucentTexture = null;
+                luminanceTexture = null;
+                render("dashboard", "dashboard:glass");
+            });
+            action(t("Clear Jellyfin thumbnail cache", "ניקוי מטמון תמונות Jellyfin"), "dashboard:artwork", () -> {
+                AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Clear Nocturne’s cached Jellyfin artwork?", "לנקות תמונות Jellyfin שמורות של Nocturne?"))
+                        .setNegativeButton(t("Cancel", "ביטול"), null)
+                        .setPositiveButton(t("Clear", "ניקוי"), (window, which) -> worker.execute(() -> {
+                            jellyfin.clearArtwork();
+                            handler.post(() -> { if (!isDestroyed() && "dashboard".equals(page)) render("dashboard", "dashboard:artwork"); });
+                        })).show();
+                styleLucentDialog(dialog);
+            });
+        }
         TextView metrics = text(t("Collecting metrics…", "אוסף מדדים…"), 16, WHITE, false);
         metrics.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         metrics.setTextDirection(rtl() ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
@@ -2081,6 +3896,7 @@ public final class MainActivity extends Activity {
                 + "\n" + t("Available storage", "אחסון פנוי") + "  ·  "
                 + isolateLtr(gb(storage.getAvailableBytes()) + " / " + gb(storage.getTotalBytes()))
                 + "\n" + t("Thermal status", "מצב חום") + "  ·  " + thermal
+                + "\n" + t("Cached Jellyfin artwork", "תמונות Jellyfin במטמון") + "  ·  " + isolateLtr(mb(jellyfin.artworkCacheBytes()))
                 + "\n" + t("Network", "רשת") + "  ·  " + network();
     }
 
@@ -2197,6 +4013,370 @@ public final class MainActivity extends Activity {
         return value.toString();
     }
 
+    private android.graphics.ColorMatrixColorFilter wallpaperColorFilter(String key) {
+        int saturation = wallpaperTuning(key, "saturation");
+        int contrast = wallpaperTuning(key, "contrast");
+        int exposure = wallpaperTuning(key, "exposure");
+        if (saturation == 50 && contrast == 50 && exposure == 50) return null;
+        return tuningFilter(saturation, contrast, exposure);
+    }
+
+    private int wallpaperTuning(String key, String control) {
+        String preference = profile.get("wallTuning." + key + "." + control, "50");
+        try { return Math.max(0, Math.min(100, Integer.parseInt(preference))); }
+        catch (NumberFormatException invalid) { return 50; }
+    }
+
+    private android.graphics.ColorMatrixColorFilter tuningFilter(int saturation, int contrast, int exposure) {
+        android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix();
+        matrix.setSaturation(saturation / 50f);
+        float gain = .7f + contrast * .006f;
+        float bias = (1f - gain) * 128f + (exposure - 50) * 1.4f;
+        matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
+                gain, 0, 0, 0, bias, 0, gain, 0, 0, bias, 0, 0, gain, 0, bias, 0, 0, 0, 1, 0}));
+        return new android.graphics.ColorMatrixColorFilter(matrix);
+    }
+
+    private void showWallpaperStudio() {
+        String key = effectiveLucentWallpaper();
+        String[] controls = {"saturation", "contrast", "exposure"};
+        String[] labels = {t("Saturation", "רוויה"), t("Contrast", "ניגודיות"), t("Exposure", "חשיפה")};
+        int[] values = {wallpaperTuning(key, controls[0]), wallpaperTuning(key, controls[1]), wallpaperTuning(key, controls[2])};
+        LinearLayout panel = vertical();
+        panel.setPaddingRelative(dp(20), dp(12), dp(20), dp(15));
+        ImageView preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        setWallpaperPreview(preview, key, true);
+        preview.setColorFilter(tuningFilter(values[0], values[1], values[2]));
+        panel.addView(preview, new LinearLayout.LayoutParams(-1, dp(124)));
+        for (int i = 0; i < values.length; i++) {
+            int index = i;
+            TextView label = text(labels[i] + "  ·  " + values[i], 14, WHITE, true);
+            panel.addView(label);
+            android.widget.SeekBar slider = new android.widget.SeekBar(this);
+            slider.setMax(100);
+            slider.setProgress(values[i]);
+            slider.setContentDescription(labels[i]);
+            slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                    if (!fromUser) return;
+                    values[index] = value;
+                    label.setText(labels[index] + "  ·  " + value);
+                    preview.setColorFilter(tuningFilter(values[0], values[1], values[2]));
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {}
+            });
+            panel.addView(slider, new LinearLayout.LayoutParams(-1, dp(34)));
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Wallpaper Studio", "סטודיו טפטים"))
+                .setView(panel).setNegativeButton(t("Cancel", "ביטול"), null)
+                .setNeutralButton(t("Reset tuning", "איפוס כוונון"), (window, which) -> {
+                    for (String control : controls) profile.set("wallTuning." + key + "." + control, "50");
+                    render("settings", "settings:wall-studio");
+                })
+                .setPositiveButton(t("Save tuning", "שמירת הכוונון"), (window, which) -> {
+                    for (int i = 0; i < controls.length; i++) profile.set("wallTuning." + key + "." + controls[i], Integer.toString(values[i]));
+                    render("settings", "settings:wall-studio");
+                }).show();
+        styleLucentDialog(dialog);
+    }
+
+    private void showAppArtworkEditor(App app) {
+        LinearLayout panel = vertical();
+        panel.setPaddingRelative(dp(20), dp(18), dp(20), dp(16));
+        panel.addView(text(app.label, 24, WHITE, true));
+        ImageView preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Drawable current = app.banner == null ? app.icon : app.banner;
+        preview.setImageDrawable(current == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(current));
+        panel.addView(preview, new LinearLayout.LayoutParams(-1, dp(155)));
+        AlertDialog.Builder options = new AlertDialog.Builder(this).setView(panel)
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("Choose image", "בחירת תמונה"), (dialog, which) -> {
+                    artworkTarget = app.id;
+                    Intent pick = new Intent(Build.VERSION.SDK_INT >= 33
+                            ? android.provider.MediaStore.ACTION_PICK_IMAGES : Intent.ACTION_GET_CONTENT).setType("image/*");
+                    openDocument(pick, IMPORT_APP_ART);
+                });
+        if (LocalArtwork.hasCustomApp(this, app.id)) options.setNeutralButton(t("Restore original", "שחזור מקורי"), (dialog, which) -> {
+            LocalArtwork.restoreApp(this, app.id);
+            scanApps();
+        });
+        styleLucentDialog(options.show());
+    }
+
+    private void showThemeStudio() {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(t("Save current appearance", "שמירת המראה הנוכחי"));
+        actions.add(() -> textPrompt(t("Theme name", "שם ערכת העיצוב"), "", 32, name -> {
+            try { storeLucentTheme(name, LucentThemes.fromProfile(profile)); }
+            catch (org.json.JSONException error) { toast(t("Unable to save theme", "לא ניתן לשמור את הערכה")); }
+        }));
+        labels.add(t("Import theme file", "ייבוא ערכת עיצוב"));
+        actions.add(() -> openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json")
+                .addCategory(Intent.CATEGORY_OPENABLE), IMPORT_THEME));
+        labels.add(t("Apply Stillwater dark", "החלת אגם כהה"));
+        actions.add(() -> applyBuiltInTheme("dark", "aurora"));
+        labels.add(t("Apply Porcelain light", "החלת חרסינה בהירה"));
+        actions.add(() -> applyBuiltInTheme("light", "porcelain"));
+        for (String name : themes.names()) {
+            labels.add(name);
+            actions.add(() -> menu(name, Arrays.asList(t("Apply theme", "החלת ערכה"), t("Duplicate theme", "שכפול ערכה"),
+                    t("Export theme to PC transfer folder", "ייצוא ערכה לתיקיית העברה למחשב")),
+                    Arrays.asList(() -> applyLucentTheme(themes.get(name)),
+                            () -> textPrompt(t("New theme name", "שם ערכה חדשה"), "", 32, next -> storeLucentTheme(next, themes.get(name))),
+                            () -> exportLucentTheme(name))));
+        }
+        menu(t("Theme Studio", "סטודיו ערכות עיצוב"), labels, actions);
+    }
+
+    private void applyBuiltInTheme(String mode, String art) {
+        try { applyLucentTheme(new JSONObject().put("lucentAppearance", mode).put("wallpaper", art)); }
+        catch (org.json.JSONException ignored) { }
+    }
+
+    private void applyLucentTheme(JSONObject theme) {
+        if (theme == null) return;
+        try {
+            profile.applyAppearance(theme);
+            render("settings", "settings:themes");
+        } catch (org.json.JSONException failure) {
+            toast(t("Unable to apply theme", "לא ניתן להחיל את הערכה"));
+        }
+    }
+
+    private void storeLucentTheme(String name, JSONObject theme) {
+        try {
+            if (theme != null && themes.save(name, theme)) toast(t("Theme saved", "הערכה נשמרה"));
+            else toast(t("Choose a name. Up to 16 themes can be saved.", "בחרו שם. ניתן לשמור עד 16 ערכות."));
+        } catch (org.json.JSONException failure) {
+            toast(t("Unable to save theme", "לא ניתן לשמור את הערכה"));
+        }
+    }
+
+    private void exportLucentTheme(String name) {
+        JSONObject theme = themes.get(name);
+        if (theme == null) return;
+        worker.execute(() -> {
+            try {
+                File directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (directory == null) throw new IOException("Transfer folder unavailable");
+                JSONObject payload = new JSONObject().put("nocturneTheme", 1).put("name", name)
+                        .put("appearance", LucentThemes.filter(theme));
+                File target = File.createTempFile("nocturne-theme-", ".json", directory);
+                try (OutputStream output = new FileOutputStream(target)) {
+                    output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                handler.post(() -> alert(t("Theme exported", "הערכה יוצאה"), target.getName()));
+            } catch (IOException | org.json.JSONException failure) {
+                handler.post(() -> toast(t("Unable to export theme", "לא ניתן לייצא את הערכה")));
+            }
+        });
+    }
+
+    private void importLucentTheme(Uri uri) {
+        worker.execute(() -> {
+            try {
+                JSONObject document = new JSONObject(readSettings(getContentResolver().openInputStream(uri)));
+                if (document.optInt("nocturneTheme") != 1) throw new org.json.JSONException("Unsupported theme");
+                JSONObject appearance = LucentThemes.filter(document.getJSONObject("appearance"));
+                if (appearance.length() == 0) throw new org.json.JSONException("Empty appearance");
+                String name = document.optString("name");
+                handler.post(() -> {
+                    if (!isDestroyed()) textPrompt(t("Save imported theme as", "שם לערכת העיצוב המיובאת"),
+                            name.substring(0, Math.min(32, name.length())), 32, field -> storeLucentTheme(field, appearance));
+                });
+            } catch (IOException | org.json.JSONException | SecurityException failure) {
+                handler.post(() -> toast(t("Could not read that theme file", "לא ניתן לקרוא את קובץ הערכה")));
+            }
+        });
+    }
+
+    private void showLucentWallpaperMenu() {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        String[] values = {"aurora", "dusk", "porcelain", "obsidian", "tideline", "solid"};
+        labels.add(t("Stillwater", "אגם שקט"));
+        labels.add(t("Stillwater at dusk", "אגם בדמדומים"));
+        labels.add(t("Porcelain", "חרסינה"));
+        labels.add(t("Obsidian", "אובסידיאן"));
+        labels.add(t("Tideline", "קו גאות"));
+        labels.add(t("Solid", "אחיד"));
+        for (String value : values) actions.add(() -> setLucentWallpaper(value));
+        if (localWallpaper != null || LocalArtwork.hasWallpaper(this)) {
+            labels.add(t("Saved image", "תמונה שמורה"));
+            actions.add(() -> setLucentWallpaper("local"));
+        }
+        labels.add(t("Choose image…", "בחירת תמונה…"));
+        actions.add(() -> {
+            if (Build.VERSION.SDK_INT >= 33 && startPicker(
+                    new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"))) return;
+            Intent picker = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            if (!startPicker(picker)) alert(t("Image picker unavailable", "בורר התמונות אינו זמין"),
+                    t("Copy wallpaper.jpg into Nocturne’s Download folder, then select Saved image.",
+                            "העתיקו את wallpaper.jpg לתיקיית Download של Nocturne ובחרו תמונה שמורה."));
+        });
+        View origin = getCurrentFocus();
+        final boolean hasLocal = labels.size() > values.length + 1;
+        LinearLayout shell = horizontal();
+        shell.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        shell.setPaddingRelative(dp(20), dp(20), dp(20), dp(20));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout options = vertical();
+        scroll.addView(options);
+        shell.addView(scroll, new LinearLayout.LayoutParams(dp(217), -1));
+        LinearLayout preview = vertical();
+        LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(0, -1, 1f);
+        previewSize.setMarginStart(dp(18));
+        shell.addView(preview, previewSize);
+        ImageView artwork = new ImageView(this);
+        artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        artwork.setClipToOutline(true);
+        preview.addView(artwork, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TextView status = text("", 15, WHITE, true);
+        status.setPaddingRelative(0, dp(8), 0, dp(8));
+        preview.addView(status);
+        LinearLayout footer = horizontal();
+        preview.addView(footer);
+        TextView fullscreen = text(t("Full screen", "מסך מלא"), 14, WHITE, true);
+        TextView apply = text(t("Apply wallpaper", "החלת טפט"), 14, WHITE, true);
+        TextView cancel = text(t("Cancel", "ביטול"), 14, WHITE, true);
+        for (TextView button : Arrays.asList(fullscreen, apply, cancel)) {
+            button.setGravity(Gravity.CENTER);
+            button.setFocusable(true);
+            button.setBackground(lucentActionStyle());
+            LinearLayout.LayoutParams buttonSize = new LinearLayout.LayoutParams(0, dp(43), 1f);
+            buttonSize.setMarginEnd(dp(7));
+            footer.addView(button, buttonSize);
+        }
+        AlertDialog picker = new AlertDialog.Builder(this).setView(shell).create();
+        String current = profile.get("wallpaper", "aurora");
+        int initial = "local".equals(current) && hasLocal ? values.length : Arrays.asList(values).indexOf(current);
+        int[] selected = {Math.max(0, initial)};
+        Runnable update = () -> {
+            int index = selected[0];
+            String key = index == values.length ? "local" : values[index];
+            setWallpaperPreview(artwork, key, true);
+            status.setText(labels.get(index) + (current.equals(key) ? "  ·  " + t("Current wallpaper", "טפט נוכחי") : ""));
+        };
+        apply.setOnClickListener(view -> {
+            picker.dismiss();
+            actions.get(selected[0]).run();
+        });
+        cancel.setOnClickListener(view -> picker.dismiss());
+        fullscreen.setOnClickListener(view -> {
+            String key = selected[0] == values.length ? "local" : values[selected[0]];
+            ImageView full = new ImageView(this);
+            full.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            showFullWallpaperPreview(full, key);
+        });
+        TextView initialFocus = null;
+        for (int i = 0; i < labels.size(); i++) {
+            int choice = i;
+            if (i == 0 || i == values.length) {
+                TextView group = text(i == 0 ? t("Collection", "אוסף") : t("My wallpapers", "הטפטים שלי"), 13, SUBTLE, true);
+                group.setPaddingRelative(dp(8), dp(8), dp(8), dp(4));
+                options.addView(group);
+            }
+            String key = i < values.length ? values[i] : hasLocal && i == values.length ? "local" : "";
+            boolean importImage = i == labels.size() - 1;
+            TextView option = text(labels.get(i), 14, WHITE, true);
+            option.setPaddingRelative(dp(9), 0, dp(9), 0);
+            option.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            option.setFocusable(true);
+            option.setBackground(lucentActionStyle());
+            if (current.equals(key)) option.setContentDescription(labels.get(i) + "  ·  " + t("Current wallpaper", "טפט נוכחי"));
+            LinearLayout.LayoutParams optionSize = new LinearLayout.LayoutParams(-1, dp(39));
+            optionSize.bottomMargin = dp(4);
+            options.addView(option, optionSize);
+            option.setOnFocusChangeListener((view, focused) -> {
+                if (focused && !importImage) { selected[0] = choice; update.run(); }
+            });
+            option.setOnClickListener(view -> {
+                if (importImage) { picker.dismiss(); actions.get(choice).run(); }
+                else { selected[0] = choice; update.run(); apply.requestFocus(); }
+            });
+            if (i == selected[0]) initialFocus = option;
+        }
+        shell.setBackground(lucentGlass(shell, 23, true));
+        update.run();
+        picker.show();
+        if (picker.getWindow() != null) {
+            picker.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int screen = getResources().getConfiguration().screenWidthDp;
+            picker.getWindow().setLayout(dp(Math.min(900, screen - 42)), dp(433));
+            animateLucentOverlay(shell, origin);
+        }
+        if (initialFocus != null) initialFocus.requestFocus();
+    }
+
+    private void setWallpaperPreview(ImageView image, String key, boolean small) {
+        image.setColorFilter(null);
+        image.setImageDrawable(null);
+        image.setBackground(shape(Color.BLACK, 15));
+        if ("solid".equals(key)) return;
+        if ("local".equals(key)) {
+            if (localWallpaper != null) image.setImageBitmap(localWallpaper);
+            else {
+                worker.execute(() -> {
+                    android.graphics.Bitmap saved = LocalArtwork.wallpaper(this);
+                    handler.post(() -> {
+                        if (image.isAttachedToWindow() && "local".equals(image.getTag()) && saved != null) image.setImageBitmap(saved);
+                    });
+                });
+            }
+        } else {
+            image.setImageResource(lucentWallpaperArt(key, small));
+            if ("dusk".equals(key)) image.setColorFilter(0x39070a11, android.graphics.PorterDuff.Mode.SRC_ATOP);
+        }
+        image.setTag(key);
+    }
+
+    private void showFullWallpaperPreview(ImageView full, String key) {
+        setWallpaperPreview(full, key, false);
+        full.setContentDescription(t("Wallpaper preview. Back to close.", "תצוגת טפט. לחצו חזרה לסגירה."));
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(full).show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.black);
+            dialog.getWindow().setLayout(-1, -1);
+        }
+    }
+
+    private boolean startPicker(Intent picker) {
+        try {
+            startActivityForResult(picker, LUCENT_WALLPAPER);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private void setLucentWallpaper(String value) {
+        profile.set("wallpaper", value);
+        if ("local".equals(value) && localWallpaper == null) localWallpaperRequested = false;
+        render("settings", "lucent:wallpaper");
+    }
+
+    private void importLucentWallpaper(Uri uri) {
+        worker.execute(() -> {
+            try {
+                android.graphics.Bitmap image = LocalArtwork.importWallpaper(this, uri);
+                handler.post(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    localWallpaper = image;
+                    localWallpaperRequested = true;
+                    setLucentWallpaper("local");
+                });
+            } catch (IOException | RuntimeException invalid) {
+                handler.post(() -> {
+                    if (!isDestroyed()) toast(t("Could not open that image.", "לא ניתן לפתוח את התמונה."));
+                });
+            }
+        });
+    }
+
     private void openDocument(Intent intent, int request) {
         try {
             startActivityForResult(intent, request);
@@ -2215,7 +4395,26 @@ public final class MainActivity extends Activity {
         }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
-        if (request == EXPORT) {
+        if (request == IMPORT_APP_ART) {
+            String id = artworkTarget;
+            artworkTarget = null;
+            if (id != null) worker.execute(() -> {
+                try {
+                    LocalArtwork.importApp(this, id, uri);
+                    handler.post(() -> {
+                        if (isDestroyed()) return;
+                        scanApps();
+                        toast(t("App artwork updated", "תמונת האפליקציה עודכנה"));
+                    });
+                } catch (IOException | RuntimeException invalid) {
+                    handler.post(() -> toast(t("Could not open that image", "לא ניתן לפתוח את התמונה")));
+                }
+            });
+        } else if (request == IMPORT_THEME) {
+            importLucentTheme(uri);
+        } else if (request == LUCENT_WALLPAPER) {
+            importLucentWallpaper(uri);
+        } else if (request == EXPORT) {
             String snapshot = profile.json();
             worker.execute(() -> {
                 try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
@@ -2324,6 +4523,8 @@ public final class MainActivity extends Activity {
     private void renderAmbient() {
         FrameLayout canvas = new FrameLayout(this);
         canvas.setBackgroundColor(Color.BLACK);
+        String ambientStyle = profile.get("lucentAmbientStyle", "landscape");
+        if (isLucent() && !safe() && !"black".equals(ambientStyle)) installLucentWallpaper(canvas);
         boolean zenith = "zenith".equals(preset());
         if (zenith) {
             ZenithField field = new ZenithField(this, 0xff292218);
@@ -2332,9 +4533,14 @@ public final class MainActivity extends Activity {
         }
         LinearLayout panel = vertical();
         panel.setGravity(Gravity.CENTER);
+        if (isLucent() && "glass".equals(ambientStyle)) {
+            panel.setPadding(dp(24), dp(14), dp(24), dp(13));
+            panel.setBackground(lucentGlass(panel, 24, true));
+        }
         clock = text("", zenith ? 88 : 52, zenith ? 0xffc4ad83 : 0xff798aa2, false);
         clock.setTypeface(Typeface.create(zenith ? "serif" : "sans-serif-light", Typeface.NORMAL));
         panel.addView(clock);
+        if (isLucent()) panel.addView(text(dateString(), 16, SUBTLE, false));
         TextView exit = text(t("Press any key to return", "לחזרה יש ללחוץ על מקש כלשהו"), 13, 0xff68778c, false);
         panel.addView(exit);
         canvas.addView(panel, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -2349,6 +4555,11 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(clockUpdate);
         if (date != null) date.setText(dateString());
         if (heroArt != null) heroArt.updatePalette(heroArt.getWidth(), heroArt.getHeight());
+        if (!personalClockViews.isEmpty()) {
+            String now = android.text.format.DateFormat.getTimeFormat(this).format(new Date()) + " · " + dateString();
+            for (TextView item : personalClockViews) item.setText(now);
+        }
+        if (lucentClockDate != null) lucentClockDate.setText(new SimpleDateFormat("EEE, d MMM", locale()).format(new Date()));
         if (clock != null) {
             String format = profile.get("clockStyle", "device");
             if ("24".equals(format)) {
@@ -2367,6 +4578,18 @@ public final class MainActivity extends Activity {
             }
         }
         if (status != null && status.isAttachedToWindow()) status.setText(network());
+        boolean scheduleSet = !profile.get("lucentEveningLayout", "").isEmpty() || !appliedSchedule.isEmpty();
+        if (resumed && !editingHome && scheduleSet && refreshCompositionSchedule()
+                && "home".equals(page) && isLucent() && !safe()) {
+            render("home", currentFocus());
+            return;
+        }
+        if (resumed && !editingHome && "home".equals(page) && isLucent() && !safe()
+                && profile.enabled("lucentNightWallpaper", false) && activeWallpaperKey != null
+                && !activeWallpaperKey.equals(effectiveLucentWallpaper())) {
+            render("home", currentFocus());
+            return;
+        }
         if (resumed) handler.postDelayed(clockUpdate, 60_000 - System.currentTimeMillis() % 60_000 + 100);
     }
 
@@ -2394,10 +4617,35 @@ public final class MainActivity extends Activity {
     private TextView text(String label, int sp, int color, boolean bold) {
         TextView text = new TextView(this);
         text.setText(label);
-        text.setTextColor(color);
+        text.setTextColor(lucentTextColor(color));
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         if (bold) text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return text;
+    }
+
+    private int lucentTextColor(int color) {
+        if (!lucentLight) return color;
+        return color == SUBTLE || color == 0xffdce7f5 ? 0xff40505a : 0xff14222b;
+    }
+
+    private void playConfirmation() {
+        if (!isLucent() || safe()) return;
+        String sound = profile.get("lucentSound", "off");
+        if ("off".equals(sound)) return;
+        try {
+            if (feedback == null) feedback = new android.media.ToneGenerator(android.media.AudioManager.STREAM_SYSTEM,
+                    "clear".equals(sound) ? 28 : 14);
+            feedback.startTone("clear".equals(sound) ? android.media.ToneGenerator.TONE_PROP_ACK
+                    : android.media.ToneGenerator.TONE_PROP_BEEP, 42);
+        } catch (RuntimeException unavailable) {
+            releaseFeedback();
+        }
+    }
+
+    private void releaseFeedback() {
+        if (feedback == null) return;
+        feedback.release();
+        feedback = null;
     }
 
     private GradientDrawable shape(int base, int radius) {
@@ -2432,7 +4680,10 @@ public final class MainActivity extends Activity {
             foreground.addState(new int[]{}, shape(Color.TRANSPARENT, radius));
             view.setForeground(foreground);
         }
-        view.setOnClickListener(v -> onClick.run());
+        view.setOnClickListener(v -> {
+            playConfirmation();
+            onClick.run();
+        });
         view.setOnFocusChangeListener((v, focused) -> {
             if (focused && "home".equals(page) && !id.startsWith("panel:")) {
                 homeFocus = id;
@@ -2510,12 +4761,75 @@ public final class MainActivity extends Activity {
         if (!isDestroyed()) Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
+    private StateListDrawable lucentActionStyle() {
+        StateListDrawable states = new StateListDrawable();
+        GradientDrawable focus = shape(lucentLight ? 0xffe8eff4 : 0xff344c60, 14);
+        focus.setStroke(dp(1), lucentLight ? 0xff567383 : 0xff9aafbf);
+        states.addState(new int[]{android.R.attr.state_focused}, focus);
+        states.addState(new int[]{}, shape(lucentLight ? 0x78ffffff : 0x57121e25, 14));
+        return states;
+    }
+
+    private void animateLucentOverlay(View panel, View origin) {
+        if (animationMs() <= 0 || origin == null || !origin.isAttachedToWindow()) return;
+        int[] start = new int[2];
+        origin.getLocationOnScreen(start);
+        start[0] += origin.getWidth() / 2;
+        start[1] += origin.getHeight() / 2;
+        panel.post(() -> {
+            if (!panel.isAttachedToWindow() || panel.getWidth() == 0) return;
+            int[] end = new int[2];
+            panel.getLocationOnScreen(end);
+            panel.setPivotX(Math.max(0, Math.min(panel.getWidth(), start[0] - end[0])));
+            panel.setPivotY(Math.max(0, Math.min(panel.getHeight(), start[1] - end[1])));
+            panel.setScaleX(.93f);
+            panel.setScaleY(.86f);
+            panel.setAlpha(.67f);
+            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(265)
+                    .setInterpolator(LucentRail.SETTLE).start();
+        });
+    }
+
+    private void styleLucentDialog(AlertDialog dialog) {
+        android.view.Window surface = dialog.getWindow();
+        if (!isLucent() || safe() || surface == null) return;
+        View decor = surface.getDecorView();
+        decor.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        surface.setBackgroundDrawable(lucentLight ? shape(0xfff3f1ed, 24) : lucentGlass(decor, 24, true));
+        WindowManager.LayoutParams attributes = surface.getAttributes();
+        attributes.dimAmount = .28f;
+        surface.setAttributes(attributes);
+        if (lucentLight) {
+            tintLucentDialog(decor);
+            if (dialog.getListView() != null) dialog.getListView().setOnHierarchyChangeListener(
+                    new ViewGroup.OnHierarchyChangeListener() {
+                        @Override public void onChildViewAdded(View parent, View child) { tintLucentDialog(child); }
+                        @Override public void onChildViewRemoved(View parent, View child) {}
+                    });
+        }
+        if (dialog.getListView() != null) dialog.getListView().setSelector(
+                shape(lucentLight ? 0xffdbe6ed : 0xff405b76, 12));
+    }
+
+    private void tintLucentDialog(View view) {
+        if (view instanceof TextView) {
+            ((TextView) view).setTextColor(lucentTextColor(WHITE));
+            ((TextView) view).setHintTextColor(lucentTextColor(SUBTLE));
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup children = (ViewGroup) view;
+            for (int i = 0; i < children.getChildCount(); i++) tintLucentDialog(children.getChildAt(i));
+        }
+    }
+
     private void alert(String title, String message) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setMessage(message)
                 .setPositiveButton(t("OK", "אישור"), null).show();
+        styleLucentDialog(dialog);
     }
 
     private void menu(String title, List<String> labels, List<Runnable> actions) {
+        View origin = getCurrentFocus();
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setItems(labels.toArray(new String[0]),
                 (window, index) -> actions.get(index).run()).setNegativeButton(t("Cancel", "ביטול"), null).create();
         dialog.setOnShowListener(window -> {
@@ -2523,7 +4837,11 @@ public final class MainActivity extends Activity {
             if (surface == null) return;
             View decor = surface.getDecorView();
             decor.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            if ("zenith".equals(preset()) && "home".equals(page)) {
+            if (isLucent() && !safe()) {
+                styleLucentDialog(dialog);
+                surface.setLayout(dp(Math.min(450, getResources().getConfiguration().screenWidthDp - 55)), -2);
+                animateLucentOverlay(decor, origin);
+            } else if ("zenith".equals(preset()) && "home".equals(page)) {
                 surface.setBackgroundDrawable(shape(0xff272015, 8));
                 surface.setLayout(dp(385), -2);
                 surface.setGravity(Gravity.CENTER_VERTICAL | (rtl() ? Gravity.LEFT : Gravity.RIGHT));

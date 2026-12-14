@@ -52,7 +52,7 @@ final class Profile {
             value.put("appOrder", value.remove("apps"));
         }
         for (String key : new String[]{"favorites", "hidden", "recents", "appOrder", "rowOrder",
-                "hiddenRows", "shortcuts", "searchHistory"}) {
+                "hiddenRows", "shortcuts", "searchHistory", "lucentControlApps", "lucentFolderExclusions"}) {
             if (value.has(key)) validateList(value.getJSONArray(key));
         }
         if (value.has("categories")) {
@@ -107,6 +107,16 @@ final class Profile {
     void set(String key, Object value) {
         String previous = data.toString();
         write(data, key, value);
+        persist(previous);
+    }
+
+    void applyAppearance(JSONObject theme) throws JSONException {
+        JSONObject allowed = LucentThemes.filter(theme);
+        String previous = data.toString();
+        for (Iterator<String> keys = allowed.keys(); keys.hasNext();) {
+            String key = keys.next();
+            data.put(key, allowed.get(key));
+        }
         persist(previous);
     }
 

@@ -1,18 +1,88 @@
+
 package com.almog.nocturnetv;
 
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
+import android.net.Uri;
 import android.os.Environment;
+import android.util.AtomicFile;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 
 final class LocalArtwork {
+    private static final int WALLPAPER_SIZE = 1280;
     private LocalArtwork() {}
+
+    private static File importedWallpaper(Context context) {
+        return new File(context.getFilesDir(), "lucent-wallpaper.jpg");
+    }
+
+    static boolean hasWallpaper(Context context) {
+        File directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        return importedWallpaper(context).isFile()
+                || (directory != null && new File(directory, "wallpaper.jpg").isFile());
+    }
+
+    static Bitmap wallpaper(Context context) {
+        Bitmap image = load(importedWallpaper(context), WALLPAPER_SIZE);
+        return image == null ? load(context, "wallpaper.jpg", WALLPAPER_SIZE) : image;
+    }
+
+    static Bitmap importWallpaper(Context context, Uri uri) throws IOException {
+        return importImage(context, uri, importedWallpaper(context), WALLPAPER_SIZE);
+    }
+
+    private static Bitmap importImage(Context context, Uri uri, File target, int limit) throws IOException {
+        Bitmap image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.getContentResolver(), uri),
+                (decoder, info, source) -> {
+                    int width = info.getSize().getWidth();
+                    int height = info.getSize().getHeight();
+                    if (width < 1 || height < 1 || width > 16384 || height > 16384) {
+                        throw new IllegalArgumentException("Unsupported wallpaper dimensions");
+                    }
+                    float scale = Math.min(1f, limit / (float) Math.max(width, height));
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+                });
+        AtomicFile file = new AtomicFile(target);
+        FileOutputStream output = file.startWrite();
+        try {
+            if (!image.compress(Bitmap.CompressFormat.JPEG, 88, output)) throw new IOException("Image encode failed");
+            file.finishWrite(output);
+        } catch (IOException | RuntimeException failure) {
+            file.failWrite(output);
+            throw failure;
+        }
+        return image;
+    }
+
+    private static File appArtwork(Context context, String id) {
+        if (!id.matches("[A-Za-z0-9_.]{1,210}")) throw new IllegalArgumentException("Invalid package name");
+        return new File(new File(context.getFilesDir(), "app-artwork"), id + ".jpg");
+    }
+
+    static Bitmap customApp(Context context, String id) { return load(appArtwork(context, id), 480); }
+
+    static boolean hasCustomApp(Context context, String id) { return appArtwork(context, id).isFile(); }
+
+    static void importApp(Context context, String id, Uri uri) throws IOException {
+        File destination = appArtwork(context, id);
+        File parent = destination.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create artwork folder");
+        importImage(context, uri, destination, 640);
+    }
+
+    static void restoreApp(Context context, String id) { new AtomicFile(appArtwork(context, id)).delete(); }
 
     static Bitmap load(Context context, String name, int maxDimension) {
         File directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (directory == null) return null;
-        File file = new File(directory, name);
+        return directory == null ? null : load(new File(directory, name), maxDimension);
+    }
+
+    private static Bitmap load(File file, int maxDimension) {
         if (!file.isFile() || file.length() > 16_000_000) return null;
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
