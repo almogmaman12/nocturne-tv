@@ -20,8 +20,9 @@ import org.json.JSONObject;
 /** Explicit, foreground-only, single client. No exported service or generic filesystem routes. */
 final class PhoneLink implements AutoCloseable {
     interface Host {
+        void reconnected();
         void ready(Bitmap code, String address, String fingerprint);
-        void approve(String digits, Runnable accept);
+        void approve(String digits, Runnable accept, Runnable remember);
         JSONObject command(JSONObject request) throws Exception;
         void stopped(boolean error);
     }
@@ -36,7 +37,71 @@ final class PhoneLink implements AutoCloseable {
     private volatile SSLServerSocket listener;
     private String origin, invitation, session, client;
     private volatile long deadline;
-    private byte[] html;
+    private byte[] html,icon192,icon512;
+    private final byte[] manifest=("{\"name\":\"Nocturne Lucent\",\"short_name\":\"Lucent\",\"start_url\":\"/\",\"scope\":\"/\","
+            +"\"display\":\"standalone\",\"theme_color\":\"#101727\",\"background_color\":\"#101727\",\"icons\":["
+            +"{\"src\":\"/192.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"},"
+            +"{\"src\":\"/512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}").getBytes(StandardCharsets.UTF_8);
+    private byte[] icon(int n){
+        Bitmap b=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);
+        android.graphics.drawable.Drawable mark=context.getDrawable(R.drawable.launcher_icon).mutate();
+        mark.setBounds(0,0,n,n);mark.draw(new android.graphics.Canvas(b));
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.PNG,100,out);b.recycle();return out.toByteArray();
+    }
+    private android.net.nsd.NsdManager discovery;
+    private android.net.nsd.NsdManager.RegistrationListener registration;
+    private synchronized void announce(int port){
+        if(closed)return;
+        try{
+            discovery=context.getSystemService(android.net.nsd.NsdManager.class);
+            android.net.nsd.NsdServiceInfo info=new android.net.nsd.NsdServiceInfo();
+            info.setServiceName("Nocturne TV");info.setServiceType("_lucent._tcp.");info.setPort(port);
+            registration=new android.net.nsd.NsdManager.RegistrationListener(){
+                public void onRegistrationFailed(android.net.nsd.NsdServiceInfo s,int error){}
+                public void onUnregistrationFailed(android.net.nsd.NsdServiceInfo s,int error){}
+                public void onServiceRegistered(android.net.nsd.NsdServiceInfo s){}
+                public void onServiceUnregistered(android.net.nsd.NsdServiceInfo s){}
+            };
+            discovery.registerService(info,android.net.nsd.NsdManager.PROTOCOL_DNS_SD,registration);
+        }catch(RuntimeException unavailable){registration=null;}
+    }
+    private synchronized void unannounce(){
+        if(registration!=null)try{discovery.unregisterService(registration);}catch(RuntimeException ignored){}
+        registration=null;
+    }
+    private String nonce;
+    private android.content.SharedPreferences trust() {
+        return context.getSharedPreferences("lucent_companion_trust"+LocalProfiles.suffix(context),0);
+    }
+    static void forget(Context c) {
+        c.getSharedPreferences("lucent_companion_trust"+LocalProfiles.suffix(c),0).edit().clear().apply();
+    }
+    private static PublicKey decodeKey(String value) throws Exception {
+        byte[] der=Base64.decode(value,Base64.NO_WRAP);
+        if(der.length!=294) throw new IOException();
+        java.security.interfaces.RSAPublicKey key=(java.security.interfaces.RSAPublicKey)
+                KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.X509EncodedKeySpec(der));
+        if(key.getModulus().bitLength()!=2048 || !key.getPublicExponent().equals(java.math.BigInteger.valueOf(65537))) throw new IOException();
+        return key;
+    }
+    private synchronized JSONObject reconnect(JSONObject data,String ip) throws Exception {
+        if(closed || expired() || invitation==null || session!=null || trust().getLong("until",0)<=System.currentTimeMillis()) return null;
+        if("challenge".equals(data.optString("op"))) {
+            if(nonce==null) nonce=token();
+            return new JSONObject().put("nonce",nonce);
+        }
+        if(!"resume".equals(data.optString("op")) || nonce==null) return null;
+        Signature check=Signature.getInstance("SHA256withRSA");
+        check.initVerify(decodeKey(trust().getString("key","")));
+        check.update((origin+"|"+nonce).getBytes(StandardCharsets.UTF_8));
+        if(!check.verify(Base64.decode(data.getString("proof"),Base64.NO_WRAP))) return null;
+        nonce=invitation=null; client=ip; session=token();
+        deadline=SystemClock.elapsedRealtime()+900000;
+        ui.removeCallbacks(timeout);ui.postDelayed(timeout,900000);
+        ui.post(()->{if(!closed)host.reconnected();});
+        return new JSONObject().put("session",session);
+    }
     private final Runnable timeout = () -> close();
 
     PhoneLink(Context context, Host host) {
@@ -70,7 +135,7 @@ final class PhoneLink implements AutoCloseable {
                 ByteArrayOutputStream buffer = new ByteArrayOutputStream();
                 byte[] bytes = new byte[4096];
                 for (int n; (n = input.read(bytes)) > 0;) buffer.write(bytes, 0, n);
-                html = buffer.toByteArray();
+                html = buffer.toByteArray();icon192=icon(192);icon512=icon(512);
             }
             String alias = "lucent-local-https-v2";
             KeyStore store = KeyStore.getInstance("AndroidKeyStore");
@@ -98,11 +163,12 @@ final class PhoneLink implements AutoCloseable {
             StringBuilder fingerprint = new StringBuilder();
             for (byte b : MessageDigest.getInstance("SHA-256").digest(cert.getEncoded()))
                 fingerprint.append(String.format(Locale.ROOT, "%02X", b & 255));
-            try (SSLServerSocket server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket(0, 4, address)) {
+            try (SSLServerSocket server = (SSLServerSocket) tls.getServerSocketFactory().createServerSocket(42837, 4, address)) {
                 listener = server;
                 if (closed) return;
                 server.setEnabledProtocols(Build.VERSION.SDK_INT >= 29 ? new String[]{"TLSv1.3","TLSv1.2"} : new String[]{"TLSv1.2"});
                 origin = "https://" + address.getHostAddress() + ":" + server.getLocalPort();
+                announce(server.getLocalPort());
                 invitation = token();
                 com.google.zxing.common.BitMatrix qr = new com.google.zxing.qrcode.QRCodeWriter().encode(
                         origin + "/#" + invitation, com.google.zxing.BarcodeFormat.QR_CODE, 460, 460);
@@ -141,8 +207,8 @@ final class PhoneLink implements AutoCloseable {
         OutputStream out = socket.getOutputStream();
         String headers = "HTTP/1.1 " + status + (status == 200 ? " OK" : " Rejected")
                 + "\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff"
-                + "\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-                + "\r\nContent-Type: " + (body == html ? "text/html" : "application/json")
+                + "\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; manifest-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                + "\r\nContent-Type: " + (body == html ? "text/html" : body==manifest?"application/manifest+json":body==icon192||body==icon512?"image/png":"application/json")
                 + "; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n";
         out.write(headers.getBytes(StandardCharsets.US_ASCII));
         out.write(body); out.flush();
@@ -162,34 +228,47 @@ final class PhoneLink implements AutoCloseable {
             if (!origin.equals("https://" + headers.get("host")) || headers.containsKey("transfer-encoding")) {
                 reply(peer,403,new byte[0]); return;
             }
+            if(route.equals("GET /manifest.webmanifest HTTP/1.1")){reply(peer,200,manifest);return;}
+            if(route.equals("GET /192.png HTTP/1.1")){reply(peer,200,icon192);return;}
+            if(route.equals("GET /512.png HTTP/1.1")){reply(peer,200,icon512);return;}
             if (route.equals("GET / HTTP/1.1")) { reply(peer,200,html); return; }
             if (!route.equals("POST /api HTTP/1.1") || !origin.equals(headers.get("origin"))
                     || !"application/json".equals(headers.get("content-type"))) { reply(peer,403,new byte[0]); return; }
             String ip = peer.getInetAddress().getHostAddress();
             String auth = headers.get("authorization");
+            boolean resume="Lucent resume".equals(auth);
             boolean pairing;
             synchronized (this) {
                 pairing = invitation != null && ("Bearer " + invitation).equals(auth);
             }
-            if (closed || expired() || (!pairing && !authorized(ip,auth))) { reply(peer,403,new byte[0]); return; }
+            if (closed || expired() || (!resume && !pairing && !authorized(ip,auth))) { reply(peer,403,new byte[0]); return; }
             int length = Integer.parseInt(headers.get("content-length"));
-            if (length < 2 || length > (pairing ? 128 : 1650000)) { reply(peer,413,new byte[0]); return; }
+            if (length < 2 || length > (pairing || resume ? 1024 : 1650000)) { reply(peer,413,new byte[0]); return; }
             byte[] bytes = new byte[length];
             new DataInputStream(in).readFully(bytes);
             String raw = new String(bytes, StandardCharsets.UTF_8);
             if (!bounded(raw)) { reply(peer,400,new byte[0]); return; }
             JSONObject data = new JSONObject(raw);
             JSONObject result;
-            if (pairing) {
+            if(resume) {
+                result=reconnect(data,ip);
+                if(result==null){reply(peer,403,new byte[0]);return;}
+            } else if (pairing) {
+                String key=data.optString("key","");
+                if(!key.isEmpty()) decodeKey(key);
                 String digits = data.optString("pair");
                 synchronized (this) {
                     if (invitation == null || !digits.matches("[0-9]{6}") || expired()) { reply(peer,403,new byte[0]); return; }
                     invitation = null;
                 }
                 CountDownLatch approved = new CountDownLatch(1);
-                ui.post(() -> { if (!closed) host.approve(digits, approved::countDown); });
+                boolean[] save={false};
+                ui.post(() -> { if (!closed) host.approve(digits, approved::countDown,
+                        key.isEmpty()?null:()->{save[0]=true; approved.countDown();}); });
                 if (!approved.await(45, TimeUnit.SECONDS) || closed || expired()) { close(); return; }
                 synchronized (this) {
+                    if(closed || expired()) return;
+                    if(save[0]) trust().edit().putString("key",key).putLong("until",System.currentTimeMillis()+604800000L).apply();
                     session = token(); client = ip;
                     deadline = SystemClock.elapsedRealtime() + 900000;
                     result = new JSONObject().put("session", session);
@@ -234,7 +313,7 @@ final class PhoneLink implements AutoCloseable {
         ui.removeCallbacks(timeout);
         try { if (listener != null) listener.close(); } catch (IOException ignored) {}
         for (Socket s : peers) try { s.close(); } catch (IOException ignored) {}
-        pool.shutdownNow();
+        unannounce();pool.shutdownNow();
         ui.post(() -> host.stopped(error));
     }
 }

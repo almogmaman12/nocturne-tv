@@ -29,7 +29,7 @@ final class LucentThemes {
         String key = name.trim();
         if (key.isEmpty() || key.length() > 32 || (!collection.has(key) && collection.length() >= 16)) return false;
         collection.put(key, filter(theme));
-        store.edit().putString("themes", collection.toString()).apply();
+        persist(collection);
         return true;
     }
 
@@ -38,7 +38,7 @@ final class LucentThemes {
         if (!list.has(name) || target != null && (target.trim().isEmpty() || target.trim().length()>32 || list.has(target.trim()))) return false;
         Object value = list.remove(name);
         if (target!=null) list.put(target.trim(),value);
-        store.edit().putString("themes",list.toString()).apply();
+        persist(list);
         return true;
     }
 
@@ -67,8 +67,21 @@ final class LucentThemes {
         return result;
     }
 
+    private void persist(JSONObject themes) {
+        String next=themes.toString();
+        String before=all().toString();
+        if(!before.equals(next))store.edit().putString("previous",store.contains("themes")?before:next).putString("themes",next).apply();
+    }
+
     private JSONObject all() {
-        try { return new JSONObject(store.getString("themes", "{}")); }
-        catch (JSONException unavailable) { return new JSONObject(); }
+        for(String slot:new String[]{"themes","previous"})try{
+            String raw=store.getString(slot,"");
+            if(raw.isEmpty()||raw.length()>200000)continue;
+            JSONObject themes=new JSONObject(raw);
+            if(themes.length()>16)continue;
+            for(Iterator<String> keys=themes.keys();keys.hasNext();)themes.getJSONObject(keys.next());
+            return themes;
+        }catch(JSONException|ClassCastException ignored){}
+        return new JSONObject();
     }
 }

@@ -1,10 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101727"><title>Nocturne · Lucent</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101727"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/192.png"><title>Nocturne · Lucent</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101727;color:#f5f7ff;font:15px/1.45 system-ui,-apple-system,sans-serif;color-scheme:dark;--ice:#c7e4ff;--line:#ffffff24}
 body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 110% 5%,#52657a 0,transparent 50%),radial-gradient(ellipse at 8% 50%,#273f54,transparent 60%),linear-gradient(160deg,#202138,#101727 65%)}
 main{max-width:690px;margin:auto;padding:24px 17px 140px}header,.row,footer,nav,.spread{display:flex;gap:9px;align-items:center}header,.spread{justify-content:space-between}header{letter-spacing:.22em;font-weight:650;font-size:12px;color:var(--ice);margin:3px 0 25px}header span{letter-spacing:0;font-size:12px;color:#c8f6dc}h1{font-weight:520;font-size:32px;letter-spacing:-1.4px;margin:5px 0 12px}h2{font-size:18px;font-weight:560;margin:14px 0 7px}p,small,label{color:#c7d2e3}small{display:block;margin:5px 0}button,input,select,.button{border:1px solid var(--line);color:inherit;font:inherit;background:#eef6ff0e;border-radius:15px;padding:11px 14px;min-height:44px;min-width:0;max-width:100%;cursor:pointer;overflow-wrap:anywhere}button:active{transform:scale(.97)}button:disabled{opacity:.4}input:not([type=checkbox]),select{width:100%;margin:5px 0}input{accent-color:var(--ice)}input[type=checkbox]{min-height:20px;width:20px}option{background:#192535}
 .primary,.on{background:var(--ice);color:#122032;border-color:transparent;font-weight:600}.panel,footer,.screen{border:1px solid var(--line);box-shadow:inset 0 1px 0 #ffffff1f,0 14px 44px #05142333;background:linear-gradient(140deg,#ffffff14,#ffffff06);border-radius:24px;padding:15px;margin:12px 0}.screen{position:relative;overflow:hidden;background:linear-gradient(165deg,#728fa9,#283653 52%,#173940);padding:0;isolation:isolate}.scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}.grid{position:relative;margin:6px 10px;aspect-ratio:3.55;background-image:radial-gradient(#ffffff59 .8px,transparent 1px);background-size:5% var(--step);background-position:-2.5% center}
 .cell{position:absolute;border-radius:10px;background:#17243b80;backdrop-filter:blur(8px);font-size:clamp(10px,2.5vw,14px);min-height:0;padding:2px;touch-action:none;user-select:none;overflow:hidden;line-height:1.1;transition:background .2s}.cell.chosen{border:1.5px solid var(--ice);box-shadow:0 0 0 2px #c1f5ff55}.cell.bad{background:#a44a55}.rail{margin:10px auto;padding:5px 12px;border-radius:18px;background:#18203280;display:flex;gap:4px;justify-content:center;font-size:11px;width:max-content;max-width:95%;align-items:center;border:1px solid var(--line)}.dock{width:93%;padding:5px;border-radius:12px}.dock b{background:#101827a6;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px;padding:9px 2px;font-size:10px}nav{overflow-x:auto;scrollbar-width:none;margin:14px -2px;padding:2px 0}nav button{white-space:nowrap;font-size:14px;flex-shrink:0;border-radius:24px}.row{flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.spread{margin:6px 0}.pair{margin-top:12vh}.code{font-size:47px;letter-spacing:.1em;font-variant-numeric:tabular-nums}footer{position:fixed;z-index:4;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96%,650px);background:#162237ed;backdrop-filter:blur(30px);padding:9px;gap:6px;margin:0;justify-content:center}footer button{padding:10px;font-size:14px}#message{position:fixed;bottom:92px;left:5%;width:90%;text-align:center;background:#253c52;border-radius:18px;padding:12px;z-index:5;box-shadow:0 4px 20px #0004}#message:empty,[hidden]{display:none!important}a{color:var(--ice)}.muted{color:#bdcce0;font-size:13px}.danger{color:#ffbfc0}.count{font-size:26px}.tile{flex:1 1 42%}.title{display:block;margin:14px 0 4px}.screen.light{background:#b8ced9}.screen.light .cell{color:#122437;background:#f1f6ffcc}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px auto;max-width:285px}.pad button{height:62px;font-size:23px;border-radius:22px}.touch{touch-action:none;user-select:none;display:grid;place-items:center;height:198px;margin:16px 0;border-radius:30px;background:radial-gradient(ellipse at 30% 0%,#a7ddff26,transparent 80%),#0002;border:1px solid var(--line)}.pad button:active,.touch:active{background:#b0ddff42;transform:scale(.98)}button:focus-visible{outline:2px solid var(--ice)}.mode{display:flex;gap:8px}.mode button{flex:1}button{transition:background .16s,transform .14s}footer[hidden]{display:none!important}
 </style></head><body><main><header>◒　NOCTURNE <span id="connection">Local pairing</span></header>
 <div id="pair" class="pair"><h1>Connect to Lucent</h1><p id="instruction">Scan the QR code on your TV.</p><div class="code" id="digits"></div></div>
 <div id="editor" hidden><div class="spread"><h1 id="heading">Your Home</h1><small id="owner"></small></div><div id="screen" class="screen"></div><nav id="nav"></nav><section id="content"></section>
@@ -12,19 +13,52 @@ main{max-width:690px;margin:auto;padding:24px 17px 140px}header,.row,footer,nav,
 <script>
 'use strict';
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x)),el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+let previewLanguage='';
 let token=location.hash.slice(1),base,draft,historyBack=[],future=[],tab='Home',selection='',toastTimer,busy=false,previewing=false;
 history.replaceState(null,'','/');
 function notify(s){$('message').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('message').textContent='',4200)}
-async function call(data){
- let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(data),credentials:'omit',cache:'no-store'});
+async function call(data,auth='Bearer '+token){
+ let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','Authorization':auth},body:JSON.stringify(data),credentials:'omit',cache:'no-store'});
  if(!res.ok)throw Error(res.status===409?'Check the name, available space and TV settings. Refresh with Cancel if the TV changed.':'Connection expired or denied. Scan a new code.');return res.json()
 }
-function lock(msg){token='';base=draft=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;$('connection').textContent='Disconnected';$('digits').textContent='';$('pair').hidden=false;$('instruction').textContent=msg}
+function lock(msg){$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;$('connection').textContent='Disconnected';$('digits').textContent='';$('pair').hidden=false;$('instruction').textContent=msg}
+const b64=data=>btoa(String.fromCharCode(...new Uint8Array(data)));
+async function browserKey(create){
+ const db=await new Promise((resolve,reject)=>{
+   let r=indexedDB.open('Lucent',1);r.onupgradeneeded=()=>r.result.createObjectStore('device');
+   r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result)
+ });
+ try{
+   let pair=await new Promise((resolve,reject)=>{let r=db.transaction('device').objectStore('device').get('access');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+   if(!pair&&create){
+     pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['sign','verify']);
+     await new Promise((resolve,reject)=>{let tx=db.transaction('device','readwrite');tx.objectStore('device').put(pair,'access');tx.oncomplete=resolve;tx.onabort=reject})
+   }
+   return pair
+ }finally{db.close()}
+}
+async function connected(){
+ let state=await call({op:'state'});sessionStorage.setItem('lucent',token);reset(state);
+ $('pair').hidden=true;$('editor').hidden=false;$('connection').textContent='●  TV connected';
+ setTimeout(()=>lock('Session ended. Open Phone companion on TV.'),900000)
+}
 async function pair(){
- if(!/^[\w-]{43}$/.test(token))return;
+ let fresh=/^[\w-]{43}$/.test(token),keys=await browserKey(fresh).catch(()=>null);
+ if(!fresh){
+   token=sessionStorage.getItem('lucent');
+   if(token)try{await connected();return}catch{}
+   if(!keys)return;
+   try{
+     let {nonce}=await call({op:'challenge'},'Lucent resume');
+     let proof=b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(location.origin+'|'+nonce)));
+     token=(await call({op:'resume',proof},'Lucent resume')).session;await connected()
+   }catch{lock('Open Phone companion on TV and reload, or scan a new code.')}
+   return
+ }
  let digits=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
  $('digits').textContent=digits;$('instruction').textContent='Match this number on your TV and choose Allow.';
- try{token=(await call({pair:digits})).session;reset(await call({op:'state'}));$('pair').hidden=true;$('editor').hidden=false;$('connection').textContent='●  TV connected';setTimeout(()=>lock('Session ended. Scan a new code.'),900000)}catch(e){lock('Pairing ended. Open Phone companion on the TV and scan again.')}
+ try{let key=keys?b64(await crypto.subtle.exportKey('spki',keys.publicKey)):'';
+ token=(await call({pair:digits,key})).session;await connected()}catch(e){lock('Pairing ended. Open Phone companion on the TV and scan again.')}
 }
 function reset(state){base=state;draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
 function change(fn){let before=copy(draft);fn();if(JSON.stringify(before)!==JSON.stringify(draft)){historyBack.push(before);if(historyBack.length>16)historyBack.shift();future=[]}draw()}
@@ -71,10 +105,14 @@ function manage(p,ids,choices,max,dock=false){
  if(ids.length<max)select(p,'Add',{'':'Choose an app…',...Object.fromEntries(Object.entries(choices).filter(([id])=>!ids.includes(id)))},'',id=>{if(id)edit(()=>ids.push(id))})
 }
 function draw(){
+ $('nativePreview')?.remove();
  let d=draft.layout,s=draft.settings;$('heading').textContent=tab;$('owner').textContent=base.profile+' · '+draft.name;drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
- if(!$('nav').children.length)for(let name of ['Home','Dock','Folders','Style','Wallpaper','Controls','Layouts','TV'])btn($('nav'),name,()=>{tab=name;draw()});
+ if(!$('nav').children.length)for(let name of ['Home','Remote','Apps','Dock','Folders','Style','Wallpaper','Controls','Layouts','TV'])btn($('nav'),name,()=>{tab=name;draw()});
  for(let b of $('nav').children)b.className=b.textContent===tab?'on':'';
  let p;
+ $('screen').hidden=tab==='Remote';$('screen').style.display=tab==='Remote'?'none':'';
+ document.querySelector('footer').hidden=tab==='Remote';
+ if(tab==='Remote'){remotePanel();return}
  if(tab==='Home'){
   $('content').append(el('small','Drag a widget to move it. Preview on TV to check placement and style. New photo uploads appear on TV after saving.'));
   if(cell(selection)){let k=selection,a=cell(k);p=box(base.widgets[k]);let r=el('div',null,'row');for(let [w,h] of [[4,2],[6,2],[6,3],[4,4],[8,4]])btn(r,w+'×'+h,()=>locate(k,w,h),a[2]===w&&a[3]===h?'on':'');p.append(r);
@@ -82,6 +120,22 @@ function draw(){
   if(k==='shortcut')select(p,'App',base.apps,d.shortcut,v=>change(()=>d.shortcut=v));
   btn(p,'Remove widget',()=>change(()=>{delete grid()[k];d.modules=d.modules.filter(i=>i!==k);selection=d.modules[0]}),'danger')}
   p=box('Add widgets');let r=el('div',null,'row');for(let k in base.widgets)if(!d.modules.includes(k))btn(r,'＋ '+base.widgets[k],()=>locate(k,4,2),'tile');p.append(r);
+ }else if(tab==='Apps'){
+  p=box('Your apps');let query=el('input');query.type='search';query.placeholder='Search apps';p.append(query);
+  let list=el('div');p.append(list);s.names??={};s.stars??=copy(base.settings.stars);
+  function populate(){
+    list.replaceChildren();
+    for(let [id,name] of Object.entries(base.originals)){
+      let display=s.names[id]||name;
+      if(!(display+' '+name).toLowerCase().includes(query.value.toLowerCase()))continue;
+      let row=el('div',null,'spread');row.style.marginTop='10px';list.append(row);
+      let edit=btn(row,display,()=>{let alias=prompt('Name for '+name+' · clear to restore',display);
+        if(alias!==null&&alias.trim().length<=40)change(()=>s.names[id]=alias.trim());else if(alias!==null)notify('Use up to 40 characters')},'grow');
+      edit.dir='auto';edit.style.overflowWrap='anywhere';
+      let star=s.stars.includes(id);
+      btn(row,star?'★':'☆',()=>change(()=>{if(star)s.stars.splice(s.stars.indexOf(id),1);else s.stars.push(id)}),star?'on':'').ariaLabel='Favorite '+display
+    }
+  }query.oninput=populate;populate();p.append(el('small','Tap a name to edit it. Names and favorites apply on Save.'));
  }else if(tab==='Dock'){
   p=box('App order');manage(p,d.apps,{...base.apps,...Object.fromEntries(Object.keys(s.folders).map(k=>['folder:'+k,'▦ '+k]))},60,true);
   choices(p,'Style',d,'dockStyle',['','full','compact','adaptive','frameless','square']);select(p,'Width',{'65':'65%','80':'80%','90':'90%','100':'100%'},d.dockScale,v=>change(()=>d.dockScale=+v));toggle(p,'Dock at top',d,'dockTop');toggle(p,'Navigation at bottom',d,'navigationBottom');toggle(p,'Clock at start',d,'clockStart');
@@ -95,7 +149,7 @@ function draw(){
  }
  else if(tab==='Style'){
   p=box('Materials');choices(p,'Appearance',s,'lucentAppearance',['auto','light','dark']);choices(p,'Accent',s,'theme',['ice','violet','mint','amber']);choices(p,'Reflections',s,'lucentReflection',['normal','soft']);choices(p,'Glass quality',s,'lucentQuality',['efficient','balanced','ultra']);choices(p,'Motion',s,'motion',['fast','standard','slow']);choices(p,'Glass transparency',s,'glassOpacity',['standard','clear','airy']);choices(p,'Corners',s,'lucentCorners',['round','soft','crisp']);choices(p,'Type',s,'lucentType',['system','compact','serif']);choices(p,'Shadows',s,'lucentShadow',['none','soft']);
-  for(let [k,v] of Object.entries({clock:'Show clock',lucentClockFrame:'Glass clock',lucentBrand:'Nocturne mark',lucentDepth:'Depth effect'}))toggle(p,v,s,k);
+  for(let [k,v] of Object.entries({clock:'Show clock',lucentClockFrame:'Glass clock',lucentBrand:'Nocturne mark',lucentGreeting:'Greeting instead of logo',lucentDepth:'Depth effect'}))toggle(p,v,s,k);
   field(p,'Also save as a new theme',draft.themeName,v=>change(()=>draft.themeName=v));p.append(el('small','Saved themes · '+(base.themes.join(', ')||'None')))
  }else if(tab==='Wallpaper'){
   p=box('Wallpaper');choices(p,'Collection',s,'wallpaper',['stillwater','tideline','obsidian','porcelain','dusk','solid',...['local','aurora','phone'].filter(x=>x===base.settings.wallpaper||x==='phone'&&draft.jpeg)]);toggle(p,'Obsidian overnight',s,'lucentNightWallpaper');
@@ -107,6 +161,8 @@ function draw(){
  }else if(tab==='Layouts'){
   p=box('Saved layouts');field(p,'Save as',draft.name,v=>change(()=>draft.name=v));
   for(let [name,layout] of Object.entries(base.layouts))btn(p,name+' · '+layout.modules.length+' widgets',()=>change(()=>{draft.name=name;draft.layout=copy(layout);selection=layout.modules[0]}));
+  p=box('Preview language');select(p,'TV preview only',{'':'Current language',he:'עברית',en:'English'},previewLanguage,value=>{previewLanguage=value});
+  p.append(el('small','Choose TV preview to inspect the direction. Your saved TV language stays the same.'));
   p=box('Draft backup');p.append(el('small','Includes this layout, folders, appearance and shortcuts. Keep the exported file private.'));btn(p,'Download',()=>{let a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(draft)],{type:'application/json'}));a.download='Lucent-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
   let file=el('input');file.type='file';file.accept='.json';file.onchange=async()=>{let old=copy(draft);try{if(file.files[0].size>1600000)throw Error();let x=JSON.parse(await file.files[0].text());if(!x.layout||!x.settings||x.layout.modules.length>22||x.layout.modules.some(k=>!Object.hasOwn(base.widgets,k)||!/^\d{1,2},\d{1,2},[468],[234]$/.test(x.layout.cells[k])))throw Error();change(()=>{draft={name:x.name,layout:x.layout,settings:x.settings,themeName:'',...(x.jpeg?{jpeg:x.jpeg}:{})};tab='Home'});notify('Restored into draft. Check before saving.')}catch{draft=old;draw();notify('Invalid layout file.')}};p.append(file)
  }else{
@@ -114,16 +170,59 @@ function draw(){
   p=box('Local profiles');p.append(el('small','Switching closes this session and discards unsaved edits. Accounts stay shared.'));
   for(let name of base.profiles)btn(p,name,()=>{if(name!==base.profile&&confirm('Switch and disconnect?'))run('profile',{name,create:false})},name===base.profile?'on':'');
   btn(p,'＋ New profile',()=>{let name=prompt('New profile name · disconnects this phone');if(name)run('profile',{name,create:true})});
-  p=box('Connected TV');p.append(el('p','Preview 3 · Build '+base.build+' · '+base.ram+' MiB free'));p.append(el('small','One phone allowed. Revoke here or in TV Control Center.'));btn(p,'Disconnect this phone',()=>run('disconnect'),'danger')
+  p=box('Connected TV');p.append(el('p','Lucent · Build '+base.build+' · '+base.ram+' MiB free'));p.append(el('small','End session keeps remembered access. Disconnect removes it.'));btn(p,'End session',()=>run('end'));btn(p,'Disconnect this phone',()=>run('disconnect'),'danger')
  }
+}
+let touchMode=false;
+function remotePanel(){
+ let p=box('Launcher remote'),m=el('div',null,'mode');p.append(m);
+ for(let [name,on] of [['D-pad',false],['Touchpad',true]])btn(m,name,()=>{touchMode=on;draw()},touchMode===on?'on':'');
+ let queue=Promise.resolve(),pending=0;
+ function send(key){
+   if(pending>=5)return;pending++;
+   queue=queue.then(async()=>{if(tab!=='Remote'||!p.isConnected)return;
+     let start=performance.now();await call({op:'remote',key});status.textContent='Connected · '+Math.round(performance.now()-start)+' ms'
+   }).catch(()=>notify('Return to Nocturne and close dialogs or cancel preview.')).finally(()=>pending--)
+ }
+ if(touchMode){
+   let pad=el('div','Swipe to move · Tap to select','touch'),start;
+   pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);start=e};
+   pad.onpointercancel=()=>start=null;
+   pad.onpointerup=e=>{if(!start)return;let x=e.clientX-start.clientX,y=e.clientY-start.clientY;start=null;
+     send(Math.max(Math.abs(x),Math.abs(y))<14?'ok':Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down')};p.append(pad)
+ }else{
+   let pad=el('div',null,'pad');for(let [k,l] of [[''],['up','↑'],[''],['left','←'],['ok','OK'],['right','→'],[''],['down','↓'],['']])
+     if(k)btn(pad,l,()=>send(k),k==='ok'?'primary':'').setAttribute('aria-label',k);else pad.append(el('span'));p.append(pad)
+ }
+ let status=el('small','Controls Nocturne while it is open');btn(p,'↩ Back',()=>send('back'));p.append(status);
+ let form=el('form'),q=el('input');q.placeholder='Type to search on TV';q.maxLength=80;form.append(q);form.onsubmit=e=>{e.preventDefault();if(q.value.trim())run('search',{query:q.value})};form.append(el('button','Search TV'));p.append(form);
+ let player=box('Now playing');
+ async function refresh(){
+   if(!player.isConnected||document.hidden)return;
+   try{let state=await call({op:'media'});player.replaceChildren(el('h2',state.title));
+     for(let [k,l] of [['previous','Previous'],['toggle',state.playing?'Pause':'Play'],['next','Next']])
+       if(state[k])btn(player,l,async()=>{try{await call({op:'media',key:k});setTimeout(refresh,400)}catch{notify('Playback unavailable')}})
+   }catch{player.replaceChildren(el('small','No available media session'))}
+   btn(player,'Refresh',refresh)
+ }
+ refresh()
 }
 async function run(op,extra={}){
  if(busy)return;busy=true;
  try{
   if(op==='save'||op==='preview'){let replace=Object.hasOwn(base.layouts,draft.name);if(op==='save'&&!confirm((replace?'Replace ':'Save ')+draft.name+' and apply these settings on TV?'))return;extra={...draft,replace};if(op==='preview'||draft.settings.wallpaper!=='phone')delete extra.jpeg}
+  if(op==='preview')extra.previewLanguage=previewLanguage;
   let result=await call({...extra,op,revision:base.revision});
   if(op==='cancel'||op==='save'){reset(result);notify(op==='save'?'Saved on TV':'Changes discarded')}
-  else if(op==='profile'||op==='disconnect')lock('Disconnected. Scan a new code to reconnect.');
+  else if(op==='profile'||op==='end'||op==='disconnect')lock('Disconnected. Open Phone companion on TV to reconnect.');
+  else if(op==='preview'){
+    notify('Previewing on TV');await new Promise(resolve=>setTimeout(resolve,650));
+    try{let {image}=await call({op:'snapshot'});if(!draft)return;
+      $('nativePreview')?.remove();let card=el('div',null,'panel');card.id='nativePreview';
+      let img=el('img');img.src='data:image/jpeg;base64,'+image;img.alt='Home preview';img.style='display:block;width:100%;border-radius:14px';
+      card.append(img,el('small','From your TV · last preview'));btn(card,'Close',()=>card.remove());$('screen').after(card);card.scrollIntoView({block:'nearest'})
+    }catch{notify('Preview active on TV. Image unavailable.')}
+  }
   else notify(op==='search'?'Search sent':'Layout preview on TV · Save or Cancel')
  }catch(e){notify(e.message)}finally{busy=false}
 }

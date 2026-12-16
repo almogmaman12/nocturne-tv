@@ -252,25 +252,30 @@ final class LucentWidget extends LinearLayout {
                 || (!"12".equals(format) && android.text.format.DateFormat.is24HourFormat(getContext()));
         DateTimeFormatter hour = DateTimeFormatter.ofPattern(twentyFour ? "HH:mm" : "h:mm a", locale);
         DateTimeFormatter date = DateTimeFormatter.ofPattern("EEEE, d MMM", locale);
-        timed(() -> {
-            removeAllViews();
-            ZonedDateTime now = ZonedDateTime.now();
-            if (clock) {
-                TextView time = line(now.format(hour), roomy ? 36 : 25, primary, true);
-                time.setTextDirection(TEXT_DIRECTION_LTR);
-                addView(time);
-                addView(detail(now.format(date)));
-            } else {
-                LinearLayout row = row();
-                row.addView(line(Integer.toString(now.getDayOfMonth()), roomy ? 44 : 32, tint, true));
-                LinearLayout label = column();
-                label.setPaddingRelative(dp(9), 0, 0, 0);
-                label.addView(value(now.format(DateTimeFormatter.ofPattern("EEEE", locale))));
-                label.addView(detail(now.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))));
-                row.addView(label);
-                addView(row);
-            }
-        }, clock ? 60_000 : 0);
+        if(clock){
+            TextView time=line("",roomy?36:25,primary,true),day=detail("");
+            time.setTextDirection(TEXT_DIRECTION_LTR);
+            addView(time);addView(day);
+            timed(()->{
+                ZonedDateTime now=ZonedDateTime.now();
+                time.setText(now.format(hour));
+                day.setText(now.format(date));
+            },60000);
+        }else{
+            LinearLayout group=row(),words=column();
+            TextView number=line("",roomy?44:32,tint,true),day=value(""),month=detail("");
+            DateTimeFormatter weekday=DateTimeFormatter.ofPattern("EEEE",locale);
+            DateTimeFormatter yearMonth=DateTimeFormatter.ofPattern("MMMM yyyy",locale);
+            words.setPaddingRelative(dp(9),0,0,0);
+            words.addView(day);words.addView(month);
+            group.addView(number);group.addView(words);addView(group);
+            timed(()->{
+                LocalDate now=LocalDate.now();
+                number.setText(Integer.toString(now.getDayOfMonth()));
+                day.setText(now.format(weekday));
+                month.setText(now.format(yearMonth));
+            },0);
+        }
     }
 
     void countdown(String date) {
@@ -303,7 +308,8 @@ final class LucentWidget extends LinearLayout {
         int shown = 0;
         for (GoogleAgenda.Event event : events) {
             if (event.day.isBefore(today)) continue;
-            String when = event.day.equals(today) ? t("Today", "היום") : t("Tomorrow", "מחר");
+            String when = event.day.equals(today) ? t("Today", "היום") : event.day.equals(today.plusDays(1))
+                    ? t("Tomorrow", "מחר") : event.day.format(DateTimeFormatter.ofPattern("EEE d MMM",locale));
             when += "  ·  " + (event.allDay ? t("All day", "כל היום")
                     : android.text.format.DateFormat.getTimeFormat(getContext()).format(new java.util.Date(event.start)));
             TextView stamp = heading(when);
@@ -599,6 +605,7 @@ final class LucentWidget extends LinearLayout {
         });
     }
 
+    private String mediaPackage="",mediaLabel="";
     private void drawPlayback(MediaController source) {
         if (tick != null) removeCallbacks(tick);
         tick = null;
@@ -613,10 +620,14 @@ final class LucentWidget extends LinearLayout {
         PlaybackState state = source.getPlaybackState();
         Bitmap album = data == null ? null : data.getDescription().getIconBitmap();
         String app = source.getPackageName();
-        try {
-            android.content.pm.PackageManager pm = getContext().getPackageManager();
-            app = pm.getApplicationLabel(pm.getApplicationInfo(app, 0)).toString();
-        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
+        if(!mediaPackage.equals(app)){
+            mediaPackage=mediaLabel=app;
+            try{
+                android.content.pm.PackageManager pm=getContext().getPackageManager();
+                mediaLabel=pm.getApplicationLabel(pm.getApplicationInfo(app,0)).toString();
+            }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+        }
+        app=mediaLabel;
         CharSequence song = data == null ? null : data.getDescription().getTitle();
         CharSequence artist = data == null ? null : data.getDescription().getSubtitle();
         if (data != null && TextUtils.isEmpty(artist)) artist = data.getString(MediaMetadata.METADATA_KEY_ARTIST);

@@ -13,7 +13,7 @@ final class PhoneDraft {
         {"clockStyle","device","12","24"}, {"glassOpacity","standard","clear","airy"},
         {"lucentCorners","round","soft","crisp"}, {"lucentType","system","compact","serif"}, {"lucentShadow","none","soft"}
     };
-    static final String[] toggles = {"clock","lucentClockFrame","lucentBrand","lucentDepth","lucentNightWallpaper"};
+    static final String[] toggles = {"clock","lucentClockFrame","lucentBrand","lucentGreeting","lucentDepth","lucentNightWallpaper"};
     static final String[] tuning = {"exposure","contrast","saturation","zoom","panX","panY","tint","shade","vignette","blur","gradient"};
     final JSONObject settings;
     final HomeLayouts.Layout layout;
@@ -37,6 +37,10 @@ final class PhoneDraft {
         return obj;
     }
 
+    static String cleanName(String raw) {
+        String name=raw.trim();
+        return name.length()>40 || name.matches("(?s).*[\\p{Cntrl}\\u202a-\\u202e\\u2066-\\u2069].*")?"":name;
+    }
     static void require(boolean ok) throws JSONException { if (!ok) throw new JSONException("Invalid draft"); }
     static List<String> ids(JSONArray input, Set<String> allowed, List<String> previous, int max) throws JSONException {
         require(input.length() <= Math.max(previous.size(),max));
@@ -66,6 +70,24 @@ final class PhoneDraft {
             changes.setMembers(folder,ids(folders.getJSONArray(folder),allowed,profile.categoryApps(folder),60));
         }
         settings = new JSONObject(changes.json());
+        if(input.has("names")){
+            JSONObject names=input.getJSONObject("names");
+            for(Iterator<String> keys=names.keys();keys.hasNext();){
+                String id=keys.next();
+                String value=names.getString(id);
+                require(allowed.contains(id)&&cleanName(value).equals(value));
+                if(value.isEmpty())settings.remove("appName."+id);
+                else settings.put("appName."+id,value);
+            }
+        }
+        if(input.has("stars")){
+            List<String> visible=ids(input.getJSONArray("stars"),allowed,Collections.emptyList(),512);
+            List<String> favorites=profile.list("favorites");
+            favorites.removeIf(id->allowed.contains(id)&&!visible.contains(id));
+            for(String id:visible)if(!favorites.contains(id))favorites.add(id);
+            require(favorites.size()<=512);
+            settings.put("favorites",new JSONArray(favorites));
+        }
         List<String> controls = ids(input.getJSONArray("lucentControlApps"),allowed,profile.list("lucentControlApps"),4);
         settings.put("lucentControlApps",new JSONArray(controls));
         for (String[] rule : options) {

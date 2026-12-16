@@ -21,6 +21,8 @@ public final class CompanionFixtures {
         layout.modules.add("analog");
         layout.cells.put("analog",new HomeGrid.Cell(6,0,6,3));
         check(library.save("Evening",layout,false));
+        check(PhoneDraft.cleanName("  Cinema  ").equals("Cinema"));
+        check(PhoneDraft.cleanName("TV\u202etest").isEmpty());
         String data = original.json();
         JSONObject settings = PhoneDraft.read(original);
         check(!settings.toString().contains("privateFixture"));
@@ -29,6 +31,13 @@ public final class CompanionFixtures {
         JSONObject payload=new JSONObject().put("settings",settings).put("layout",layout.json()).put("name","Test");
         Set<String> allowed=Collections.singleton("tv.player");
         PhoneDraft changes=new PhoneDraft(payload,original,library,allowed,themes);
+        JSONObject edit=new JSONObject(payload.toString());
+        edit.getJSONObject("settings").put("names",new JSONObject().put("tv.player","Cinema")).put("stars",new JSONArray());
+        PhoneDraft named=new PhoneDraft(edit,original,library,allowed,themes);
+        check(named.settings.getString("appName.tv.player").equals("Cinema"));
+        check(named.settings.getJSONArray("favorites").length()==0);
+        edit.getJSONObject("settings").getJSONObject("names").put("unauthorized","Extra");
+        try{new PhoneDraft(edit,original,library,allowed,themes);check(false);}catch(JSONException expected){check(true);}
         check(original.json().equals(data));
         check(changes.settings.getString("unrelatedKey").equals("privateFixture"));
         original.preview(changes.settings);
@@ -66,6 +75,15 @@ public final class CompanionFixtures {
         check(new LucentThemes(c).names().contains("Mint"));
         check(new HomeLayouts(c).active().cells.get("analog").encode().equals("6,0,6,3"));
         check(new HomeLayouts(c).names().contains("Evening"));
+        c.getSharedPreferences("nocturne_layouts",0).edit().putString("layouts","{broken").apply();
+        check(new HomeLayouts(c).names().contains("Evening"));
+        c.getSharedPreferences("nocturne_themes",0).edit().putString("themes","{broken").apply();
+        check(new LucentThemes(c).names().contains("Mint"));
+        c.getSharedPreferences("lucent_local_profiles",0).edit().putInt("current",90).apply();
+        check(LocalProfiles.current(c).equals("Home"));
+        check(LocalProfiles.suffix(c).isEmpty());
+        c.getSharedPreferences("lucent_local_profiles",0).edit().putString("current","bad").apply();
+        check(LocalProfiles.current(c).equals("Home"));
         System.out.println("Companion and profile fixtures passed ("+checks+" checks)");
     }
 }

@@ -113,23 +113,30 @@ final class HomeLayouts {
 
     HomeLayouts(Context context) {
         store = context.getSharedPreferences("nocturne_layouts" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
-        String raw = store.getString("layouts", "");
-        if (raw.isEmpty() || raw.length() > 200_000) return;
-        try {
-            JSONObject root = new JSONObject(raw);
-            if (root.optInt("schema") != SCHEMA) return;
-            JSONObject snapshots = root.getJSONObject("layouts");
-            java.util.Iterator<String> keys = snapshots.keys();
-            while (keys.hasNext() && library.size() < MAX_LAYOUTS) {
-                String key = keys.next();
-                if (key.length() > 0 && key.length() <= 32 && snapshots.optJSONObject(key) != null) {
-                    library.put(key, Layout.read(snapshots.getJSONObject(key)));
-                }
-            }
-            String selected = root.optString("active");
-            if (library.containsKey(selected)) active = selected;
-        } catch (JSONException ignored) { }
+        if(!readLibrary("layouts")) readLibrary("previous");
     }
+
+    private boolean readLibrary(String slot) {
+        library.clear(); active="";
+        try {
+            String raw = store.getString(slot,"");
+            if(raw.isEmpty() || raw.length()>200_000)return false;
+            JSONObject root = new JSONObject(raw);
+            if(root.optInt("schema")!=SCHEMA)return false;
+            JSONObject snapshots=root.getJSONObject("layouts");
+            if(snapshots.length()>MAX_LAYOUTS)return false;
+            for(java.util.Iterator<String> it=snapshots.keys();it.hasNext();){
+                String key=it.next();
+                if(key.isEmpty()||key.length()>32)throw new JSONException("Invalid layout name");
+                library.put(key,Layout.read(snapshots.getJSONObject(key)));
+            }
+            String selected=root.optString("active");
+            if(library.containsKey(selected))active=selected;
+            lastReadable=raw;
+            return true;
+        }catch(JSONException|ClassCastException failure){library.clear();active="";return false;}
+    }
+    private String lastReadable="";
 
     Layout active() { return active.isEmpty() ? null : library.get(active).copy(); }
     String activeName() { return active; }
@@ -183,7 +190,11 @@ final class HomeLayouts {
             JSONObject layouts = new JSONObject();
             for (Map.Entry<String, Layout> entry : library.entrySet()) layouts.put(entry.getKey(), entry.getValue().json());
             JSONObject root = new JSONObject().put("schema", SCHEMA).put("active", active).put("layouts", layouts);
-            store.edit().putString("layouts", root.toString()).apply();
+            String next=root.toString();
+            if(!next.equals(lastReadable)){
+                store.edit().putString("previous",lastReadable.isEmpty()?next:lastReadable).putString("layouts",next).apply();
+                lastReadable=next;
+            }
         } catch (JSONException ignored) { }
     }
 }

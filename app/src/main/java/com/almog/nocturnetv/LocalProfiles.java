@@ -10,16 +10,29 @@ final class LocalProfiles {
     private static SharedPreferences index(Context c) {
         return c.getSharedPreferences("lucent_local_profiles",0);
     }
+    private static int currentId(Context c) {
+        try{
+            int id=index(c).getInt("current",0);
+            if(id>=0 && id<=7 && (id==0 || id<names(c).size()))return id;
+        }catch(ClassCastException ignored){}
+        return 0;
+    }
     static String suffix(Context c) {
-        int id = index(c).getInt("current",0);
+        int id=currentId(c);
         return id == 0 ? "" : "_p" + id;
     }
-    static String current(Context c) { return names(c).get(index(c).getInt("current",0)); }
+    static String current(Context c) { return names(c).get(currentId(c)); }
     static List<String> names(Context c) {
         SharedPreferences data = index(c);
         List<String> names = new ArrayList<>();
         names.add("Home");
-        for (int i = 1; i <= 7 && data.contains("p"+i); i++) names.add(data.getString("p"+i,""));
+        for (int i = 1; i <= 7 && data.contains("p"+i); i++) {
+            try{
+                String name=data.getString("p"+i,"");
+                if(name.trim().isEmpty() || name.length()>24 || names.contains(name))break;
+                names.add(name);
+            }catch(ClassCastException invalid){break;}
+        }
         return names;
     }
     static boolean select(Context c, String name, boolean create) {
@@ -31,6 +44,7 @@ final class LocalProfiles {
         if (create) {
             if (id >= 0 || names.size() >= 8) return false;
             id = names.size();
+            if(index(c).contains("p"+id)) return false;
             edit.putString("p"+id,name);
         }
         if (id < 0) return false;

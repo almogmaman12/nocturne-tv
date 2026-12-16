@@ -209,7 +209,8 @@ public final class MainActivity extends Activity {
 
     private static final class App {
         final String id;
-        final String label;
+        final String originalLabel;
+        String label;
         final ComponentName component;
         final Drawable icon;
         final Drawable banner;
@@ -218,7 +219,7 @@ public final class MainActivity extends Activity {
 
         App(String id, String label, ComponentName component, Drawable icon, Drawable banner, int category) {
             this.id = id;
-            this.label = label;
+            this.originalLabel=this.label = label;
             this.component = component;
             this.icon = icon;
             this.banner = banner;
@@ -425,6 +426,7 @@ public final class MainActivity extends Activity {
                 java.util.Set<String> previous = new java.util.HashSet<>(apps.keySet());
                 apps.clear();
                 for (App app : discovered) apps.put(app.id, app);
+                refreshAppNames();
                 if (isLucent() && !safe() && profile.enabled("lucentAutoFolder", false)) autoGroupNewApps(discovered, previous);
                 if (!safe() && !profile.enabled("favoritesInitialized", false)) {
                     List<String> favorites = profile.list("favorites");
@@ -727,7 +729,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams logoLayout = new LinearLayout.LayoutParams(-2, -2);
         logoLayout.setMarginStart(dp(8));
         brand.addView(logo, logoLayout);
-        if (!isLucent() || safe() || profile.enabled("lucentBrand", false)) bar.addView(brand);
+        if(isLucent() && !safe() && profile.enabled("lucentGreeting",false)){
+            String[] greetings={t("Good morning","בוקר טוב"),t("Good afternoon","צהריים טובים"),t("Good evening","ערב טוב"),t("Good night","לילה טוב")};
+            String owner=LocalProfiles.current(this);
+            TextView greeting=text(greetings[period()]+("Home".equals(owner)?"":", "+owner),14,WHITE,true);
+            greeting.setSingleLine(true);greeting.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            bar.addView(greeting,new LinearLayout.LayoutParams(dp(125),-2));
+        }else if (!isLucent() || safe() || profile.enabled("lucentBrand", false)) bar.addView(brand);
         else bar.addView(new View(this), new LinearLayout.LayoutParams(dp(125), 1));
 
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
@@ -1046,11 +1054,21 @@ public final class MainActivity extends Activity {
             styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Phone companion","חיבור טלפון"))
                     .setMessage(t("One local session · expires after 15 minutes","חיבור מקומי אחד · מסתיים אחרי 15 דקות"))
                     .setNegativeButton(t("Close","סגירה"),null).setPositiveButton(t("Revoke","ניתוק"),(d,w)-> {
-                        if (phone != null) phone.close();
+                        PhoneLink.forget(this); if (phone != null) phone.close();
                     }).show());
             return;
         }
         if (editingHome || !resumed || safe()) return;
+        android.content.SharedPreferences remembered=getSharedPreferences("lucent_companion_trust"+LocalProfiles.suffix(this),0);
+        if(remembered.getLong("until",0)>System.currentTimeMillis()){
+            styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Remembered phone","טלפון שמור"))
+                .setMessage(t("Open the saved page on your phone after choosing Connect. Forget to revoke access.","לאחר בחירת חיבור פתחו את הדף השמור בטלפון. להסרת הגישה בחרו שכחה."))
+                .setPositiveButton(t("Connect","חיבור"),(d,w)->startPhone())
+                .setNegativeButton(t("Forget","שכחה"),(d,w)->PhoneLink.forget(this)).show());
+        } else startPhone();
+    }
+
+    private void startPhone(){
         phone = new PhoneLink(this, new PhoneLink.Host() {
             @Override public void ready(android.graphics.Bitmap code, String address, String hash) {
                 if (!resumed || phone == null) return;
@@ -1077,13 +1095,22 @@ public final class MainActivity extends Activity {
                 pairingDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
                 pairingDialog.getWindow().setLayout(dp(610),-2);
             }
-            @Override public void approve(String digits, Runnable accept) {
+            @Override public void reconnected(){
+                if(pairingDialog!=null)pairingDialog.dismiss();
+                search="";lucentExpanded=false;render("home",null);
+                toast(t("Phone connected","הטלפון מחובר"));
+            }
+            @Override public void approve(String digits, Runnable accept, Runnable remember) {
                 if (!resumed || phone == null) return;
                 if (pairingDialog != null) pairingDialog.dismiss();
-                pairingDialog = new AlertDialog.Builder(MainActivity.this)
+                AlertDialog.Builder prompt = new AlertDialog.Builder(MainActivity.this);
+                if(remember!=null)prompt.setNeutralButton(t("Remember 7 days","שמירה לשבוע"),(d,w)->{
+                    if(phone!=null){remember.run();reconnected();}
+                });
+                pairingDialog = prompt
                         .setTitle(t("Match this number","בדקו שהמספר תואם") + "   " + digits)
-                        .setMessage(t("Allow this phone to view and edit launcher settings, apps, folders and layouts for 15 minutes? Only allow a matching number on your phone.",
-                                "לאפשר לטלפון לצפות ולערוך הגדרות, אפליקציות, תיקיות ופריסות למשך 15 דקות? אשרו רק אם המספר מופיע בטלפון שלכם."))
+                        .setMessage(t("Allow Home images, editing, navigation and media controls for 15 minutes? Remember replaces the saved phone for this profile. Check the number first.",
+                                "לאפשר תמונות מסך הבית, עריכה, ניווט ושליטה במדיה למשך 15 דקות? שמירה תחליף את הטלפון השמור בפרופיל. בדקו שהמספר תואם."))
                         .setPositiveButton(t("Allow","אישור"),(d,w)-> {
                             if (phone == null) return;
                             accept.run();
@@ -1114,6 +1141,7 @@ public final class MainActivity extends Activity {
         phone.start();
     }
 
+    private long lastPhoneFrame;
     private String phoneVersion() throws Exception {
         StringBuilder raw = new StringBuilder(profile.json()).append(LocalProfiles.current(this)).append(compositions.activeName());
         for (String name : compositions.names()) raw.append(name).append(compositions.snapshot(name).json());
@@ -1144,8 +1172,17 @@ public final class MainActivity extends Activity {
         preferences.put("tiles",new org.json.JSONArray(quickTiles()));
         preferences.put("wideTiles",new org.json.JSONArray(profile.list("wideTiles")));
         preferences.put("order",new org.json.JSONArray(ordered));
+        JSONObject names=new JSONObject(),originals=new JSONObject();
+        List<String> stars=profile.list("favorites");
+        stars.retainAll(ordered);
+        for(String id:ordered){
+            App a=apps.get(id);
+            originals.put(id,a.originalLabel);
+            if(!a.label.equals(a.originalLabel))names.put(id,a.label);
+        }
+        preferences.put("names",names).put("stars",new org.json.JSONArray(stars));
         phoneRevision = phoneVersion();
-        return new JSONObject().put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
+        return new JSONObject().put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
                 .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
                 .put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
@@ -1157,6 +1194,53 @@ public final class MainActivity extends Activity {
         PhoneDraft.require(phone != null && resumed && !editingHome && !safe());
         String op = request.getString("op");
         if ("state".equals(op)) return phoneState();
+        if("snapshot".equals(op)){
+            PhoneDraft.require(phonePreview!=null && "home".equals(page) && hasWindowFocus());
+            long now=android.os.SystemClock.elapsedRealtime();
+            PhoneDraft.require(now-lastPhoneFrame>=500);
+            lastPhoneFrame=now;
+            View view=findViewById(android.R.id.content);
+            PhoneDraft.require(view.getWidth()>0 && view.getHeight()>0 && !view.isLayoutRequested());
+            float ratio=Math.min(800f/view.getWidth(),450f/view.getHeight());
+            android.graphics.Bitmap frame=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(view.getWidth()*ratio)),
+                Math.max(1,Math.round(view.getHeight()*ratio)),android.graphics.Bitmap.Config.ARGB_8888);
+            try{
+                android.graphics.Canvas canvas=new android.graphics.Canvas(frame);
+                canvas.scale(ratio,ratio);view.draw(canvas);
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                frame.compress(android.graphics.Bitmap.CompressFormat.JPEG,82,out);
+                return new JSONObject().put("image",android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP));
+            }finally{frame.recycle();}
+        }
+        if ("remote".equals(op)) {
+            PhoneDraft.require(hasWindowFocus() && phonePreview==null);
+            String key=request.getString("key");
+            int i=Arrays.asList("up","down","left","right","ok","back").indexOf(key);
+            PhoneDraft.require(i>=0);
+            int code=new int[]{19,20,21,22,23,4}[i];
+            dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+            dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+            return new JSONObject();
+        }
+        if ("media".equals(op)) {
+            MediaController c=activeMedia();
+            PlaybackState state=c==null?null:c.getPlaybackState();
+            PhoneDraft.require(state!=null);
+            long flags=state.getActions();
+            boolean playing=MediaSessions.playing(state);
+            boolean toggle=(flags & (PlaybackState.ACTION_PLAY_PAUSE | (playing?PlaybackState.ACTION_PAUSE:PlaybackState.ACTION_PLAY)))!=0;
+            boolean previous=(flags & PlaybackState.ACTION_SKIP_TO_PREVIOUS)!=0;
+            boolean next=(flags & PlaybackState.ACTION_SKIP_TO_NEXT)!=0;
+            MediaController.TransportControls transport=c.getTransportControls();
+            switch(request.optString("key","status")){
+                case "status":break;
+                case "previous":PhoneDraft.require(previous);transport.skipToPrevious();break;
+                case "next":PhoneDraft.require(next);transport.skipToNext();break;
+                case "toggle":PhoneDraft.require(toggle);if(playing)transport.pause();else transport.play();break;
+                default:throw new IllegalArgumentException();
+            }
+            return new JSONObject().put("title",mediaTitle(c)).put("playing",playing).put("previous",previous).put("next",next).put("toggle",toggle);
+        }
         if ("wall".equals(op)) {
             String key = request.getString("key");
             PhoneDraft.require(Arrays.asList("stillwater","tideline","obsidian","porcelain","dusk","aurora").contains(key));
@@ -1167,7 +1251,7 @@ public final class MainActivity extends Activity {
                 return new JSONObject().put("jpeg",android.util.Base64.encodeToString(buffer.toByteArray(),android.util.Base64.NO_WRAP));
             }
         }
-        if ("disconnect".equals(op)) { PhoneLink active = phone; handler.postDelayed(active::close,350); return new JSONObject(); }
+        if ("disconnect".equals(op) || "end".equals(op)) { if("disconnect".equals(op)) PhoneLink.forget(this); PhoneLink active = phone; handler.postDelayed(active::close,350); return new JSONObject(); }
         if ("cancel".equals(op)) {
             profile.preview(null);
             phonePreview = null; search = ""; lucentExpanded = false; render("home",null); return phoneState();
@@ -1212,6 +1296,8 @@ public final class MainActivity extends Activity {
         }
         search = ""; lucentExpanded = false; dockPage = 0;
         if ("preview".equals(op)) {
+            String language=request.optString("previewLanguage","");
+            if(language.equals("he") || language.equals("en"))draft.settings.put("language",language);
             phonePreview = draft.layout;
             profile.preview(draft.settings);
             render("home",null);
@@ -1235,6 +1321,7 @@ public final class MainActivity extends Activity {
         }
         profile.preview(null);
         profile.importJson(draft.settings.toString());
+        refreshAppNames();
         if (!draft.themeName.isEmpty()) themes.save(draft.themeName,LucentThemes.fromProfile(profile));
         PhoneDraft.require(compositions.save(draft.name,draft.layout,true));
         phonePreview = null;
@@ -1596,7 +1683,7 @@ public final class MainActivity extends Activity {
                     },
                     () -> textPrompt(t("Rename","שינוי שם"),name,32,next->{
                         if (!compositions.rename(name,next)) {toast(t("Choose a unique name","בחרו שם ייחודי"));return;}
-                        if (profile.get("lucentEveningLayout","").equals(name)) setEveningLayout(next.trim());
+                        replaceScheduleName(name,next.trim());
                         browseLayouts();
                     }),
                     () -> {
@@ -1604,7 +1691,7 @@ public final class MainActivity extends Activity {
                                 .setMessage(name).setNegativeButton(t("Cancel", "ביטול"), null)
                                 .setPositiveButton(t("Delete", "מחיקה"), (dialog, which) -> {
                                     compositions.delete(name);
-                                    if (profile.get("lucentEveningLayout","").equals(name)) setEveningLayout("");
+                                    replaceScheduleName(name,"");
                                     composition = compositions.active();
                                     showSavedCompositions();
                                 }).show();
@@ -1612,21 +1699,43 @@ public final class MainActivity extends Activity {
                     }));
     }
 
+    private static final String[] PERIOD_KEYS={"lucentMorningLayout","lucentDayLayout","lucentDuskLayout","lucentEveningLayout"};
+    private int currentPeriod=-1;
+    private int period(){
+        int hour=java.time.LocalTime.now().getHour();
+        return hour<7 || hour>=22 ? 3 : hour<12 ? 0 : hour<18 ? 1 : 2;
+    }
+    private void replaceScheduleName(String old,String replacement){
+        for(String key:PERIOD_KEYS)if(old.equals(profile.get(key,"")))profile.set(key,replacement);
+        if(appliedSchedule.equals(old)){appliedSchedule="";scheduledComposition=null;refreshCompositionSchedule();}
+    }
     private void chooseEveningLayout() {
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        String[] times={"07:00–12:00","12:00–18:00","18:00–22:00","22:00–07:00"};
+        for(int i=0;i<4;i++){
+            String key=PERIOD_KEYS[i],time=times[i],name=profile.get(key,"");
+            labels.add(time+"   ·   "+(name.isEmpty()?t("Default Home","בית רגיל"):name));
+            actions.add(()->choosePeriod(key,time));
+        }
+        menu(t("Home by time of day","בית לפי שעות היום"),labels,actions);
+    }
+    private void choosePeriod(String key,String time) {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         labels.add(t("Off", "כבוי"));
-        actions.add(() -> setEveningLayout(""));
-        String selected = profile.get("lucentEveningLayout", "");
+        actions.add(() -> setPeriodLayout(key,""));
+        String selected = profile.get(key, "");
         for (String name : compositions.names()) {
             labels.add(name + (name.equals(selected) ? "  ✓" : ""));
-            actions.add(() -> setEveningLayout(name));
+            actions.add(() -> setPeriodLayout(key,name));
         }
-        menu(t("Home layout · 22:00–07:00", "פריסת בית · 22:00–07:00"), labels, actions);
+        menu(time, labels, actions);
     }
 
-    private void setEveningLayout(String name) {
-        profile.set("lucentEveningLayout", name);
+    private void setPeriodLayout(String key,String name) {
+        profile.set(key, name);
+        if(!key.equals(PERIOD_KEYS[period()])){chooseEveningLayout();return;}
         appliedSchedule = "";
         scheduledComposition = null;
         manualScheduleOverride = false;
@@ -1635,13 +1744,12 @@ public final class MainActivity extends Activity {
     }
 
     private boolean refreshCompositionSchedule() {
-        String name = profile.get("lucentEveningLayout", "");
-        int hour = java.time.LocalTime.now().getHour();
-        if (hour >= 7 && hour < 22) {
-            manualScheduleOverride = false;
-            name = "";
-        }
-        if (name.equals(appliedSchedule)) return false;
+        int slot=period();
+        boolean changed=currentPeriod!=slot;
+        currentPeriod=slot;
+        if(changed)manualScheduleOverride=false;
+        String name=profile.get(PERIOD_KEYS[slot],"");
+        if(name.equals(appliedSchedule) && !changed)return false;
         appliedSchedule = name;
         scheduledComposition = name.isEmpty() || manualScheduleOverride ? null : compositions.snapshot(name);
         return true;
@@ -2192,6 +2300,14 @@ public final class MainActivity extends Activity {
             dialog.dismiss();
             manageCategory(name);
         });
+        if(animationMs()>0 && selected.isEmpty()){
+            for(int i=0;i<Math.min(5,strip.getChildCount());i++){
+                View tile=strip.getChildAt(i);
+                tile.setTranslationY(dp(7));tile.setAlpha(.78f);
+                tile.animate().translationY(0).alpha(1).setStartDelay(i*22L).setDuration(225)
+                    .setInterpolator(LucentRail.SETTLE).withEndAction(()->tile.animate().setStartDelay(0)).start();
+            }
+        }
         presentFolders(dialog, panel, initial == null ? add : initial);
     }
 
@@ -3382,6 +3498,13 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void refreshAppNames(){
+        for(App app:apps.values()){
+            String alias=PhoneDraft.cleanName(profile.get("appName."+app.id,""));
+            app.label=safe() || alias.isEmpty()?app.originalLabel:alias;
+        }
+    }
+
     private void appMenu(String row, App app, String focus) {
         boolean favorite = profile.list("favorites").contains(app.id);
         List<String> labels = new ArrayList<>();
@@ -3389,6 +3512,16 @@ public final class MainActivity extends Activity {
         if (isLucent() && !safe()) {
             labels.add(t("Edit Home visually", "עריכה חזותית של הבית"));
             actions.add(this::beginHomeEdit);
+            labels.add(t("Rename app","שינוי שם האפליקציה"));
+            actions.add(()->textPrompt(t("App name","שם האפליקציה"),app.label,40,name->{
+                String alias=PhoneDraft.cleanName(name);
+                if(alias.isEmpty())return;
+                profile.set("appName."+app.id,alias);refreshAppNames();render(page,focus);
+            }));
+            if(!app.label.equals(app.originalLabel)){
+                labels.add(t("Restore name","שחזור השם")+" · "+app.originalLabel);
+                actions.add(()->{profile.set("appName."+app.id,"");refreshAppNames();render(page,focus);});
+            }
             labels.add(t("App artwork", "תמונת אפליקציה"));
             actions.add(() -> showAppArtworkEditor(app));
         }
@@ -3755,8 +3888,9 @@ public final class MainActivity extends Activity {
             long position = MediaSessions.position(state,duration);
             progress.setVisibility(position < 0 ? GONE : VISIBLE);
             time.setVisibility(position < 0 ? GONE : VISIBLE);
-            if (position < 0 || compact) return;
-            progress.setProgress((int)(1000d * position / duration));
+            if (position < 0 || compact || duration<=0) return;
+            int next=(int)(1000d * position / duration);
+            progress.setProgress(next,observing && next>progress.getProgress() && next-progress.getProgress()<25 && animationMs()>0);
             time.setText(MediaSessions.clock(position) + "     /     " + MediaSessions.clock(duration));
             if (observing && MediaSessions.playing(state) && position<duration) postDelayed(ticker,1000);
         }
@@ -3801,6 +3935,8 @@ public final class MainActivity extends Activity {
                         playing ? t("Pause","השהיה") : t("Play","ניגון"));
             if (seek) key("forward",0,"+15s");
             if ((actions & PlaybackState.ACTION_SKIP_TO_NEXT)!=0) key("next",android.R.drawable.ic_media_next,t("Next","הבא"));
+            if(!compact && apps.containsKey("com.almog.spotv") && !profile.list("hidden").contains("com.almog.spotv"))
+                key("spotv",0,"Spotv");
             if (!compact && sessions.available().size()>1) key("switch",android.R.drawable.ic_menu_rotate,t("Switch app","החלפת יישום"));
             if (!compact && controls.getChildCount()>0 && (restore || "playing".equals(page) && currentFocus()==null)) {
                 View preferred = controls.findViewWithTag(restore ? tag : "toggle");
@@ -3824,6 +3960,11 @@ public final class MainActivity extends Activity {
                 button.setPadding((dp(compact ? 43 : 59)-size)/2,0,0,0);
             }
             button.setOnClickListener(v -> {
+                if("spotv".equals(id)){
+                    App target=apps.get("com.almog.spotv");
+                    if(target!=null)launchApp(target);
+                    return;
+                }
                 MediaController current = sessions.controller();
                 if (current == null) return;
                 MediaController.TransportControls commands = current.getTransportControls();
@@ -4010,10 +4151,12 @@ public final class MainActivity extends Activity {
         String[] labelsToSearch = {t("Home editor", "עורך הבית"), t("Home layouts", "פריסות בית"),
                 t("Google Calendar", "יומן Google"), t("Control Center", "מרכז הבקרה"), t("Wallpaper", "טפט"),
                 t("App switcher", "מעבר בין אפליקציות"), t("Ambient display", "תצוגת אווירה"),
-                t("Performance", "ביצועים"), "Jellyfin"};
+                t("Performance", "ביצועים"), "Jellyfin",t("Search settings","חיפוש בהגדרות"),
+                t("Phone companion","חיבור טלפון"),t("Theme Studio","סטודיו ערכות עיצוב"),t("Launcher profiles","פרופילים")};
         Runnable[] routes = {this::beginHomeEdit, this::showSavedCompositions, () -> openCalendar("home"),
                 this::showControlCenter, this::showLucentWallpaperMenu, this::showAppSwitcher, this::showAmbient,
-                () -> render("dashboard", null), () -> jellyfin.configure(this::refreshMedia)};
+                () -> render("dashboard", null), () -> jellyfin.configure(this::refreshMedia),
+                this::searchSettings,this::managePhone,this::showThemeStudio,this::profilePicker};
         for (int i = 0; i < labelsToSearch.length; i++) if (labelsToSearch[i].toLowerCase(locale()).contains(needle)) {
             labels.add(labelsToSearch[i]);
             actions.add(routes[i]);
@@ -4387,6 +4530,7 @@ public final class MainActivity extends Activity {
     }
 
     private void action(String label, String id, Runnable command) {
+        if(settingIndex!=null){settingIndex.accept(label,id);return;}
         TextView button = text(label, 15, WHITE, true);
         button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         button.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -4476,19 +4620,60 @@ public final class MainActivity extends Activity {
         TextView description = text(copy, 13, SUBTLE, false);
         description.setPaddingRelative(0, dp(3), 0, dp(10));
         body.addView(description);
-        switch (lucentSettingsGroup) {
+        action(t("Search settings","חיפוש בהגדרות"),"settings:find",this::searchSettings);
+        settingsRows(lucentSettingsGroup);
+        for (int i = 2; i < body.getChildCount(); i++) {
+            View control = body.getChildAt(i);
+            ViewGroup.LayoutParams sizing = control.getLayoutParams();
+            if (sizing.width > 0) sizing.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        }
+        body = parent;
+    }
+
+
+    private java.util.function.BiConsumer<String,String> settingIndex;
+    private boolean advancedSettings;
+
+    private void searchSettings(){
+        String title=t("Search settings","חיפוש בהגדרות");
+        textPrompt(title,"",48,query->{
+            List<String> results=new ArrayList<>();
+            List<Runnable> routes=new ArrayList<>();
+            String needle=query.toLowerCase(locale());
+            try{
+                for(String group:new String[]{"appearance","home","system","jellyfin"}){
+                    settingIndex=(label,id)->{
+                        if(!label.toLowerCase(locale()).contains(needle))return;
+                        results.add(label);
+                        routes.add(()->{
+                            lucentSettingsGroup=group;
+                            if("system".equals(group))advancedSettings=true;
+                            render("settings",id);
+                        });
+                    };
+                    settingsRows(group);
+                }
+            }finally{settingIndex=null;}
+            if(results.isEmpty())toast(t("No matching settings","לא נמצאו הגדרות מתאימות"));
+            else menu(title,results,routes);
+        });
+    }
+
+    private void settingsRows(String section){
+        switch (section) {
             case "home":
                 action(t("Phone companion", "חיבור טלפון"), "settings:phone", this::managePhone);
                 action(t("Launcher profiles", "פרופילים"), "settings:profiles", this::profilePicker);
                 action(t("Edit Home visually", "עריכה חזותית של הבית"), "settings:edit-home", this::beginHomeEdit);
                 action(t("Saved Home layouts", "פריסות בית שמורות"), "settings:saved-home", this::showSavedCompositions);
-                action(t("Evening layout schedule", "תזמון פריסת ערב"), "settings:schedule-home", this::chooseEveningLayout);
+                action(t("Home by time of day", "בית לפי שעות היום"), "settings:schedule-home", this::chooseEveningLayout);
                 toggle("lucent:clock", "clock", t("Clock on Home", "שעון במסך הבית"), true);
                 if (profile.enabled("clock", true)) {
                     choices("lucent:clock-format", "clockStyle", t("Clock format", "פורמט שעון"), "device",
                             new String[]{"device", "12", "24"}, new String[]{t("Device setting", "הגדרת המכשיר"), "12-hour", "24-hour"});
                 }
                 action(t("Google Calendar", "יומן Google"), "settings:calendar", () -> openCalendar("settings"));
+                toggle("lucent:greeting","lucentGreeting",t("Greeting instead of logo","ברכה במקום הסמל"),false);
                 toggle("lucent:brand", "lucentBrand", t("Nocturne branding", "מיתוג Nocturne"), false);
                 choices("lucent:dock-width", "lucentDockWidth", t("Dock style", "סגנון סרגל האפליקציות"), "full",
                         new String[]{"full", "compact", "frameless", "square", "adaptive"},
@@ -4522,6 +4707,9 @@ public final class MainActivity extends Activity {
             case "system":
                 action(t("Updates", "עדכונים"), "settings:updates", updates::show);
                 action(t("Backup and restore", "גיבוי ושחזור"), "settings:transfer", () -> render("transfer", null));
+                action(advancedSettings?t("Hide advanced settings","הסתרת הגדרות מתקדמות"):t("Advanced settings","הגדרות מתקדמות"),
+                        "settings:advanced",()->{advancedSettings=!advancedSettings;render("settings","settings:advanced");});
+                if(!advancedSettings && settingIndex==null)break;
                 action(t("Home app and Projectivy", "מסך הבית ו־Projectivy"), "settings:launcher", () -> render("launcher", null));
                 action(t("Performance", "ביצועים"), "settings:dashboard", () -> render("dashboard", null));
                 action(t("Troubleshooting and safe mode", "פתרון בעיות ומצב בטוח"), "settings:troubleshoot", () -> render("troubleshoot", null));
@@ -4556,14 +4744,7 @@ public final class MainActivity extends Activity {
                 choices("lucent:language", "language", t("Language", "שפה"), "device",
                         new String[]{"device", "en", "he"}, new String[]{t("Device language", "שפת המכשיר"), "English", "עברית"});
         }
-        for (int i = 2; i < body.getChildCount(); i++) {
-            View control = body.getChildAt(i);
-            ViewGroup.LayoutParams sizing = control.getLayoutParams();
-            if (sizing.width > 0) sizing.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        }
-        body = parent;
     }
-
 
     private void renderSettings() {
         if (isLucent() && !safe()) {
@@ -5040,6 +5221,7 @@ public final class MainActivity extends Activity {
     }
 
     private void toggle(String id, String key, String label, boolean fallback) {
+        if(settingIndex!=null){settingIndex.accept(label,id);return;}
         boolean active = profile.enabled(key, fallback);
         android.widget.Switch control = new android.widget.Switch(this);
         control.setText(label);
@@ -5074,6 +5256,7 @@ public final class MainActivity extends Activity {
 
     private void addDimmingControl() {
         String label = t("Backdrop dimming", "הכהיית רקע");
+        if(settingIndex!=null){settingIndex.accept(label,"appearance:dimming");return;}
         rowHeader(label);
         android.widget.SeekBar slider = new android.widget.SeekBar(this);
         slider.setContentDescription(label);
@@ -5100,6 +5283,7 @@ public final class MainActivity extends Activity {
     }
 
     private void choices(String id, String key, String heading, String fallback, String[] values, String[] labels) {
+        if(settingIndex!=null){settingIndex.accept(heading,id);return;}
         int index = Arrays.asList(values).indexOf(profile.get(key, fallback));
         if (index < 0) index = Arrays.asList(values).indexOf(fallback);
         int selected = index;
@@ -5617,8 +5801,15 @@ public final class MainActivity extends Activity {
                     .put("lucentType","serif").put("lucentReflection","normal")); }
             catch (org.json.JSONException ignored) {}
         });
+        labels.add(t("Violet dusk","דמדומים בסגול"));
+        actions.add(()->{
+            try{applyLucentTheme(new JSONObject().put("wallpaper","dusk").put("theme","violet")
+                .put("lucentAppearance","dark").put("lucentCorners","round").put("lucentType","serif")
+                .put("glassOpacity","airy").put("lucentReflection","soft").put("lucentShadow","soft"));}
+            catch(org.json.JSONException ignored){}
+        });
         labels.add(t("Apply Stillwater dark", "החלת אגם כהה"));
-        actions.add(() -> applyBuiltInTheme("dark", "aurora"));
+        actions.add(() -> applyBuiltInTheme("dark", "stillwater"));
         labels.add(t("Apply Porcelain light", "החלת חרסינה בהירה"));
         actions.add(() -> applyBuiltInTheme("light", "porcelain"));
         for (String name : themes.names()) {
@@ -6103,8 +6294,8 @@ public final class MainActivity extends Activity {
             }
         }
         if (status != null && status.isAttachedToWindow()) status.setText(network());
-        boolean scheduleSet = !profile.get("lucentEveningLayout", "").isEmpty() || !appliedSchedule.isEmpty();
-        if (resumed && !editingHome && scheduleSet && refreshCompositionSchedule()
+        boolean scheduleSet = currentPeriod!=period() || !appliedSchedule.isEmpty() || !profile.get(PERIOD_KEYS[period()],"").isEmpty();
+        if (resumed && !editingHome && phonePreview==null && scheduleSet && refreshCompositionSchedule()
                 && "home".equals(page) && isLucent() && !safe()) {
             render("home", currentFocus());
             return;
@@ -6312,8 +6503,8 @@ public final class MainActivity extends Activity {
             panel.setPivotX(Math.max(0, Math.min(panel.getWidth(), start[0] - end[0])));
             panel.setPivotY(Math.max(0, Math.min(panel.getHeight(), start[1] - end[1])));
             panel.setScaleX(.93f);
-            panel.setScaleY(.86f);
-            panel.setAlpha(.67f);
+            panel.setScaleY(.93f);
+            panel.setAlpha(.85f);
             panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(265)
                     .setInterpolator(LucentRail.SETTLE).start();
         });
@@ -6328,6 +6519,12 @@ public final class MainActivity extends Activity {
         WindowManager.LayoutParams attributes = surface.getAttributes();
         attributes.dimAmount = .28f;
         surface.setAttributes(attributes);
+        if(dialog.getListView()!=null){
+            android.widget.ListView rows=dialog.getListView();
+            rows.setDivider(null);
+            rows.setPadding(dp(8),dp(6),dp(8),dp(6));
+            rows.setClipToPadding(false);
+        }
         if (lucentLight) {
             tintLucentDialog(decor);
             if (dialog.getListView() != null) dialog.getListView().setOnHierarchyChangeListener(
