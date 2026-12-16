@@ -37,7 +37,7 @@ No cloud recommendation provider, paid service, or third-party executable extens
 
 **Network recovery.** The TV reported Wi-Fi disabled with Nocturne still foreground. Sent left and right offline. Wi-Fi returned and the same Home activity was resumed over a working ADB connection. Online provider refresh remains unverified.
 
-**Standby pending.** A sleep command disconnected the TV. The scheduled wake commands may be suspended until a physical wake. Neither wake nor Home after standby has been confirmed.
+**Standby recovery.** The TV reported Dozing before disconnecting. After reconnection it reported Awake, validated connectivity and Nocturne in the foreground. Uptime was only 70 seconds, consistent with a restart. A seamless resume and automatic wake remain unverified. Power tests stopped at the owner’s request.
 
 ## December 14 · preview 2 (26) · not stable
 
