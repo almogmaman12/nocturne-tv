@@ -17,7 +17,40 @@ The opening table is a historical baseline. See the dated build entries below fo
 
 No cloud recommendation provider, paid service, or third-party executable extension is used. Layout, theme and recommendation data are stored independently. Theme exchange has a fixed appearance-key allowlist and excludes integration and account data. Device media and notification data are obtained on demand using Android APIs and are not persisted by Nocturne. Existing wallpaper source files and bundled application banners remain available.
 
-## Preview 3 · build 27 · installed preview
+## December 16 · Lucent 3.0 RC 1 · build 28
+
+**Installed for evaluation.** Inspected local main at c42c662 and the installed Preview 3 before editing. Package, signer and first installation time match the previous installation. No new Android permission, external billing, PC dependency or Projectivy change. No power, standby, reboot or forced network interruption tests in this cycle.
+
+**Companion.** The TV advertises a foreground-only DNS-SD service, serves a manifest and two icon sizes, and accepts one HTTPS client. The TV can remember one public key per profile for seven days. Opening the listener remains a deliberate TV action. The browser signs a new challenge on reconnection. The Apps tab edits names and favorites. Remote adds launcher navigation, gestures, search input, latency feedback and controls conditional on session capabilities. Preview can return a reduced image of the actual launcher view and switch language temporarily. Treat that image as private. The TV does not capture other apps.
+
+**Device checks.** On GO710FR, the real TV QR and matching approval worked in Chrome at 390 × 844 with a separate browser context accepting the local certificate. Checked all ten tab widths, widget movement and resizing, undo/redo, a native image, reload, directional input and disconnect. Missing authorization and a spent invitation returned 403. An invalid command returned 409. Both manifest icons returned 200. During the build 28 iteration a separate tab resumed a remembered pairing after ending the session and reopening the listener. Removed the test pairing. The final run used one-time approval. An initial fixed wait was too short for the image. Waiting for image visibility succeeded. Inspected Hebrew Home, a temporary English preview and Hebrew restoration, Control Center, Settings, a Jellyfin settings search result, and Spotify artwork in Now Playing. Screenshots stay local outside Git.
+
+**Home and media.** Four opt-in periods preserve the original overnight preference. Added a local greeting, Violet dusk preset, app aliases, in-context settings search and a collapsible advanced section. Folder entry uses staggered motion. Clock and date reuse views, agenda dates beyond tomorrow display a date, music caches the source label and expanded progress interpolates small changes. Local Spotv source includes playback timing and lyrics code. Its manifest exposes a launcher activity only. The installed app has an Open Spotv shortcut in the expanded player. No cross-app lyrics or synchronization claim.
+
+**Recovery and audit.** Added previous readable copies for layouts and themes and bounded invalid profile selection. Host tests passed 50 folder/grid and 38 profile/companion checks including corrupt fixtures, plus integration fixtures and 3 frame analysis tests. A file inventory and source scan found no TODO or FIXME markers in Java or the manifest. A resource-name scan found only the bundled ZXing license without a direct reference. Retain it. This is a partial audit.
+
+**Measured on the same TV and daytime layout.** Five Android WARM starts, 36 arrows, two 108-arrow runs and one warm repeat per build. Excluded an intervening build 28 run with navigation-bar focus and only 189 short-run frames. Repeated after restoring D-pad input and confirmed dock focus in the final capture.
+
+| Metric | Build 27 fresh baseline | Build 28 repeat |
+| --- | --- | --- |
+| Short p95 and jank | 25 ms · 2/421 (0.48%) | 25 ms · 1/414 (0.24%) |
+| Extended p95 | 25 and 32 ms | 25 and 25 ms |
+| Extended jank combined | 4/2532 (0.16%) | 2/2509 (0.08%) |
+| Warm repeat | 25 ms · 1/421 | 25 ms · 1/421 |
+| Median WARM start | 439 ms | 429 ms |
+| PSS after second extended run | 96139 KiB | 100257 KiB |
+| Graphics after second extended run | 37784 KiB | 41732 KiB |
+
+The candidate used about 4 MiB more PSS at that sample. These counts cover a few minutes. Small differences of one or two frames need more trials. The previous historical 0.23% short jank result was one missed frame as well.
+
+**Artifact.** The signed APK matches the installed base APK SHA-256 293EBAE229FF1E83C3B3A1F3F48E7EE3F40543A296416FB7008FE98556778C36. Nocturne still resolves as Android Home.
+
+**Remaining release gates**
+- Real-phone certificate handling, installation and discovery, address changes, expired trust, network drops, stale drafts and uploads. The browser provides a web app manifest. Installation and offline startup are unverified. Remote input is limited to launcher navigation and search. No system keyboard injection or control over other applications.
+- Saved changes and migration on disposable device profiles, backup restoration beyond individual libraries, crash loops, missing apps, denied permissions, media session changes, multi-hour stability and interrupted connectivity. Power tests excluded.
+- Full screen-by-screen RTL/LTR, translations, controller traversal and optical review. The companion remains English. Further work includes animated wallpaper and personal collections, photo slideshow, artwork transfer, nested folders, system shortcuts, widget variants, advanced media surfaces and adaptive themes. Validate actual switches, layouts, playback and animation under real use. Review code paths and unused resources beyond the static scan before stable release.
+
+## Preview 3 · build 27 · historical preview
 
 **Verified on the GO710FR.** The installed base was signed build 26. Preview 3 installs in place. The Android TV app remains native. A Chrome mobile viewport at 390 × 844 opened the TV’s real HTTPS page using a locally decoded TV QR. Matched the digits before approving on the TV. Tested screen width on all eight tabs, widget resizing and dragging, undo, redo, native TV preview, cancellation and disconnect. The TV returned 403 for missing authorization and a replayed invitation, 409 for an unknown command, and stopped listening on disconnect. Chrome used an isolated test context that accepted the self-signed certificate. No physical phone certificate flow is claimed.
 
