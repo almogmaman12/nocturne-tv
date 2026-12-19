@@ -96,7 +96,7 @@ final class SpaceTransfer {
         layout.stacks.entrySet().removeIf(entry -> !layout.modules.contains(entry.getKey()));
         for (java.util.Map.Entry<String,java.util.List<String>> stack : layout.stacks.entrySet()) {
             java.util.List<String> values = stack.getValue();
-            values.removeIf(value -> !HomeLayouts.MODULES.contains(value) || stack.getKey().equals(value));
+            values.removeIf(value -> !HomeLayouts.stackLayer(stack.getKey(),value));
             java.util.List<String> clean = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(values));
             values.clear();
             values.addAll(clean.subList(0, Math.min(4, clean.size())));

@@ -108,6 +108,7 @@ const hebrew={
   "Search on TV": "חיפוש בטלוויזיה",
   "Apps, folders or media": "יישומים, תיקיות או מדיה",
   "Send search": "שליחת חיפוש",
+  "Space changed. Open Phone companion on TV to reconnect.": "המרחב השתנה. פתחו את חיבור הטלפון בטלוויזיה כדי להתחבר שוב.",
   "Local profiles": "פרופילים מקומיים",
   "Switching closes this session and discards unsaved edits. Accounts stay shared.": "המעבר יסיים את החיבור ויבטל שינויים שלא נשמרו. החשבונות יישארו משותפים.",
   "Switch and disconnect?": "לעבור לפרופיל ולנתק את החיבור?",
@@ -198,6 +199,7 @@ const hebrew={
   "blur": "טשטוש",
   "gradient": "מעבר צבע"
 };
+const stackPreview=new Map();
 const languagePreference='lucent.uiLanguage';
 function readLanguage(){
  try{
@@ -272,7 +274,7 @@ async function pair(){
  try{let key=keys?b64(await crypto.subtle.exportKey('spki',keys.publicKey)):'';
  token=(await call({pair:digits,key})).session;await connected()}catch(e){lock('Pairing ended. Open Phone companion on the TV and scan again.')}
 }
-function reset(state){base=state;draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
+function reset(state){base=state;stackPreview.clear();draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
 function change(fn){let before=copy(draft);fn();if(JSON.stringify(before)!==JSON.stringify(draft)){historyBack.push(before);if(historyBack.length>16)historyBack.shift();future=[]}draw()}
 function btn(parent,title,fn,cls){
  let b=el('button',title,cls);
@@ -308,7 +310,7 @@ function drawScreen(){
  dock.style.width=d.dockScale*.93+'%';dock.dir=base.rtl?'rtl':'ltr';for(let id of d.apps.slice(0,6))dock.append(el('b',label(id)));
  view.dir=base.rtl?'rtl':'ltr';let n=rows();board.style.aspectRatio=21/n;board.style.setProperty('--step',100/n+'%');
  for(let k of d.modules){
-  let [x,y,w,h]=cell(k),b=btn(board,base.widgets[k],()=>{selection=k;tab='Home';draw()},'cell'+(k===selection?' chosen':''));b.dataset.key=k;
+  let [x,y,w,h]=cell(k),b=btn(board,stackPreviewLabel(k),()=>{selection=k;tab='Home';draw()},'cell'+(k===selection?' chosen':''));b.dataset.key=k;
   function position(a,c){b.style.left='calc('+(base.rtl?20-a-w:a)*5+'% + 2px)';b.style.top='calc('+c*100/n+'% + 2px)';b.style.width='calc('+w*5+'% - 4px)';b.style.height='calc('+h*100/n+'% - 4px)'}position(x,y);
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);let rect=board.getBoundingClientRect(),p=[x,y,w,h];b.style.zIndex=2;
    b.onpointermove=f=>{let a=x+Math.round((f.clientX-e.clientX)*20/rect.width)*(base.rtl?-1:1),c=y+Math.round((f.clientY-e.clientY)*n/rect.height);p=[a,c,w,h];position(a,c);b.classList.toggle('bad',!fits(k,p))};
@@ -320,6 +322,123 @@ function manage(p,ids,choices,max,dock=false){
  function edit(fn){change(()=>{fn();if(dock)draft.layout.customDock=true})}
  ids.forEach((id,i)=>{let r=el('div',null,'spread');r.append(el('span',label(id),'grow'));btn(r,'↑',()=>edit(()=>ids.splice(i-1,0,ids.splice(i,1)[0]))).disabled=!i;btn(r,'↓',()=>edit(()=>ids.splice(i+1,0,ids.splice(i,1)[0]))).disabled=i===ids.length-1;btn(r,'×',()=>edit(()=>ids.splice(i,1)));p.append(r)});
  if(ids.length<max)select(p,tr('Add'),{'':tr('Choose an app…'),...Object.fromEntries(Object.entries(choices).filter(([id])=>!ids.includes(id)))},'',id=>{if(id)edit(()=>ids.push(id))})
+}
+function stackLayers(key){
+ const layers=draft.layout.stacks?.[key];
+ return Array.isArray(layers)?layers.filter(item=>Object.hasOwn(base.widgets,item)):[];
+}
+function stackPreviewLabel(key){
+ const layers=stackLayers(key);
+ const layer=stackPreview.get(key);
+ const index=layers.indexOf(layer)+1;
+ const title=index?base.widgets[layer]:draft.layout.titles?.[key]||base.widgets[key];
+ return layers.length?title+' · '+(index+1)+'/'+(layers.length+1):title;
+}
+function widgetStackEditor(panel,key){
+ const layout=draft.layout;
+ field(panel,bilingual('Custom title','כותרת מותאמת'),layout.titles?.[key]||'',value=>{
+  if(value.length>24||/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)){
+   draw();
+   notify(bilingual('Use 24 characters or fewer without control characters.','השתמשו בעד 24 תווים ללא תווי בקרה.'));
+   return;
+  }
+  change(()=>{
+   if(value)(layout.titles??={})[key]=value;
+   else delete layout.titles?.[key];
+  });
+ },24);
+ const layers=stackLayers(key);
+ const title=bilingual('Widget stack','ערימת רכיבים');
+ panel.append(el('h2',title));
+ if(layers.length){
+  const selected=stackPreview.get(key);
+  const previewChoices=Object.fromEntries([key,...layers].map(id=>[id,base.widgets[id]]));
+  select(panel,bilingual('Preview layer','תצוגה מקדימה של שכבה'),previewChoices,
+   layers.includes(selected)?selected:key,id=>{stackPreview.set(key,id);drawScreen()});
+ }
+ function save(next){
+  change(()=>{
+   if(next.length)(layout.stacks??={})[key]=next;
+   else delete layout.stacks?.[key];
+  });
+ }
+ layers.forEach((id,index)=>{
+  const row=el('div',null,'spread');
+  row.append(el('span',base.widgets[id],'grow'));
+  function move(offset){
+   const next=layers.slice();
+   next.splice(index+offset,0,next.splice(index,1)[0]);
+   save(next);
+  }
+  btn(row,'↑',()=>move(-1)).disabled=index===0;
+  btn(row,'↓',()=>move(1)).disabled=index===layers.length-1;
+  btn(row,'×',()=>save(layers.filter(item=>item!==id)));
+  panel.append(row);
+ });
+ if(layers.length<4){
+  const blocked=[key,'text','countdown','shortcut',...layers];
+  const choices=Object.entries(base.widgets).filter(([id])=>!blocked.includes(id));
+  if(choices.length)select(panel,bilingual('Add a layer','הוספת שכבה'),
+   Object.fromEntries([['',bilingual('Choose a widget…','בחרו רכיב…')],...choices]),'',id=>{
+    if(choices.some(([allowed])=>allowed===id))save([...layers,id]);
+   });
+ }
+}
+function downloadSpace(file){
+ if(typeof file!=='string'||file.length>32768)throw Error(bilingual('Invalid Space file.','קובץ המרחב אינו תקין.'));
+ const link=el('a');
+ const url=URL.createObjectURL(new Blob([file],{type:'application/json'}));
+ link.href=url;
+ link.download='Nocturne-Space.json';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function spacePanel(){
+ const panel=box(bilingual('Spaces','מרחבים'));
+ panel.append(el('small',bilingual('Switching, archiving or importing closes this session and discards unsaved edits.',
+  'מעבר, העברה לארכיון או ייבוא יסגרו את החיבור ויבטלו שינויים שלא נשמרו.')));
+ for(const name of base.spaces){
+  const current=name===base.space;
+  const button=btn(panel,name,()=>{
+   if(!current&&confirm(bilingual('Switch Spaces and disconnect?','לעבור מרחב ולנתק את החיבור?')))
+    run('space-switch',{name});
+  },current?'on':'');
+  if(current){button.disabled=true;button.setAttribute('aria-current','true')}
+ }
+ if(base.originalSpace&&base.space&&base.space!==base.originalSpace)btn(panel,
+  bilingual('Archive current Space','העברת המרחב הנוכחי לארכיון'),()=>{
+   if(confirm(bilingual('Archive this Space and return to Original Home?','להעביר לארכיון ולחזור לבית המקורי?')))
+    run('space-archive',{name:base.space});
+  },'danger');
+ if(base.archivedSpaces?.length){
+  panel.append(el('h2',bilingual('Archive','ארכיון')));
+  for(const name of base.archivedSpaces)btn(panel,bilingual('Restore','שחזור')+' · '+name,()=>run('space-restore',{name}));
+ }
+ btn(panel,bilingual('Export saved Space','ייצוא המרחב השמור'),()=>run('space-export'));
+ const label=el('label',bilingual('Import as new Space','ייבוא כמרחב חדש'),'title');
+ const file=el('input');
+ file.type='file';
+ file.accept='.json,application/json';
+ label.append(file);
+ panel.append(label);
+ file.onchange=async()=>{
+  const selected=file.files?.[0];
+  const revision=base.revision;
+  file.value='';
+  if(!selected)return;
+  try{
+   if(selected.size>131072)throw Error();
+   const raw=await selected.text();
+   if(!base||base.revision!==revision)return;
+   if(raw.length>32768)throw Error();
+   const space=JSON.parse(raw);
+   if(space?.format!=='nocturne-space'||space.schema!==1||typeof space.name!=='string')throw Error();
+   const name=prompt(bilingual('Name for the new Space · disconnects this phone','שם למרחב החדש · הטלפון יתנתק'),space.name)?.trim();
+   if(!name)return;
+   if(name.length>32||/[\p{Cc}\p{Cf}]/u.test(name))throw Error();
+   await run('space-import',{name,file:raw});
+  }catch{notify(bilingual('Choose a valid Space file and a name up to 32 characters.','בחרו קובץ מרחב תקין ושם באורך עד 32 תווים.'))}
+ };
 }
 function draw(){
  $('nativePreview')?.remove();
@@ -344,7 +463,11 @@ function draw(){
   if(cell(selection)){let k=selection,a=cell(k);p=box(base.widgets[k]);let r=el('div',null,'row');for(let [w,h] of [[4,2],[6,2],[6,3],[4,4],[8,4]])btn(r,w+'×'+h,()=>locate(k,w,h),a[2]===w&&a[3]===h?'on':'');p.append(r);
   if(k==='text'||k==='countdown'){let key=k==='text'?'note':'countdown';field(p,tr(k==='text'?'Your message':'Date · YYYY-MM-DD'),d[key],v=>change(()=>d[key]=v),100)}
   if(k==='shortcut')select(p,tr('App'),base.apps,d.shortcut,v=>change(()=>d.shortcut=v));
-  btn(p,tr('Remove widget'),()=>change(()=>{delete grid()[k];d.modules=d.modules.filter(i=>i!==k);selection=d.modules[0]}),'danger')}
+  widgetStackEditor(p,k);
+  btn(p,tr('Remove widget'),()=>change(()=>{
+   delete grid()[k];delete d.stacks?.[k];delete d.titles?.[k];stackPreview.delete(k);
+   d.modules=d.modules.filter(i=>i!==k);selection=d.modules[0];
+  }),'danger')}
   p=box(tr('Add widgets'));let r=el('div',null,'row');for(let k in base.widgets)if(!d.modules.includes(k))btn(r,'＋ '+base.widgets[k],()=>locate(k,4,2),'tile');p.append(r);
  }else if(tab==='Apps'){
   p=box(tr('Your apps'));let query=el('input');query.type='search';query.dir='auto';query.placeholder=tr('Search apps');p.append(query);
@@ -393,6 +516,7 @@ function draw(){
   let file=el('input');file.type='file';file.accept='.json';file.setAttribute('aria-label',tr('Layout backup file'));file.onchange=async()=>{let old=copy(draft);try{if(file.files[0].size>1600000)throw Error();let x=JSON.parse(await file.files[0].text());if(!x.layout||!x.settings||x.layout.modules.length>22||x.layout.modules.some(k=>!Object.hasOwn(base.widgets,k)||!/^\d{1,2},\d{1,2},[468],[234]$/.test(x.layout.cells[k])))throw Error();change(()=>{draft={name:x.name,layout:x.layout,settings:x.settings,themeName:'',...(x.jpeg?{jpeg:x.jpeg}:{})};tab='Home'});notify('Restored into draft. Check before saving.')}catch{draft=old;draw();notify('Invalid layout file.')}};p.append(file)
  }else{
   p=box(tr('Search on TV'));let query=el('input');query.dir='auto';query.placeholder=tr('Apps, folders or media');p.append(query);btn(p,tr('Send search'),()=>run('search',{query:query.value}));
+  if(Array.isArray(base.spaces))spacePanel();
   p=box(tr('Local profiles'));p.append(el('small',tr('Switching closes this session and discards unsaved edits. Accounts stay shared.')));
   for(let name of base.profiles)btn(p,name,()=>{if(name!==base.profile&&confirm(tr('Switch and disconnect?')))run('profile',{name,create:false})},name===base.profile?'on':'');
   btn(p,tr('＋ New profile'),()=>{let name=prompt(tr('New profile name · disconnects this phone'));if(name)run('profile',{name,create:true})});
@@ -440,6 +564,14 @@ async function run(op,extra={}){
   if(op==='preview')extra.previewLanguage=previewLanguage;
   let result=await call({...extra,op,revision:base.revision});
   if(op==='cancel'||op==='save'){reset(result);notify(op==='save'?'Saved on TV':'Changes discarded')}
+  else if(op==='space-export')downloadSpace(result.file);
+  else if(op==='space-restore'){
+    base=result;
+    draw();
+    notify(bilingual('Space restored','המרחב שוחזר'));
+  }
+  else if(['space-switch','space-archive','space-import'].includes(op))
+    lock('Space changed. Open Phone companion on TV to reconnect.');
   else if(op==='profile'||op==='end'||op==='disconnect')lock('Disconnected. Open Phone companion on TV to reconnect.');
   else if(op==='preview'){
     notify('Previewing on TV');await new Promise(resolve=>setTimeout(resolve,650));
@@ -450,7 +582,11 @@ async function run(op,extra={}){
     }catch{notify('Preview active on TV. Image unavailable.')}
   }
   else notify(op==='search'?'Search sent':'Layout preview on TV · Save or Cancel')
- }catch(e){notify(e.message)}finally{busy=false}
+ }catch(e){
+   if((e.name==='TypeError'||e.name==='SyntaxError')&&['space-switch','space-archive','space-import','profile'].includes(op))
+     lock(bilingual('Connection interrupted. Check the active Space on TV before reconnecting.','החיבור נקטע. בדקו את המרחב הפעיל בטלוויזיה לפני חיבור מחדש.'));
+   else notify(e.message)
+ }finally{busy=false}
 }
 $('undo').onclick=()=>{if(historyBack.length){future.push(draft);draft=historyBack.pop();draw()}};$('redo').onclick=()=>{if(future.length){historyBack.push(draft);draft=future.pop();draw()}};
 for(let op of ['preview','cancel','save'])$(op).onclick=()=>setTimeout(()=>run(op),10);

@@ -17,6 +17,11 @@ import java.util.Set;
 final class HomeLayouts {
     static final List<String> MODULES = Arrays.asList("network", "system", "recent", "calendar", "text", "clock", "folders", "playing", "storage", "date", "countdown", "favorites",
             "weather", "temperature", "hourly", "forecast", "frequent", "shortcut", "resume", "latest", "analog");
+    static boolean stackLayer(String base, String key) {
+        return MODULES.contains(key) && !key.equals(base) && !"text".equals(key)
+                && !"countdown".equals(key) && !"shortcut".equals(key);
+    }
+
     static final int MAX_LAYOUTS = 12;
     private static final int SCHEMA = 1;
     private final SharedPreferences store;
@@ -87,8 +92,7 @@ final class HomeLayouts {
                 if (layers != null) {
                     List<String> extras = new ArrayList<>();
                     strings(layers.optJSONArray(key), extras, 4);
-                    extras.retainAll(MODULES);
-                    extras.remove(key);
+                    extras.removeIf(item -> !stackLayer(key,item));
                     if (!extras.isEmpty()) layout.stacks.put(key, extras);
                 }
                 if (captions != null && captions.opt(key) instanceof String) {

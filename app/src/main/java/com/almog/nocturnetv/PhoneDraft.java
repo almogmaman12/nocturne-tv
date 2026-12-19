@@ -105,6 +105,26 @@ final class PhoneDraft {
         JSONObject raw=request.getJSONObject("layout");
         require(raw.toString().length()<=24000);
         layout=HomeLayouts.Layout.read(raw);
+        for (String field : new String[]{"titles","stacks"}) {
+            if (!raw.has(field)) continue;
+            JSONObject map = raw.getJSONObject(field);
+            require(map.length() <= HomeLayouts.MODULES.size());
+            for (Iterator<String> keys = map.keys(); keys.hasNext();) {
+                String key = keys.next();
+                require(layout.modules.contains(key));
+                if (field.equals("titles")) {
+                    require(map.get(key) instanceof String && map.getString(key).equals(layout.titles.get(key)));
+                } else {
+                    JSONArray layers = map.getJSONArray(key);
+                    require(layers.length() <= 4);
+                    Set<String> seen = new HashSet<>();
+                    for (int i=0;i<layers.length();i++) {
+                        String layer = layers.getString(i);
+                        require(HomeLayouts.stackLayer(key,layer) && seen.add(layer));
+                    }
+                }
+            }
+        }
         require(layout.modules.size()==raw.getJSONArray("modules").length());
         for (String key : layout.modules) {
             HomeGrid.Cell cell = layout.cells.get(key);

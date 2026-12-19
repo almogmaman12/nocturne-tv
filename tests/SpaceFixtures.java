@@ -165,7 +165,7 @@ public final class SpaceFixtures {
         authored.modules.add("analog");
         authored.cells.put("analog", new HomeGrid.Cell(0, 0, 6, 3));
         authored.titles.put("analog", "Private Title");
-        authored.stacks.put("analog", Arrays.asList("date", "system", "bad", "date"));
+        authored.stacks.put("analog", Arrays.asList("date", "system", "bad", "date", "text", "countdown", "shortcut"));
         authored.note = "Private note";
         authored.countdown = "2040-01-01";
         // The live UI hands export a detached composition and may use read-only lists.

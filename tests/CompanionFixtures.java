@@ -107,7 +107,7 @@ public final class CompanionFixtures {
         check(original.get("theme","ice").equals("mint"));
         original.preview(null);
         check(original.get("theme","ice").equals("ice"));
-        for (int i=0;i<6;i++) {
+        for (int i=0;i<9;i++) {
             JSONObject invalid=new JSONObject(payload.toString());
             if(i==0) invalid.put("name","Evening");
             if(i==1) invalid.getJSONObject("layout").getJSONObject("cells").put("analog","20,6,6,3");
@@ -115,6 +115,9 @@ public final class CompanionFixtures {
             if(i==3) invalid.getJSONObject("settings").put("zoom",101);
             if(i==4) invalid.getJSONObject("settings").getJSONArray("lucentControlApps").put("not.installed");
             if(i==5) invalid.getJSONObject("layout").getJSONArray("apps").put("unknown");
+            if(i==6) invalid.getJSONObject("layout").getJSONObject("stacks").put("analog",new JSONArray().put("analog"));
+            if(i==7) invalid.getJSONObject("layout").getJSONObject("stacks").put("analog",new JSONArray().put("text"));
+            if(i==8) invalid.getJSONObject("layout").getJSONObject("titles").put("analog","invalid\u202etitle");
             boolean rejected=false;
             try { new PhoneDraft(invalid,original,library,allowed,themes); }
             catch(JSONException expected){rejected=true;}
