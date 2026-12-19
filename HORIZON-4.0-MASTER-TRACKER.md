@@ -1,0 +1,1116 @@
+# Horizon 4.0 master tracker
+
+Original requirements grouped by source section. Private device and account identifiers omitted. Section headings supply target, dependencies, priority and owner for every row. Unless overridden in the evidence table, each row has host and device status **Not started** for this cycle, no related change yet, and remaining work to audit, implement gaps and verify. Investigating includes inherited functionality at a7be726. See LUCENT-3-PROGRESS.md for earlier evidence. Exclusions apply to power and deliberate connectivity disruption tests throughout.
+
+## 1. Project information
+
+All versions · P0 · Coordinator · Depends on baseline audit
+
+ID | Requirement | Implementation
+---|---|---
+H1-001 | Current known version: | Investigating
+H1-002 | Nocturne Lucent 3.0 RC 1, Build 28. | Investigating
+H1-003 | Last known commit: | Investigating
+H1-004 | `a7be7266e2d912d06e93ab87bfc64a69c90294b0` | Investigating
+H1-005 | The repository may have newer commits. Always inspect the actual latest state before making changes. | Investigating
+H1-006 | Android 14, SDK 34. | Investigating
+H1-007 | Android Studio and development tools are available on my Windows PC. | Investigating
+H1-008 | Nocturne is my current default launcher. | Investigating
+H1-009 | Projectivy is installed as a recovery fallback. | Investigating
+H1-010 | Start by locating the existing local repository, checking Git status, inspecting the latest remote commits, and connecting to the TV. | Investigating
+H1-011 | If the connection fails, investigate the existing ADB configuration and wireless debugging discovery without rebooting or powering off the television. | Investigating
+
+## 2. Mandatory rules
+
+All versions · P0 · Coordinator · Depends on baseline audit
+
+ID | Requirement | Implementation
+---|---|---
+H2-001 | These rules apply throughout the entire project: | Investigating
+H2-002 | Work exclusively on `main`. | Investigating
+H2-003 | Do not create additional Git branches. | Investigating
+H2-004 | Preserve all existing user settings, profiles, layouts, wallpapers, favorites, folders, integrations, and application data. | Investigating
+H2-005 | Preserve the existing Android package name and APK signing identity. | Investigating
+H2-006 | Never uninstall Nocturne to install an update. | Investigating
+H2-007 | Never remove, disable, modify, or replace Projectivy. | Investigating
+H2-008 | Preserve Nocturne's existing default Home assignment. | Investigating
+H2-009 | Do not use paid services, paid APIs, external AI APIs, or subscriptions. | Investigating
+H2-010 | Do not require my PC to remain running for normal launcher functionality. | Investigating
+H2-011 | Keep Jellyfin optional. Nocturne must remain a general-purpose launcher. | Investigating
+H2-012 | Maintain complete Hebrew and English support, including correct RTL and LTR behavior. | Investigating
+H2-013 | Never commit credentials, tokens, signing keys, private screenshots, or personal device information. | Investigating
+H2-014 | Do not force-stop unrelated applications. | Investigating
+H2-015 | Do not factory reset or clear application data. | Investigating
+H2-016 | Do not introduce root requirements. | Investigating
+H2-017 | Do not fabricate features, performance measurements, test results, or device capabilities. | Investigating
+H2-018 | Critical television restriction | Investigating
+H2-019 | DO NOT TURN OFF MY TV. | Investigating
+H2-020 | Do not: | Investigating
+H2-021 | Reboot the television. | Investigating
+H2-022 | Shut it down. | Investigating
+H2-023 | Put it into standby or sleep. | Investigating
+H2-024 | Send power-button commands. | Investigating
+H2-025 | Execute `adb reboot`. | Investigating
+H2-026 | Simulate power loss. | Investigating
+H2-027 | Force network disconnections. | Investigating
+H2-028 | Perform tests that could intentionally turn off the display. | Investigating
+H2-029 | Change system power settings. | Investigating
+H2-030 | This restriction applies to you and every subagent. | Investigating
+H2-031 | Normal application navigation, signed in-place updates, screenshots, diagnostics, and non-disruptive application testing are allowed. | Investigating
+H2-032 | If a test requires violating these restrictions, mark it as excluded by owner instruction and continue with other tests. | Investigating
+
+## 3. Mandatory subagent orchestration
+
+All versions · P0 · Coordinator · Depends on baseline audit
+
+ID | Requirement | Implementation
+---|---|---
+H3-001 | Use native Codex subagents extensively throughout development. | Investigating
+H3-002 | Do not attempt to implement this entire project as one sequential agent. | Investigating
+H3-003 | Act as the primary coordinator and delegate specialized work to independent agents. | Investigating
+H3-004 | Use the maximum practical number of supported concurrent subagents without compromising quality or exhausting available resources unnecessarily. | Investigating
+H3-005 | Suggested roles: | Investigating
+H3-006 | Architecture and codebase audit agent. | Investigating
+H3-007 | UI/UX and visual design agent. | Investigating
+H3-008 | Android TV focus and D-pad navigation agent. | Investigating
+H3-009 | Performance and rendering agent. | Investigating
+H3-010 | Home editor and Spaces agent. | Investigating
+H3-011 | Widgets and application organization agent. | Investigating
+H3-012 | Phone Companion agent. | Investigating
+H3-013 | Music, Spotify, and Spotv integration agent. | Investigating
+H3-014 | Wallpaper, theme, and ambient engine agent. | Investigating
+H3-015 | Intelligence and automation agent. | Investigating
+H3-016 | Extensions architecture agent. | Investigating
+H3-017 | Security and privacy agent. | Investigating
+H3-018 | Hebrew, English, and accessibility agent. | Investigating
+H3-019 | Testing and regression agent. | Investigating
+H3-020 | Release and documentation agent. | Investigating
+H3-021 | Use actual supported subagent tools and models. Do not invent unavailable agent capabilities. | Investigating
+H3-022 | Delegate independent research, implementation, testing, and review tasks in parallel where appropriate. | Investigating
+H3-023 | Avoid concurrent edits to the same files. Assign explicit file ownership and integration boundaries. | Investigating
+H3-024 | Only the coordinator should control the final integration, shared Git operations, and physical TV testing schedule. | Investigating
+H3-025 | Every significant implementation must receive independent review from another agent. | Investigating
+H3-026 | If an agent discovers an issue, add it to the central tracker and ensure it is addressed. | Investigating
+H3-027 | Use the strongest available reasoning model for architectural decisions, difficult debugging, security, and final reviews. Use efficient supported models for exploration, repetitive implementation, and routine testing. | Investigating
+
+## 4. Initial comprehensive audit
+
+All versions · P0 · Coordinator · Depends on baseline audit
+
+ID | Requirement | Implementation
+---|---|---
+H4-001 | Before implementing new features, inspect the entire existing project. | Investigating
+H4-002 | Read: | Investigating
+H4-003 | `README.md` | Investigating
+H4-004 | `PROGRESS.md` | Investigating
+H4-005 | `LUCENT-3-PROGRESS.md` | Investigating
+H4-006 | `INTEGRATIONS.md` | Investigating
+H4-007 | All files under `reports/` | Investigating
+H4-008 | All device scripts. | Investigating
+H4-009 | All test scripts. | Investigating
+H4-010 | AndroidManifest.xml. | Investigating
+H4-011 | Build and signing configuration. | Investigating
+H4-012 | Existing Java classes. | Investigating
+H4-013 | Phone Companion HTML, JavaScript, and server implementation. | Investigating
+H4-014 | Existing Git history and releases. | Investigating
+H4-015 | Identify: | Investigating
+H4-016 | Completed features. | Investigating
+H4-017 | Partially implemented features. | Investigating
+H4-018 | Unfinished features. | Investigating
+H4-019 | Bugs. | Investigating
+H4-020 | Security weaknesses. | Investigating
+H4-021 | Architectural problems. | Investigating
+H4-022 | Performance bottlenecks. | Investigating
+H4-023 | Unused code and resources. | Investigating
+H4-024 | Broken or misleading settings. | Investigating
+H4-025 | Missing translations. | Investigating
+H4-026 | Missing device verification. | Investigating
+H4-027 | Features that exist but are difficult to discover. | Investigating
+H4-028 | Differences between documentation and actual behavior. | Investigating
+H4-029 | Do not blindly reimplement features that already exist. | Investigating
+H4-030 | Verify them, improve them, and integrate them into the final product. | Investigating
+
+## 5. Central development tracker
+
+All versions · P0 · Coordinator · Depends on baseline audit
+
+ID | Requirement | Implementation
+---|---|---
+H5-001 | Create and continuously maintain: | Investigating
+H5-002 | `HORIZON-4.0-MASTER-TRACKER.md` | Investigating
+H5-003 | The tracker must contain every requirement from this prompt and every additional issue discovered during development. | Investigating
+H5-004 | For every item, record: | Investigating
+H5-005 | Unique identifier. | Investigating
+H5-006 | Feature or issue. | Investigating
+H5-007 | Target version. | Investigating
+H5-008 | Priority. | Investigating
+H5-009 | Dependencies. | Investigating
+H5-010 | Responsible agent. | Investigating
+H5-011 | Implementation status. | Investigating
+H5-012 | Test status. | Investigating
+H5-013 | Physical device verification status. | Investigating
+H5-014 | Related commits. | Investigating
+H5-015 | Known limitations. | Investigating
+H5-016 | Remaining work. | Investigating
+H5-017 | Use these statuses: | Investigating
+H5-018 | Not started. | Investigating
+H5-019 | Investigating. | Investigating
+H5-020 | In development. | Investigating
+H5-021 | Implemented. | Investigating
+H5-022 | Host tested. | Investigating
+H5-023 | Device verified. | Investigating
+H5-024 | Blocked. | Investigating
+H5-025 | Excluded by owner instruction. | Investigating
+H5-026 | A feature is not complete simply because its code compiles. | Investigating
+H5-027 | Do not lose requirements between context compactions, model changes, or subagent sessions. | Investigating
+H5-028 | Update the tracker after every major implementation milestone. | Investigating
+H5-029 | Also maintain: | Investigating
+H5-030 | `ARCHITECTURE.md` | Investigating
+H5-031 | `TEST-MATRIX.md` | Investigating
+H5-032 | `PERFORMANCE-HISTORY.md` | Investigating
+H5-033 | `SECURITY-REVIEW.md` | Investigating
+H5-034 | `CHANGELOG.md` | Investigating
+H5-035 | `NEXT-STEPS.md` | Investigating
+H5-036 | These documents must make it possible for a completely new Codex session to resume development without losing context. | Investigating
+H5-037 | Implement every milestone below, in order where dependencies require it. | Investigating
+H5-038 | Do not stop after finishing a single version. | Investigating
+
+## 6. Nocturne 3.0 Final — Lucent
+
+3.0 · P0 · Coordinator · Depends on baseline audit
+
+ID | Requirement | Implementation
+---|---|---
+H6-001 | Complete and stabilize the existing Lucent experience. | Investigating
+H6-002 | Finish and improve: | Investigating
+H6-003 | Interactive Home editor. | Investigating
+H6-004 | Grid positioning. | Investigating
+H6-005 | Widget resizing. | Investigating
+H6-006 | Alignment guides. | Investigating
+H6-007 | Collision detection. | Investigating
+H6-008 | Independent dock positioning. | Investigating
+H6-009 | Dock resizing and customization. | Investigating
+H6-010 | Saved layouts. | Investigating
+H6-011 | Layout previews. | Investigating
+H6-012 | Undo and redo. | Investigating
+H6-013 | Layout duplication. | Investigating
+H6-014 | Profile-specific layouts. | Investigating
+H6-015 | Application folders. | Investigating
+H6-016 | Automatic folder organization. | Investigating
+H6-017 | Custom application artwork. | Investigating
+H6-018 | Custom folder artwork. | Investigating
+H6-019 | Widget gallery. | Investigating
+H6-020 | Control Center customization. | Investigating
+H6-021 | Local search. | Investigating
+H6-022 | Notification Center. | Investigating
+H6-023 | System-wide Now Playing. | Investigating
+H6-024 | Wallpaper Studio. | Investigating
+H6-025 | Theme Studio. | Investigating
+H6-026 | Ambient mode. | Investigating
+H6-027 | Local profiles. | Investigating
+H6-028 | Phone Companion. | Investigating
+H6-029 | Scheduled layouts and themes. | Investigating
+H6-030 | Backup and recovery. | Investigating
+H6-031 | Improve the existing interface without removing its recognizable Lucent visual identity. | Investigating
+H6-032 | Resolve clipping, inconsistent spacing, incorrect focus, missing states, inaccessible buttons, confusing menus, and translation problems. | Investigating
+H6-033 | Finish all practical release gates documented in the current repository. | Investigating
+H6-034 | Do not claim that excluded power-related tests have passed. | Investigating
+
+## 7. Nocturne 3.1 — Motion
+
+3.1 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H7-001 | Build a unified Lucent Motion Engine. | Not started
+H7-002 | Implement: | Not started
+H7-003 | Smooth focus transitions. | Not started
+H7-004 | Natural application selection animations. | Not started
+H7-005 | Fluid folder opening and closing. | Not started
+H7-006 | Animated widget resizing. | Not started
+H7-007 | Smooth Home layout changes. | Not started
+H7-008 | Page transitions. | Not started
+H7-009 | Shared-element transitions where appropriate. | Not started
+H7-010 | Wallpaper crossfades. | Not started
+H7-011 | Subtle parallax and depth. | Not started
+H7-012 | Animated Control Center. | Not started
+H7-013 | Smooth dialog transitions. | Not started
+H7-014 | Staggered content entrances. | Not started
+H7-015 | Animated theme changes. | Not started
+H7-016 | Consistent easing curves. | Not started
+H7-017 | Adjustable animation speed. | Not started
+H7-018 | Reduced-motion accessibility mode. | Not started
+H7-019 | Low-performance animation mode. | Not started
+H7-020 | Improve Lucent Glass: | Not started
+H7-021 | Adaptive glass opacity. | Not started
+H7-022 | Background-aware contrast. | Not started
+H7-023 | Dynamic tinting. | Not started
+H7-024 | Better optical depth. | Not started
+H7-025 | Consistent corner radii. | Not started
+H7-026 | More natural highlights. | Not started
+H7-027 | Improved text readability. | Not started
+H7-028 | Efficient cached blur. | Not started
+H7-029 | Configurable glass intensity. | Not started
+H7-030 | Do not replace efficient cached rendering with expensive effects without benchmarking. | Not started
+H7-031 | Animations must stop when they are not visible or necessary. | Not started
+H7-032 | Avoid excessive GPU usage, constant redraws, unnecessary allocations, and continuous background animations. | Not started
+H7-033 | The result should feel premium, intentional, and comparable in polish to modern high-end television interfaces while retaining its own identity. | Not started
+
+## 8. Nocturne 3.2 — Intelligence
+
+3.2 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H8-001 | Create Lucent Intelligence, a fully local personalization and automation engine. | Not started
+H8-002 | No paid AI services or cloud inference. | Not started
+H8-003 | Implement: | Not started
+H8-004 | Time-of-day application suggestions. | Not started
+H8-005 | Local usage-pattern analysis. | Not started
+H8-006 | Frequently used application recommendations. | Not started
+H8-007 | Intelligent folder suggestions. | Not started
+H8-008 | Automatic application categorization. | Not started
+H8-009 | Smart folders. | Not started
+H8-010 | Widget recommendations. | Not started
+H8-011 | Contextual Control Center shortcuts. | Not started
+H8-012 | Personalized Home greetings. | Not started
+H8-013 | Suggested layout improvements. | Not started
+H8-014 | Recently used application intelligence. | Not started
+H8-015 | User-controlled recommendation history. | Not started
+H8-016 | Explainable recommendations. | Not started
+H8-017 | Ability to disable every intelligent feature. | Not started
+H8-018 | Build a complete Routine Engine. | Not started
+H8-019 | Supported conditions should include, where technically available: | Not started
+H8-020 | Time of day. | Not started
+H8-021 | Day of week. | Not started
+H8-022 | Active profile. | Not started
+H8-023 | Current Space. | Not started
+H8-024 | Music playback state. | Not started
+H8-025 | Network availability. | Not started
+H8-026 | User-triggered actions. | Not started
+H8-027 | Application usage events. | Not started
+H8-028 | Supported actions: | Not started
+H8-029 | Change layout. | Not started
+H8-030 | Change theme. | Not started
+H8-031 | Change wallpaper. | Not started
+H8-032 | Activate a Space. | Not started
+H8-033 | Change visible widgets. | Not started
+H8-034 | Change Ambient configuration. | Not started
+H8-035 | Change Control Center shortcuts. | Not started
+H8-036 | Open an application when explicitly configured and supported. | Not started
+H8-037 | Provide a visual routine editor, condition builder, schedule preview, enable/disable controls, and local execution history. | Not started
+H8-038 | Do not allow routines to power off, reboot, or put the television into standby. | Not started
+
+## 9. Nocturne 3.3 — Spaces
+
+3.3 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H9-001 | Build Lucent Spaces. | Not started
+H9-002 | Spaces are independent customizable Home experiences, not merely wallpaper presets. | Not started
+H9-003 | Include default examples: | Not started
+H9-004 | Personal. | Not started
+H9-005 | Cinema. | Not started
+H9-006 | Music. | Not started
+H9-007 | Gaming. | Not started
+H9-008 | Minimal. | Not started
+H9-009 | Smart Home. | Not started
+H9-010 | Productivity. | Not started
+H9-011 | Night. | Not started
+H9-012 | Each Space should support its own: | Not started
+H9-013 | Wallpaper. | Not started
+H9-014 | Theme. | Not started
+H9-015 | Accent colors. | Not started
+H9-016 | Dock. | Not started
+H9-017 | Application shortcuts. | Not started
+H9-018 | Folders. | Not started
+H9-019 | Widget configuration. | Not started
+H9-020 | Layout. | Not started
+H9-021 | Control Center configuration. | Not started
+H9-022 | Ambient configuration. | Not started
+H9-023 | Implement: | Not started
+H9-024 | Space creation. | Not started
+H9-025 | Rename. | Not started
+H9-026 | Duplicate. | Not started
+H9-027 | Delete. | Not started
+H9-028 | Reordering. | Not started
+H9-029 | Visual previews. | Not started
+H9-030 | Fast switching. | Not started
+H9-031 | Animated transitions. | Not started
+H9-032 | Remote-friendly Space selector. | Not started
+H9-033 | Phone Companion editing. | Not started
+H9-034 | Scheduled activation. | Not started
+H9-035 | Optional intelligent suggestions. | Not started
+H9-036 | Per-profile Space management. | Not started
+H9-037 | Import and export. | Not started
+H9-038 | Safe migration from existing layouts. | Not started
+H9-039 | Keep the existing Home layout intact during migration. | Not started
+H9-040 | Make Spaces optional so users who prefer a single Home screen can continue using it normally. | Not started
+
+## 10. Advanced widget system
+
+3.3 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H10-001 | Build a complete modular widget architecture. | Not started
+H10-002 | Improve the existing widgets and add: | Not started
+H10-003 | Digital clock. | Not started
+H10-004 | Analog clock. | Not started
+H10-005 | Date. | Not started
+H10-006 | Calendar agenda. | Not started
+H10-007 | Weather. | Not started
+H10-008 | Weather forecast. | Not started
+H10-009 | Now Playing. | Not started
+H10-010 | Album artwork. | Not started
+H10-011 | Music controls. | Not started
+H10-012 | Recently used applications. | Not started
+H10-013 | Favorite applications. | Not started
+H10-014 | Application folders. | Not started
+H10-015 | Application shortcuts. | Not started
+H10-016 | Continue Watching. | Not started
+H10-017 | Recently added Jellyfin content. | Not started
+H10-018 | Network status. | Not started
+H10-019 | IP address. | Not started
+H10-020 | Storage usage. | Not started
+H10-021 | RAM usage. | Not started
+H10-022 | CPU information where available. | Not started
+H10-023 | Temperature where available. | Not started
+H10-024 | Server status. | Not started
+H10-025 | Countdown. | Not started
+H10-026 | Custom text. | Not started
+H10-027 | Photo slideshow. | Not started
+H10-028 | Smart Home shortcuts. | Not started
+H10-029 | Space switcher. | Not started
+H10-030 | Routine shortcuts. | Not started
+H10-031 | Quick settings. | Not started
+H10-032 | Implement: | Not started
+H10-033 | Multiple widget sizes. | Not started
+H10-034 | Individual appearance settings. | Not started
+H10-035 | Custom colors. | Not started
+H10-036 | Refresh intervals. | Not started
+H10-037 | Interactive widgets. | Not started
+H10-038 | Widget stacks. | Not started
+H10-039 | Stack switching. | Not started
+H10-040 | Preview thumbnails. | Not started
+H10-041 | Categorized widget gallery. | Not started
+H10-042 | Searchable widget gallery. | Not started
+H10-043 | Per-widget transparency. | Not started
+H10-044 | Configurable titles. | Not started
+H10-045 | Profile and Space compatibility. | Not started
+H10-046 | Graceful unavailable-data states. | Not started
+H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Not started
+
+## 11. Advanced application organization
+
+3.3 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H11-001 | Implement: | Not started
+H11-002 | Nested folders. | Not started
+H11-003 | Smart folders. | Not started
+H11-004 | Custom folder icons. | Not started
+H11-005 | Folder cover images. | Not started
+H11-006 | Folder colors. | Not started
+H11-007 | Folder appearance presets. | Not started
+H11-008 | Application aliases. | Not started
+H11-009 | Custom banners. | Not started
+H11-010 | Application hiding. | Not started
+H11-011 | Application sorting. | Not started
+H11-012 | Recently installed applications. | Not started
+H11-013 | Frequently used applications. | Not started
+H11-014 | Folder pinning. | Not started
+H11-015 | Dock folder customization. | Not started
+H11-016 | Application usage statistics where permitted. | Not started
+H11-017 | Improved automatic grouping. | Not started
+H11-018 | Preview and approval of bulk organization changes. | Not started
+H11-019 | Reliable undo. | Not started
+H11-020 | Automatic organization must never silently destroy manual organization. | Not started
+
+## 12. Complete Wallpaper Studio
+
+3.3 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H12-001 | Implement: | Not started
+H12-002 | Local wallpaper library. | Not started
+H12-003 | Wallpaper collections. | Not started
+H12-004 | Personal photo collections. | Not started
+H12-005 | Wallpaper rotation. | Not started
+H12-006 | Scheduled wallpapers. | Not started
+H12-007 | Image cropping. | Not started
+H12-008 | Position and scaling. | Not started
+H12-009 | Saturation. | Not started
+H12-010 | Contrast. | Not started
+H12-011 | Exposure. | Not started
+H12-012 | Blur. | Not started
+H12-013 | Dimming. | Not started
+H12-014 | Color temperature. | Not started
+H12-015 | Gradient overlays. | Not started
+H12-016 | Vignette. | Not started
+H12-017 | Live previews. | Not started
+H12-018 | Wallpaper favorites. | Not started
+H12-019 | Import and export. | Not started
+H12-020 | Per-profile wallpapers. | Not started
+H12-021 | Per-Space wallpapers. | Not started
+H12-022 | Album-art wallpapers. | Not started
+H12-023 | Photo slideshow. | Not started
+H12-024 | Animated wallpapers. | Not started
+H12-025 | Video wallpapers using efficient native playback. | Not started
+H12-026 | Video and animated wallpapers must include: | Not started
+H12-027 | Performance limits. | Not started
+H12-028 | Resolution limits where necessary. | Not started
+H12-029 | Pause when not visible. | Not started
+H12-030 | No unnecessary background decoding. | Not started
+H12-031 | Static fallback. | Not started
+H12-032 | Low-memory handling. | Not started
+H12-033 | Optional disable controls. | Not started
+H12-034 | Provide a curated selection of original or appropriately licensed visual presets. | Not started
+
+## 13. Complete Theme Studio
+
+3.3 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H13-001 | Implement: | Not started
+H13-002 | Theme creation. | Not started
+H13-003 | Theme editing. | Not started
+H13-004 | Theme duplication. | Not started
+H13-005 | Theme previews. | Not started
+H13-006 | Theme gallery. | Not started
+H13-007 | Theme import and export. | Not started
+H13-008 | Custom accent colors. | Not started
+H13-009 | Dynamic wallpaper-derived colors. | Not started
+H13-010 | Album-art-derived colors. | Not started
+H13-011 | Background colors. | Not started
+H13-012 | Surface colors. | Not started
+H13-013 | Text colors. | Not started
+H13-014 | Glass opacity. | Not started
+H13-015 | Corner radius. | Not started
+H13-016 | Focus indicators. | Not started
+H13-017 | Typography. | Not started
+H13-018 | Font size. | Not started
+H13-019 | Widget styling. | Not started
+H13-020 | Dock styling. | Not started
+H13-021 | Navigation styling. | Not started
+H13-022 | Light, dark, and adaptive appearance. | Not started
+H13-023 | Scheduled themes. | Not started
+H13-024 | Per-Space themes. | Not started
+H13-025 | Per-profile themes. | Not started
+H13-026 | Add several distinctive premium presets while preserving the original Lucent themes. | Not started
+H13-027 | Add Typography Studio and Sound Studio. | Not started
+H13-028 | Sound Studio should include optional navigation sounds, confirmation sounds, volume controls, sound presets, and the ability to disable all interface sounds. | Not started
+
+## 14. Advanced Ambient Experience
+
+3.3 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H14-001 | Build a complete personalized Ambient system. | Not started
+H14-002 | Include: | Not started
+H14-003 | Minimal clock. | Not started
+H14-004 | Analog clock. | Not started
+H14-005 | Weather dashboard. | Not started
+H14-006 | Music artwork. | Not started
+H14-007 | Music visual experience. | Not started
+H14-008 | Photo slideshow. | Not started
+H14-009 | Wallpaper gallery. | Not started
+H14-010 | Calendar dashboard. | Not started
+H14-011 | Personal information dashboard. | Not started
+H14-012 | Night appearance. | Not started
+H14-013 | Custom Ambient layouts. | Not started
+H14-014 | Per-Space Ambient settings. | Not started
+H14-015 | Scheduled appearance. | Not started
+H14-016 | Configurable transitions. | Not started
+H14-017 | Configurable information density. | Not started
+H14-018 | Burn-in mitigation. | Not started
+H14-019 | Low-resource rendering. | Not started
+H14-020 | Ambient mode must not turn off the television or change system power behavior. | Not started
+
+## 15. Nocturne 3.4 — Connected
+
+3.4 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H15-001 | Complete the Phone Companion and connected ecosystem. | Not started
+H15-002 | The companion must communicate directly with the TV over the local network without requiring a continuously running PC or paid cloud service. | Not started
+H15-003 | Improve the existing companion rather than starting over unnecessarily. | Not started
+H15-004 | Implement: | Not started
+H15-005 | Secure QR pairing. | Not started
+H15-006 | Explicit TV approval. | Not started
+H15-007 | Remembered devices. | Not started
+H15-008 | Trusted-device management. | Not started
+H15-009 | Device revocation. | Not started
+H15-010 | Reconnection. | Not started
+H15-011 | Local network discovery. | Not started
+H15-012 | Address-change handling. | Not started
+H15-013 | Clear connection states. | Not started
+H15-014 | Session expiration. | Not started
+H15-015 | Connection recovery. | Not started
+H15-016 | Responsive mobile interface. | Not started
+H15-017 | Hebrew and English. | Not started
+H15-018 | Correct RTL support. | Not started
+H15-019 | Installable web application where browser security requirements permit it. | Not started
+H15-020 | Safe handling of local HTTPS certificates. | Not started
+H15-021 | Native Android companion option if necessary and practical. | Not started
+H15-022 | Companion features: | Not started
+H15-023 | Remote navigation. | Not started
+H15-024 | D-pad controls. | Not started
+H15-025 | Gestures. | Not started
+H15-026 | Launcher search. | Not started
+H15-027 | Application launching. | Not started
+H15-028 | Home editing. | Not started
+H15-029 | Widget dragging. | Not started
+H15-030 | Widget resizing. | Not started
+H15-031 | Dock editing. | Not started
+H15-032 | Folder editing. | Not started
+H15-033 | Application renaming. | Not started
+H15-034 | Application artwork uploads. | Not started
+H15-035 | Wallpaper uploads. | Not started
+H15-036 | Theme editing. | Not started
+H15-037 | Space management. | Not started
+H15-038 | Profile management. | Not started
+H15-039 | Routine management. | Not started
+H15-040 | Control Center editing. | Not started
+H15-041 | Music controls. | Not started
+H15-042 | Backup and restore. | Not started
+H15-043 | Live launcher preview. | Not started
+H15-044 | Device diagnostics. | Not started
+H15-045 | Do not bypass Android security restrictions to control other applications. | Not started
+H15-046 | Clearly distinguish launcher-only remote control from system-wide capabilities. | Not started
+H15-047 | Do not weaken authentication or TLS security simply to make pairing easier. | Not started
+H15-048 | If physical phone interaction is required, complete everything else first and provide a concise verification checklist. | Not started
+H15-049 | Home server integrations | Not started
+H15-050 | Add optional integrations for: | Not started
+H15-051 | Jellyfin. | Not started
+H15-052 | Home Assistant. | Not started
+H15-053 | Local server status. | Not started
+H15-054 | Configurable HTTP/HTTPS health endpoints. | Not started
+H15-055 | Local network services. | Not started
+H15-056 | Provide secure credential handling and avoid unnecessary network scanning. | Not started
+H15-057 | All integrations must remain optional. | Not started
+
+## 16. Advanced Control Center
+
+3.4 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H16-001 | Build a modular Control Center. | Not started
+H16-002 | Implement: | Not started
+H16-003 | Custom tile positioning. | Not started
+H16-004 | Tile resizing. | Not started
+H16-005 | Tile reordering. | Not started
+H16-006 | Multiple tile styles. | Not started
+H16-007 | Application shortcuts. | Not started
+H16-008 | Media controls. | Not started
+H16-009 | Network information. | Not started
+H16-010 | System information. | Not started
+H16-011 | Theme switching. | Not started
+H16-012 | Space switching. | Not started
+H16-013 | Profile switching. | Not started
+H16-014 | Ambient shortcuts. | Not started
+H16-015 | Routine shortcuts. | Not started
+H16-016 | Phone Companion access. | Not started
+H16-017 | Home Assistant shortcuts. | Not started
+H16-018 | Server status. | Not started
+H16-019 | Privacy mode. | Not started
+H16-020 | Guest mode. | Not started
+H16-021 | Configurable appearance. | Not started
+H16-022 | Only expose real system controls supported by Android and the device. | Not started
+H16-023 | Unsupported controls should be clearly explained or omitted. | Not started
+
+## 17. Notification and discovery experience
+
+3.4 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H17-001 | Implement: | Not started
+H17-002 | Notification Center improvements. | Not started
+H17-003 | Per-application notification filters. | Not started
+H17-004 | Notification grouping. | Not started
+H17-005 | Optional local notification history. | Not started
+H17-006 | Privacy-sensitive previews. | Not started
+H17-007 | Supported notification actions. | Not started
+H17-008 | Clear history. | Not started
+H17-009 | Notification indicators. | Not started
+H17-010 | Dynamic Island-style launcher overlay. | Not started
+H17-011 | Media and notification status indicators. | Not started
+H17-012 | Universal local search. | Not started
+H17-013 | Command Palette. | Not started
+H17-014 | Searchable settings. | Not started
+H17-015 | Searchable widgets. | Not started
+H17-016 | Searchable Spaces. | Not started
+H17-017 | Searchable routines. | Not started
+H17-018 | Recent search history. | Not started
+H17-019 | Application aliases. | Not started
+H17-020 | Improved App Switcher. | Not started
+H17-021 | Do not persist sensitive notification content by default. | Not started
+H17-022 | Respect Android permissions and user privacy. | Not started
+
+## 18. Nocturne 3.5 — Resonance
+
+3.5 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H18-001 | Build an exceptional music experience. | Not started
+H18-002 | My related projects: | Not started
+H18-003 | Inspect these repositories to understand their playback, lyrics, synchronization, animation, and visual capabilities. | Not started
+H18-004 | Implement: | Not started
+H18-005 | Expanded system-wide Now Playing. | Not started
+H18-006 | Full-screen music player. | Not started
+H18-007 | Compact music player. | Not started
+H18-008 | Home music widget. | Not started
+H18-009 | Album artwork. | Not started
+H18-010 | Dynamic album-derived colors. | Not started
+H18-011 | Album-art backgrounds. | Not started
+H18-012 | Smooth artwork transitions. | Not started
+H18-013 | Playback progress interpolation. | Not started
+H18-014 | Play and pause. | Not started
+H18-015 | Previous and next. | Not started
+H18-016 | Seeking. | Not started
+H18-017 | Media session switching. | Not started
+H18-018 | Source application identification. | Not started
+H18-019 | Music-focused Ambient mode. | Not started
+H18-020 | Music Space. | Not started
+H18-021 | Phone Companion playback controls. | Not started
+H18-022 | Dynamic music indicators. | Not started
+H18-023 | Graceful handling of missing metadata. | Not started
+H18-024 | Correct behavior during track changes. | Not started
+H18-025 | Spotv integration | Not started
+H18-026 | Investigate and design a real optional integration with Spotv. | Not started
+H18-027 | Do not assume that its existing launcher activity provides a lyrics API. | Not started
+H18-028 | If an integration interface is required, design a documented, versioned, permission-aware contract for: | Not started
+H18-029 | Current track identity. | Not started
+H18-030 | Playback position. | Not started
+H18-031 | Playback state. | Not started
+H18-032 | Lyrics availability. | Not started
+H18-033 | Line timing. | Not started
+H18-034 | Word timing. | Not started
+H18-035 | Letter timing where genuine data exists. | Not started
+H18-036 | Reuse existing lyrics logic where technically appropriate and permitted. | Not started
+H18-037 | Do not fabricate synchronization timestamps. | Not started
+H18-038 | Do not modify my other repositories without separate permission. If changes are necessary there, prepare the required interface specification and integration instructions while implementing the Nocturne side. | Not started
+H18-039 | Add an optional beautiful full-screen lyrics experience inspired by the quality of my existing music projects. | Not started
+H18-040 | Ensure that all media features respect Android media-session capabilities. | Not started
+H18-041 | Do not represent unsupported Spotify operations as functional. | Not started
+
+## 19. Profiles, privacy, and accessibility
+
+3.5 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H19-001 | Complete the profile system. | Not started
+H19-002 | Implement: | Not started
+H19-003 | Independent profile preferences. | Not started
+H19-004 | Independent Spaces. | Not started
+H19-005 | Independent layouts. | Not started
+H19-006 | Independent themes. | Not started
+H19-007 | Independent application organization. | Not started
+H19-008 | Profile-specific integrations where practical. | Not started
+H19-009 | Profile switching. | Not started
+H19-010 | Guest mode. | Not started
+H19-011 | Privacy mode. | Not started
+H19-012 | Optional local profile PIN protection. | Not started
+H19-013 | Profile export and import. | Not started
+H19-014 | Safe profile deletion. | Not started
+H19-015 | A launcher-level PIN must not be described as system-level Android security. | Not started
+H19-016 | Accessibility: | Not started
+H19-017 | Large text. | Not started
+H19-018 | High contrast. | Not started
+H19-019 | Reduced motion. | Not started
+H19-020 | Clear focus indicators. | Not started
+H19-021 | Remote-only navigation. | Not started
+H19-022 | Consistent Back behavior. | Not started
+H19-023 | Accessible labels. | Not started
+H19-024 | Hebrew and English. | Not started
+H19-025 | Complete RTL and LTR verification. | Not started
+H19-026 | Readability from normal television viewing distance. | Not started
+
+## 20. Backup and Recovery Center
+
+3.5 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H20-001 | Build a complete local backup and recovery system. | Not started
+H20-002 | Include: | Not started
+H20-003 | Full launcher configuration backup. | Not started
+H20-004 | Layout backup. | Not started
+H20-005 | Theme backup. | Not started
+H20-006 | Space backup. | Not started
+H20-007 | Widget backup. | Not started
+H20-008 | Folder backup. | Not started
+H20-009 | Routine backup. | Not started
+H20-010 | Profile backup. | Not started
+H20-011 | Optional artwork and wallpaper backup. | Not started
+H20-012 | Automatic local backups. | Not started
+H20-013 | Backup history. | Not started
+H20-014 | Restore previews. | Not started
+H20-015 | Selective restore. | Not started
+H20-016 | Schema migration. | Not started
+H20-017 | Integrity validation. | Not started
+H20-018 | Corrupt backup handling. | Not started
+H20-019 | Previous-known-good configuration. | Not started
+H20-020 | Safe mode. | Not started
+H20-021 | Recovery Center. | Not started
+H20-022 | Reset individual modules. | Not started
+H20-023 | Recovery from missing applications. | Not started
+H20-024 | Recovery from invalid layouts. | Not started
+H20-025 | Never include credentials or private authentication material in ordinary unencrypted exports. | Not started
+H20-026 | Test recovery using disposable fixtures and profiles rather than destroying my actual configuration. | Not started
+
+## 21. Nocturne 4.0 — Horizon
+
+4.0 · P1 · Coordinator · Depends on verified Lucent baseline and relevant earlier modules
+
+ID | Requirement | Implementation
+---|---|---
+H21-001 | Build a complete modular extension ecosystem. | Not started
+H21-002 | The goal is to make Nocturne extensible without modifying its core for every new feature. | Not started
+H21-003 | Start with a safe declarative extension architecture. | Not started
+H21-004 | Implement: | Not started
+H21-005 | Versioned extension manifest. | Not started
+H21-006 | Extension registry. | Not started
+H21-007 | Compatibility requirements. | Not started
+H21-008 | Capability declarations. | Not started
+H21-009 | Permission model. | Not started
+H21-010 | Extension validation. | Not started
+H21-011 | Extension installation. | Not started
+H21-012 | Enable and disable. | Not started
+H21-013 | Uninstallation. | Not started
+H21-014 | Local extension management. | Not started
+H21-015 | Extension settings. | Not started
+H21-016 | Extension error isolation. | Not started
+H21-017 | Extension recovery. | Not started
+H21-018 | Developer diagnostics. | Not started
+H21-019 | Extension documentation. | Not started
+H21-020 | Example extensions. | Not started
+H21-021 | Local package import. | Not started
+H21-022 | Optional catalog support. | Not started
+H21-023 | Manual update checking. | Not started
+H21-024 | Supported extension types should include: | Not started
+H21-025 | Widgets. | Not started
+H21-026 | Themes. | Not started
+H21-027 | Wallpaper collections. | Not started
+H21-028 | Icon and banner packs. | Not started
+H21-029 | Control Center tiles. | Not started
+H21-030 | Search providers. | Not started
+H21-031 | Space presets. | Not started
+H21-032 | Ambient presets. | Not started
+H21-033 | Routine actions. | Not started
+H21-034 | Routine conditions. | Not started
+H21-035 | Supported integration adapters. | Not started
+H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Not started
+H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Not started
+H21-038 | If advanced executable extensions are considered, perform a separate security and Android compatibility assessment before implementing them. | Not started
+H21-039 | Create a polished Extension Manager with: | Not started
+H21-040 | Installed extensions. | Not started
+H21-041 | Browse. | Not started
+H21-042 | Categories. | Not started
+H21-043 | Search. | Not started
+H21-044 | Extension details. | Not started
+H21-045 | Screenshots. | Not started
+H21-046 | Compatibility indicators. | Not started
+H21-047 | Permissions. | Not started
+H21-048 | Version information. | Not started
+H21-049 | Enable/disable controls. | Not started
+H21-050 | Manual updates. | Not started
+H21-051 | Error messages. | Not started
+H21-052 | Provide a complete developer guide and working sample extensions. | Not started
+
+## 22. Architecture and maintainability
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H22-001 | The previous audit found approximately 6,590 lines in `MainActivity.java`. | Not started
+H22-002 | Inspect the actual current size and responsibilities. | Not started
+H22-003 | Gradually separate major systems into maintainable components, potentially including: | Not started
+H22-004 | HomeController. | Not started
+H22-005 | FocusEngine. | Not started
+H22-006 | AnimationEngine. | Not started
+H22-007 | SettingsController. | Not started
+H22-008 | CompanionController. | Not started
+H22-009 | MediaController. | Not started
+H22-010 | WallpaperEngine. | Not started
+H22-011 | ThemeEngine. | Not started
+H22-012 | RoutineEngine. | Not started
+H22-013 | SpaceManager. | Not started
+H22-014 | WidgetRegistry. | Not started
+H22-015 | ExtensionManager. | Not started
+H22-016 | BackupManager. | Not started
+H22-017 | ProfileManager. | Not started
+H22-018 | DiagnosticsManager. | Not started
+H22-019 | These names are suggestions, not mandatory architecture. | Not started
+H22-020 | Choose the structure that best fits the existing code. | Not started
+H22-021 | Avoid unnecessary full rewrites. | Not started
+H22-022 | Preserve behavior and performance during refactoring. | Not started
+H22-023 | Keep UI, persistence, network operations, rendering, and business logic appropriately separated. | Not started
+H22-024 | Add versioned schemas, validation, bounded caches, lifecycle-aware components, and reliable resource cleanup. | Not started
+H22-025 | Review the existing global `usesCleartextTraffic="true"` setting. Reduce unnecessary cleartext exposure while preserving legitimate local Jellyfin and other explicitly configured integrations. | Not started
+
+## 23. Performance engineering
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H23-001 | Performance is a core requirement, not an optional final task. | Not started
+H23-002 | The previous Build 28 measurements reported: | Not started
+H23-003 | Short navigation p95: 25 ms. | Not started
+H23-004 | Short navigation jank: approximately 0.24%. | Not started
+H23-005 | Extended navigation p95: 25 ms. | Not started
+H23-006 | Extended navigation jank: approximately 0.08%. | Not started
+H23-007 | Median warm startup: 429 ms. | Not started
+H23-008 | PSS: approximately 100257 KiB in the recorded sample. | Not started
+H23-009 | These are historical reference measurements, not guaranteed current results. | Not started
+H23-010 | Establish a fresh baseline using matched device conditions. | Not started
+H23-011 | Target: | Not started
+H23-012 | Smooth 60 FPS presentation wherever hardware permits. | Not started
+H23-013 | Minimal missed frame deadlines. | Not started
+H23-014 | No significant regression from the existing launcher. | Not started
+H23-015 | Fast application launching. | Not started
+H23-016 | Fast Home restoration. | Not started
+H23-017 | Low input latency. | Not started
+H23-018 | Controlled RAM usage. | Not started
+H23-019 | Controlled graphics memory. | Not started
+H23-020 | Minimal idle CPU usage. | Not started
+H23-021 | No unnecessary network requests. | Not started
+H23-022 | No unnecessary background work. | Not started
+H23-023 | Investigate: | Not started
+H23-024 | Main-thread blocking. | Not started
+H23-025 | Layout passes. | Not started
+H23-026 | View reconstruction. | Not started
+H23-027 | Focus transitions. | Not started
+H23-028 | Bitmap allocations. | Not started
+H23-029 | Image decoding. | Not started
+H23-030 | Hardware layers. | Not started
+H23-031 | Blur rendering. | Not started
+H23-032 | Animation invalidation. | Not started
+H23-033 | Memory leaks. | Not started
+H23-034 | Network timeouts. | Not started
+H23-035 | Cache behavior. | Not started
+H23-036 | Lifecycle cleanup. | Not started
+H23-037 | Widget refresh frequency. | Not started
+H23-038 | Use actual Android diagnostics, existing benchmark scripts, frame statistics, and Perfetto where practical. | Not started
+H23-039 | Do not claim 60 FPS based on visual appearance alone. | Not started
+H23-040 | Benchmark comparable configurations before and after major changes. | Not started
+H23-041 | If a feature causes a regression, optimize it or provide an efficient fallback. | Not started
+
+## 24. Testing and physical device verification
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H24-001 | For every major milestone: | Not started
+H24-002 | Run existing automated tests. | Not started
+H24-003 | Add relevant new tests. | Not started
+H24-004 | Build the application. | Not started
+H24-005 | Verify the APK signature. | Not started
+H24-006 | Install the update in place. | Not started
+H24-007 | Confirm that existing data remains intact. | Not started
+H24-008 | Confirm that Nocturne remains the default Home launcher. | Not started
+H24-009 | Confirm that Projectivy remains available. | Not started
+H24-010 | Test the new functionality on the actual TV. | Not started
+H24-011 | Inspect screenshots and visual states. | Not started
+H24-012 | Test D-pad navigation. | Not started
+H24-013 | Test Hebrew and English. | Not started
+H24-014 | Check logs for errors. | Not started
+H24-015 | Measure performance. | Not started
+H24-016 | Fix regressions. | Not started
+H24-017 | Update documentation and the tracker. | Not started
+H24-018 | Commit the verified milestone. | Not started
+H24-019 | Use ADB to inspect actual behavior, not just screenshots from an emulator. | Not started
+H24-020 | Test: | Not started
+H24-021 | Home navigation. | Not started
+H24-022 | Every settings category. | Not started
+H24-023 | All major dialogs. | Not started
+H24-024 | Focus restoration. | Not started
+H24-025 | Back navigation. | Not started
+H24-026 | Widgets. | Not started
+H24-027 | Layout persistence. | Not started
+H24-028 | Spaces. | Not started
+H24-029 | Themes. | Not started
+H24-030 | Profiles. | Not started
+H24-031 | Folders. | Not started
+H24-032 | Search. | Not started
+H24-033 | Media sessions. | Not started
+H24-034 | Track changes. | Not started
+H24-035 | Playback controls. | Not started
+H24-036 | Companion security. | Not started
+H24-037 | Backup restoration. | Not started
+H24-038 | Invalid configuration. | Not started
+H24-039 | Missing applications. | Not started
+H24-040 | Denied permissions. | Not started
+H24-041 | Extension installation and removal. | Not started
+H24-042 | Error recovery. | Not started
+H24-043 | Long-duration application stability without power tests. | Not started
+H24-044 | Do not perform destructive testing on my real profile. | Not started
+H24-045 | Do not interrupt active television usage unnecessarily. | Not started
+H24-046 | Do not power off, reboot, sleep, or disconnect the TV. | Not started
+
+## 25. Git and release management
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H25-001 | Use small, meaningful commits on `main`. | Not started
+H25-002 | Do not leave all development in one massive uncommitted change. | Not started
+H25-003 | After each verified milestone: | Not started
+H25-004 | Review the diff. | Not started
+H25-005 | Run relevant tests. | Not started
+H25-006 | Commit the changes. | Not started
+H25-007 | Update the tracker. | Not started
+H25-008 | Push verified changes to the existing GitHub `main` branch. | Not started
+H25-009 | Do not force-push or rewrite history. | Not started
+H25-010 | If remote changes conflict with local work, reconcile them safely. | Not started
+H25-011 | Create local signed APK artifacts for: | Not started
+H25-012 | 3.0 Final. | Not started
+H25-013 | 3.1 Motion. | Not started
+H25-014 | 3.2 Intelligence. | Not started
+H25-015 | 3.3 Spaces. | Not started
+H25-016 | 3.4 Connected. | Not started
+H25-017 | 3.5 Resonance. | Not started
+H25-018 | 4.0 Horizon. | Not started
+H25-019 | Use appropriate version names and increasing version codes. | Not started
+H25-020 | Do not publish public releases or upload private artifacts without separate authorization. | Not started
+H25-021 | The final Horizon APK must preserve the existing signing identity and support a normal in-place update. | Not started
+
+## 26. Visual quality requirements
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H26-001 | I want Nocturne to feel like a premium television operating system experience, not a collection of disconnected Android settings screens. | Not started
+H26-002 | Maintain and refine the Lucent identity: | Not started
+H26-003 | Elegant glass surfaces. | Not started
+H26-004 | Cinematic wallpapers. | Not started
+H26-005 | Beautiful application banners. | Not started
+H26-006 | Intentional typography. | Not started
+H26-007 | Consistent spacing. | Not started
+H26-008 | Subtle depth. | Not started
+H26-009 | Smooth animations. | Not started
+H26-010 | Clear focus indicators. | Not started
+H26-011 | Minimal unnecessary clutter. | Not started
+H26-012 | Excellent readability. | Not started
+H26-013 | Thoughtful empty states. | Not started
+H26-014 | Consistent visual language. | Not started
+H26-015 | Do not add features merely to increase the feature count. | Not started
+H26-016 | Every feature should be discoverable, useful, integrated, and visually polished. | Not started
+H26-017 | Make independent design decisions when necessary, but preserve existing customization options and user data. | Not started
+H26-018 | Inspect actual TV screenshots throughout development and refine the appearance. | Not started
+
+## 27. Additional improvements
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H27-001 | You are encouraged to discover and implement additional meaningful features beyond this prompt. | Not started
+H27-002 | Research the existing launcher, competing launcher concepts, Android TV capabilities, and opportunities for better usability. | Not started
+H27-003 | Additional features must: | Not started
+H27-004 | Fit the product vision. | Not started
+H27-005 | Be technically realistic. | Not started
+H27-006 | Respect Android security. | Not started
+H27-007 | Avoid paid dependencies. | Not started
+H27-008 | Preserve performance. | Not started
+H27-009 | Be optional where appropriate. | Not started
+H27-010 | Be documented and tested. | Not started
+H27-011 | Add every accepted additional feature to the master tracker. | Not started
+H27-012 | Do not allow additional ideas to cause the original requirements to be forgotten. | Not started
+
+## 28. Autonomous execution
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H28-001 | Do not merely return a plan. | Not started
+H28-002 | Actually inspect, implement, build, install, test, refine, and document the project. | Not started
+H28-003 | Continue autonomously through the entire roadmap until Horizon 4.0 is completed as far as technically possible. | Not started
+H28-004 | Do not stop after Lucent 3.0 Final. | Not started
+H28-005 | Do not stop after a successful build. | Not started
+H28-006 | Do not stop after adding UI placeholders. | Not started
+H28-007 | Do not ask me to approve every routine engineering decision. | Not started
+H28-008 | Only ask for my involvement when: | Not started
+H28-009 | Physical interaction is genuinely required. | Not started
+H28-010 | A necessary credential or permission is unavailable. | Not started
+H28-011 | A destructive or irreversible operation would be required. | Not started
+H28-012 | A change to another repository requires authorization. | Not started
+H28-013 | A critical blocker cannot be resolved safely. | Not started
+H28-014 | When one feature is blocked, document it and continue working on independent features. | Not started
+H28-015 | Do not repeatedly attempt a blocked operation without a meaningful change in approach. | Not started
+H28-016 | If context or execution limits are approaching, update all progress documents, commit safe completed work, and leave exact continuation instructions. | Not started
+H28-017 | Do not silently abandon unfinished requirements. | Not started
+
+## 29. Final completion audit
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H29-001 | Before declaring Horizon 4.0 complete, assign independent subagents to audit the entire project again. | Not started
+H29-002 | Perform: | Not started
+H29-003 | Full requirements audit against this original prompt. | Not started
+H29-004 | Architecture review. | Not started
+H29-005 | Security review. | Not started
+H29-006 | Performance review. | Not started
+H29-007 | UI/UX review. | Not started
+H29-008 | Accessibility review. | Not started
+H29-009 | Hebrew and English review. | Not started
+H29-010 | Regression testing. | Not started
+H29-011 | Extension-system review. | Not started
+H29-012 | Backup and recovery review. | Not started
+H29-013 | Physical TV verification. | Not started
+H29-014 | Git and release integrity review. | Not started
+H29-015 | Compare the master tracker with the actual implementation. | Not started
+H29-016 | Find missing features, incomplete controls, placeholder functionality, unreachable settings, fake data, broken workflows, and unverified claims. | Not started
+H29-017 | Fix every practical issue discovered. | Not started
+H29-018 | Repeat the review where necessary. | Not started
+H29-019 | A requirement may remain incomplete only when there is a genuine technical limitation, missing authorization, unavailable hardware capability, or owner-imposed restriction. | Not started
+H29-020 | Clearly document such cases. | Not started
+
+## 30. Final deliverables
+
+All versions · P0 · Coordinator · Depends on applicable milestone evidence
+
+ID | Requirement | Implementation
+---|---|---
+H30-001 | At the end, provide: | Not started
+H30-002 | Complete Nocturne 4.0 Horizon source code. | Not started
+H30-003 | Updated GitHub main branch. | Not started
+H30-004 | Signed Horizon APK. | Not started
+H30-005 | Verified installation on my TV. | Not started
+H30-006 | Complete feature inventory. | Not started
+H30-007 | Updated architecture documentation. | Not started
+H30-008 | Extension developer documentation. | Not started
+H30-009 | User guide. | Not started
+H30-010 | Full changelog. | Not started
+H30-011 | Security review. | Not started
+H30-012 | Test results. | Not started
+H30-013 | Performance comparison. | Not started
+H30-014 | Screenshots of major features. | Not started
+H30-015 | Backup and recovery instructions. | Not started
+H30-016 | Known limitations. | Not started
+H30-017 | List of excluded tests. | Not started
+H30-018 | Final master tracker. | Not started
+H30-019 | Exact Git commit and installed APK version. | Not started
+H30-020 | Provide an honest final report distinguishing implemented, tested, device-verified, blocked, and excluded functionality. | Not started
+H30-021 | Never claim that everything is complete unless the evidence supports it. | Not started
+H30-022 | Continue actual development through Lucent, Motion, Intelligence, Spaces, Connected, Resonance, and finally Horizon 4.0. | Not started
+H30-023 | Remember the most important operational restriction throughout the entire mission: | Not started
+H30-024 | **NEVER TURN OFF, REBOOT, OR PUT MY TELEVISION INTO STANDBY.** | Not started
