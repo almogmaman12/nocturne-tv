@@ -12,6 +12,10 @@ public final class CompanionFixtures {
     }
     public static void main(String[] args) throws Exception {
         Context c = new Context();
+        LocalSuggestions home = new LocalSuggestions(c);
+        home.record("original");
+        check(home.ranked().equals(Collections.singletonList("original")));
+        check(Arrays.stream(home.counts("original")).sum()==1);
         Profile original = new Profile(c);
         original.set("unrelatedKey","privateFixture");
         original.setList("favorites",Arrays.asList("tv.player"));
@@ -62,12 +66,19 @@ public final class CompanionFixtures {
         check(themes.save("Mint",LucentThemes.fromProfile(original)));
         check(!themes.get("Mint").toString().contains("privateFixture"));
         check(LocalProfiles.select(c,"Guest",true));
+        LocalSuggestions guest = new LocalSuggestions(c);
+        check(guest.ranked().isEmpty());
+        guest.record("guest");
+        check(guest.ranked().equals(Collections.singletonList("guest")));
+        guest.reset();
+        check(guest.ranked().isEmpty());
         check(new Profile(c).list("favorites").isEmpty());
         check(new HomeLayouts(c).names().isEmpty());
         check(new LucentThemes(c).names().isEmpty());
         check(!LocalProfiles.select(c,"Guest",true));
         check(!LocalProfiles.select(c,"Missing",false));
         check(LocalProfiles.select(c,"Home",false));
+        check(new LocalSuggestions(c).ranked().equals(Collections.singletonList("original")));
         Profile returned=new Profile(c);
         check(returned.get("theme","ice").equals("mint"));
         check(returned.categoryApps("Cinema").equals(Arrays.asList("tv.player")));

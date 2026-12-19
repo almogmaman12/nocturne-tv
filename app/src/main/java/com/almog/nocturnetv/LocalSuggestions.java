@@ -15,7 +15,7 @@ final class LocalSuggestions {
     private final SharedPreferences data;
 
     LocalSuggestions(Context context) {
-        data = context.getSharedPreferences("nocturne_suggestions", Context.MODE_PRIVATE);
+        data = context.getSharedPreferences("nocturne_suggestions" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
     }
 
     void record(String id) {
@@ -26,7 +26,7 @@ final class LocalSuggestions {
         if (item == null) item = new JSONObject();
         try {
             String key = Integer.toString(segment);
-            item.put(key, Math.min(1000, item.optInt(key) + 1));
+            item.put(key, Math.min(1000, count(item, key) + 1));
             item.put("used", System.currentTimeMillis());
             json.put(id, item);
             data.edit().putString("counts", json.toString()).apply();
@@ -51,10 +51,19 @@ final class LocalSuggestions {
 
     private JSONObject history() {
         try { return new JSONObject(data.getString("counts", "{}")); }
-        catch (JSONException corrupt) { return new JSONObject(); }
+        catch (JSONException | ClassCastException corrupt) { return new JSONObject(); }
+    }
+
+    int[] counts(String id) {
+        JSONObject item = history().optJSONObject(id);
+        return new int[]{count(item, "0"), count(item, "1")};
+    }
+
+    private static int count(JSONObject item, String key) {
+        return item == null ? 0 : Math.max(0, Math.min(1000, item.optInt(key)));
     }
 
     private static int score(JSONObject item, String segment, String other) {
-        return item.optInt(segment) * 3 + item.optInt(other);
+        return count(item, segment) * 3 + count(item, other);
     }
 }

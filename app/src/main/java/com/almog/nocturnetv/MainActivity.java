@@ -1870,14 +1870,15 @@ public final class MainActivity extends Activity {
             default:
                 boolean single = key.equals("shortcut");
                 List<App> list = namedApps(single ? Arrays.asList(active.shortcut) : key.equals("frequent") ?
-                        recommendations.ranked() : profile.list(key.equals("recent") ? "recents" : "favorites"), false);
+                        (suggestionsEnabled() ? recommendations.ranked() : new ArrayList<String>()) : profile.list(key.equals("recent") ? "recents" : "favorites"), false);
                 List<Drawable> images = new ArrayList<>();
                 for (App app : list) {
                     Drawable art = app.banner == null ? app.icon : app.banner;
                     if (art != null) images.add(cloneIcon(art));
                     if (images.size() == 5) break;
                 }
-                if (list.isEmpty()) card.empty(t("No apps yet", "אין אפליקציות עדיין"));
+                if (key.equals("frequent") && !suggestionsEnabled()) card.empty(t("Local suggestions off", "הצעות מקומיות כבויות"));
+                else if (list.isEmpty()) card.empty(t("No apps yet", "אין אפליקציות עדיין"));
                 else {
                     card.apps(images, list.get(0).label, single);
                     click = single ? () -> launchApp(list.get(0)) : () -> showPersonalAppOverlay(personalWidgetLabel(key), list);
@@ -3488,7 +3489,7 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(app.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (!start(intent)) return;
-        if (!safe() && profile.enabled("lucentSuggestions", false)) recommendations.record(app.id);
+        if (suggestionsEnabled()) recommendations.record(app.id);
         if (!safe()) {
             List<String> recent = profile.list("recents");
             recent.remove(app.id);
@@ -3615,6 +3616,29 @@ public final class MainActivity extends Activity {
                         }
                     })) render("home", focus);
                 }).show();
+        styleLucentDialog(dialog);
+    }
+
+    private boolean suggestionsEnabled() {
+        return !safe() && profile.enabled("lucentSuggestions", false);
+    }
+
+    private void explainSuggestions() {
+        StringBuilder message = new StringBuilder(t(
+                "Launches before and after 14:00 are counted separately. The current period counts triple. Recent use breaks ties. Counts stop at 1,000 per period.",
+                "הפעלות לפני 14:00 ומשעה זו ואילך נספרות בנפרד. לתקופה הנוכחית משקל משולש. במקרה של שוויון יש עדיפות לשימוש האחרון. הספירה מוגבלת ל־1,000 לכל תקופה."));
+        List<App> ranked = namedApps(recommendations.ranked(), false);
+        if (ranked.isEmpty()) message.append(t("\n\nNo recorded launches yet.", "\n\nעדיין לא נרשמו הפעלות."));
+        for (int i = 0; i < Math.min(5, ranked.size()); i++) {
+            App app = ranked.get(i);
+            int[] counts = recommendations.counts(app.id);
+            message.append("\n\n").append(app.label).append("\n")
+                    .append(t("Before 14:00 · ", "לפני 14:00 · ")).append(counts[0])
+                    .append(t("    From 14:00 · ", "    מ־14:00 · ")).append(counts[1]);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(t("Why these apps?", "למה האפליקציות האלה?"))
+                .setMessage(message).setPositiveButton(t("Close", "סגירה"), null).show();
         styleLucentDialog(dialog);
     }
 
@@ -4101,7 +4125,7 @@ public final class MainActivity extends Activity {
                             chips.addView(chip, chipSize);
                         }
                     }
-                    List<App> suggestions = profile.enabled("lucentSuggestions", false)
+                    List<App> suggestions = suggestionsEnabled()
                             ? namedApps(recommendations.ranked(), false) : new ArrayList<>();
                     if (suggestions.isEmpty()) suggestions = namedApps(profile.list("favorites"), false);
                     if (suggestions.isEmpty()) suggestions = visibleApps();
@@ -4689,6 +4713,8 @@ public final class MainActivity extends Activity {
                 action(t("Control Center tiles","אריחי מרכז הבקרה"), "settings:tiles",this::editControlTiles);
                 action(t("Control Center shortcuts", "קיצורי מרכז הבקרה"), "settings:control-shortcuts", this::chooseControlShortcuts);
                 toggle("lucent:suggestions", "lucentSuggestions", t("Local app suggestions", "הצעות מקומיות לאפליקציות"), false);
+                if (suggestionsEnabled()) action(t("Why these apps?", "למה האפליקציות האלה?"),
+                        "settings:why-suggestions", this::explainSuggestions);
                 action(t("Reset suggestion history", "איפוס היסטוריית ההצעות"), "settings:reset-suggestions", () -> {
                     AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Reset local launch counts?", "לאפס ספירות הפעלה מקומיות?"))
                             .setNegativeButton(t("Cancel", "ביטול"), null).setPositiveButton(t("Reset", "איפוס"),
