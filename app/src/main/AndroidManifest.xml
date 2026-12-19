@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.almog.nocturnetv" android:versionCode="30" android:versionName="3.0.0-lucent-rc.3">
+    package="com.almog.nocturnetv" android:versionCode="31" android:versionName="3.3.0-spaces-preview.1">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
