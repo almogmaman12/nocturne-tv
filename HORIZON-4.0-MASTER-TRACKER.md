@@ -279,27 +279,27 @@ H8-014 | Recently used application intelligence. | Not started
 H8-015 | User-controlled recommendation history. | Host tested
 H8-016 | Explainable recommendations. | Host tested
 H8-017 | Ability to disable every intelligent feature. | Not started
-H8-018 | Build a complete Routine Engine. | Not started
+H8-018 | Build a complete Routine Engine. | Implemented
 H8-019 | Supported conditions should include, where technically available: | Not started
-H8-020 | Time of day. | Not started
-H8-021 | Day of week. | Not started
-H8-022 | Active profile. | Not started
-H8-023 | Current Space. | Not started
-H8-024 | Music playback state. | Not started
-H8-025 | Network availability. | Not started
-H8-026 | User-triggered actions. | Not started
+H8-020 | Time of day. | Host tested
+H8-021 | Day of week. | Host tested
+H8-022 | Active profile. | Host tested
+H8-023 | Current Space. | Host tested
+H8-024 | Music playback state. | Host tested
+H8-025 | Network availability. | Host tested
+H8-026 | User-triggered actions. | Host tested
 H8-027 | Application usage events. | Not started
 H8-028 | Supported actions: | Not started
-H8-029 | Change layout. | Not started
-H8-030 | Change theme. | Not started
-H8-031 | Change wallpaper. | Not started
-H8-032 | Activate a Space. | Not started
+H8-029 | Change layout. | Implemented
+H8-030 | Change theme. | Implemented
+H8-031 | Change wallpaper. | Implemented
+H8-032 | Activate a Space. | Implemented
 H8-033 | Change visible widgets. | Not started
-H8-034 | Change Ambient configuration. | Not started
+H8-034 | Change Ambient configuration. | Implemented
 H8-035 | Change Control Center shortcuts. | Not started
 H8-036 | Open an application when explicitly configured and supported. | Not started
-H8-037 | Provide a visual routine editor, condition builder, schedule preview, enable/disable controls, and local execution history. | Not started
-H8-038 | Do not allow routines to power off, reboot, or put the television into standby. | Not started
+H8-037 | Provide a visual routine editor, condition builder, schedule preview, enable/disable controls, and local execution history. | Host tested
+H8-038 | Do not allow routines to power off, reboot, or put the television into standby. | Host tested
 
 ## 9. Nocturne 3.3 — Spaces
 
@@ -333,17 +333,17 @@ H9-023 | Implement: | Not started
 H9-024 | Space creation. | Host tested
 H9-025 | Rename. | Host tested
 H9-026 | Duplicate. | Host tested
-H9-027 | Delete. | Not started
+H9-027 | Delete. | Host tested
 H9-028 | Reordering. | Host tested
 H9-029 | Visual previews. | Not started
 H9-030 | Fast switching. | Investigating
 H9-031 | Animated transitions. | Not started
 H9-032 | Remote-friendly Space selector. | Device verified
 H9-033 | Phone Companion editing. | Investigating
-H9-034 | Scheduled activation. | Not started
+H9-034 | Scheduled activation. | Implemented
 H9-035 | Optional intelligent suggestions. | Not started
 H9-036 | Per-profile Space management. | Host tested
-H9-037 | Import and export. | Not started
+H9-037 | Import and export. | Host tested
 H9-038 | Safe migration from existing layouts. | Host tested
 H9-039 | Keep the existing Home layout intact during migration. | Host tested
 H9-040 | Make Spaces optional so users who prefer a single Home screen can continue using it normally. | Host tested
@@ -391,13 +391,13 @@ H10-034 | Individual appearance settings. | Not started
 H10-035 | Custom colors. | Not started
 H10-036 | Refresh intervals. | Not started
 H10-037 | Interactive widgets. | Not started
-H10-038 | Widget stacks. | Not started
-H10-039 | Stack switching. | Not started
+H10-038 | Widget stacks. | Host tested
+H10-039 | Stack switching. | Implemented
 H10-040 | Preview thumbnails. | Not started
 H10-041 | Categorized widget gallery. | Not started
 H10-042 | Searchable widget gallery. | Not started
 H10-043 | Per-widget transparency. | Not started
-H10-044 | Configurable titles. | Not started
+H10-044 | Configurable titles. | Implemented
 H10-045 | Profile and Space compatibility. | Not started
 H10-046 | Graceful unavailable-data states. | Not started
 H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Not started
@@ -745,29 +745,29 @@ ID | Requirement | Implementation
 H20-001 | Build a complete local backup and recovery system. | Not started
 H20-002 | Include: | Not started
 H20-003 | Full launcher configuration backup. | Not started
-H20-004 | Layout backup. | Not started
-H20-005 | Theme backup. | Not started
+H20-004 | Layout backup. | Implemented
+H20-005 | Theme backup. | Implemented
 H20-006 | Space backup. | Not started
-H20-007 | Widget backup. | Not started
-H20-008 | Folder backup. | Not started
+H20-007 | Widget backup. | Implemented
+H20-008 | Folder backup. | Implemented
 H20-009 | Routine backup. | Not started
 H20-010 | Profile backup. | Not started
 H20-011 | Optional artwork and wallpaper backup. | Not started
-H20-012 | Automatic local backups. | Not started
-H20-013 | Backup history. | Not started
-H20-014 | Restore previews. | Not started
-H20-015 | Selective restore. | Not started
+H20-012 | Automatic local backups. | Host tested
+H20-013 | Backup history. | Host tested
+H20-014 | Restore previews. | Implemented
+H20-015 | Selective restore. | Host tested
 H20-016 | Schema migration. | Not started
-H20-017 | Integrity validation. | Not started
-H20-018 | Corrupt backup handling. | Not started
+H20-017 | Integrity validation. | Host tested
+H20-018 | Corrupt backup handling. | Host tested
 H20-019 | Previous-known-good configuration. | Not started
 H20-020 | Safe mode. | Not started
-H20-021 | Recovery Center. | Not started
+H20-021 | Recovery Center. | Implemented
 H20-022 | Reset individual modules. | Not started
 H20-023 | Recovery from missing applications. | Not started
 H20-024 | Recovery from invalid layouts. | Not started
 H20-025 | Never include credentials or private authentication material in ordinary unencrypted exports. | Not started
-H20-026 | Test recovery using disposable fixtures and profiles rather than destroying my actual configuration. | Not started
+H20-026 | Test recovery using disposable fixtures and profiles rather than destroying my actual configuration. | Host tested
 
 ## 21. Nocturne 4.0 — Horizon
 
@@ -775,58 +775,58 @@ H20-026 | Test recovery using disposable fixtures and profiles rather than destr
 
 ID | Requirement | Implementation
 ---|---|---
-H21-001 | Build a complete modular extension ecosystem. | Not started
+H21-001 | Build a complete modular extension ecosystem. | Implemented
 H21-002 | The goal is to make Nocturne extensible without modifying its core for every new feature. | Not started
 H21-003 | Start with a safe declarative extension architecture. | Not started
 H21-004 | Implement: | Not started
-H21-005 | Versioned extension manifest. | Not started
-H21-006 | Extension registry. | Not started
-H21-007 | Compatibility requirements. | Not started
-H21-008 | Capability declarations. | Not started
-H21-009 | Permission model. | Not started
-H21-010 | Extension validation. | Not started
-H21-011 | Extension installation. | Not started
-H21-012 | Enable and disable. | Not started
-H21-013 | Uninstallation. | Not started
-H21-014 | Local extension management. | Not started
+H21-005 | Versioned extension manifest. | Host tested
+H21-006 | Extension registry. | Host tested
+H21-007 | Compatibility requirements. | Host tested
+H21-008 | Capability declarations. | Host tested
+H21-009 | Permission model. | Host tested
+H21-010 | Extension validation. | Host tested
+H21-011 | Extension installation. | Host tested
+H21-012 | Enable and disable. | Host tested
+H21-013 | Uninstallation. | Host tested
+H21-014 | Local extension management. | Host tested
 H21-015 | Extension settings. | Not started
 H21-016 | Extension error isolation. | Not started
 H21-017 | Extension recovery. | Not started
 H21-018 | Developer diagnostics. | Not started
-H21-019 | Extension documentation. | Not started
-H21-020 | Example extensions. | Not started
-H21-021 | Local package import. | Not started
+H21-019 | Extension documentation. | Host tested
+H21-020 | Example extensions. | Host tested
+H21-021 | Local package import. | Host tested
 H21-022 | Optional catalog support. | Not started
 H21-023 | Manual update checking. | Not started
 H21-024 | Supported extension types should include: | Not started
-H21-025 | Widgets. | Not started
-H21-026 | Themes. | Not started
+H21-025 | Widgets. | Host tested
+H21-026 | Themes. | Host tested
 H21-027 | Wallpaper collections. | Not started
 H21-028 | Icon and banner packs. | Not started
 H21-029 | Control Center tiles. | Not started
 H21-030 | Search providers. | Not started
 H21-031 | Space presets. | Not started
-H21-032 | Ambient presets. | Not started
+H21-032 | Ambient presets. | Host tested
 H21-033 | Routine actions. | Not started
 H21-034 | Routine conditions. | Not started
 H21-035 | Supported integration adapters. | Not started
-H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Not started
-H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Not started
+H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Host tested
+H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Host tested
 H21-038 | If advanced executable extensions are considered, perform a separate security and Android compatibility assessment before implementing them. | Not started
 H21-039 | Create a polished Extension Manager with: | Not started
-H21-040 | Installed extensions. | Not started
-H21-041 | Browse. | Not started
-H21-042 | Categories. | Not started
-H21-043 | Search. | Not started
-H21-044 | Extension details. | Not started
+H21-040 | Installed extensions. | Implemented
+H21-041 | Browse. | Implemented
+H21-042 | Categories. | Implemented
+H21-043 | Search. | Implemented
+H21-044 | Extension details. | Implemented
 H21-045 | Screenshots. | Not started
-H21-046 | Compatibility indicators. | Not started
-H21-047 | Permissions. | Not started
-H21-048 | Version information. | Not started
-H21-049 | Enable/disable controls. | Not started
-H21-050 | Manual updates. | Not started
-H21-051 | Error messages. | Not started
-H21-052 | Provide a complete developer guide and working sample extensions. | Not started
+H21-046 | Compatibility indicators. | Implemented
+H21-047 | Permissions. | Implemented
+H21-048 | Version information. | Implemented
+H21-049 | Enable/disable controls. | Implemented
+H21-050 | Manual updates. | Implemented
+H21-051 | Error messages. | Implemented
+H21-052 | Provide a complete developer guide and working sample extensions. | Host tested
 
 ## 22. Architecture and maintainability
 
@@ -1135,3 +1135,21 @@ BUG-06 | Coordinator · failed Space recovery | 1711dfb | Implemented | Not star
 BUG-07 | Coordinator · build 30 startup and extended jank | 1711dfb | Investigating | Device verified sample | Repeat measurements and profile startup. See PERFORMANCE-HISTORY.md
 H18-028 | Coordinator · provider contract | SPOTV-CONTRACT.md | Investigating | Blocked | Provider interface absent. No changes to related projects
 H24, H25 | Coordinator · RC 3 | 1711dfb | Host tested | Device verified for update and listed views | All stable release gates remain applicable
+
+## Build 31 · Spaces preview
+
+All items here target preview 31 on the signed build 30 baseline. Priority P1 except data safety P0. Device status applies only to the described screens. Original final-release acceptance criteria still apply.
+
+Scope | Owner | Source | Host | TV | Limits and remaining work
+---|---|---|---|---|---
+H9-027/037 | csr_builder | c553f41 | Host tested | Not started | Reversible archive, no purge. Portable single layout without private assets. Check physical file picker
+H10-038/039/044 | Coordinator | c553f41, 7db382e | Storage host tested | Not started | Exercise D-pad cycling and title length
+H8-018–038, H9-034 | csr_builder and coordinator | 7482337, 7db382e | Host tested | Editor opened, cancelled | One action per rule on foreground Home. Missing app events, control tiles and launching
+H20-004/005/007/008/012–015/017/018/021 | Coordinator | c553f41 | Profile recovery host tested | Not started | Five local checkpoints per Space. No external full archive or images
+H21-005–014/019–021/025/026/032 | csr_builder | 7142d7f | Host tested | Examples and installation preview opened | Three declarative adapters. No executable code. No remote catalog. Registry repair open
+ADD-01 Smart Dock | Coordinator | 7db382e | Implemented | Not started | Opt-in suggestions fill unpinned positions. Verify on disposable profile
+ADD-02 Daily Dashboard | csr_builder | 7142d7f | Host tested | Preview opened | Uses real installed widget sources. Apply only to a new layout
+BUG-08 Unknown media state | Coordinator | 7db382e | Host tested | Not started | Missing access no longer satisfies inactive condition
+BUG-09 Corrupt checkpoint target | Coordinator | c553f41 | Host tested | Not started | Preserve unreadable primary when restoring validated component
+
+Owner steering after build 30 prioritizes functionality and design. Investigate performance only for significant regressions, instability or perceptible lag. Pending innovation inventory includes Scene Composer, interactive live tiles, command palette, dynamic wallpapers, music visual experience, Companion Studio, Integration Center, Widget Designer, Health Center, advanced focus and gallery. Retain all original roadmap items above.

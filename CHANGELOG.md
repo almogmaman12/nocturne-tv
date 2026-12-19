@@ -1,5 +1,9 @@
 # Changelog
 
+## Spaces preview · build 31 · 7db382e
+
+Reversible Space archive, JSON transfer, widget stacks, per-widget titles, Smart Dock, local routines, Recovery Center and declarative extensions. Signed APK SHA-256 74ECE132019DB0094E893C58C88110DF0595A4C3F730B097F8AC9A3606FD8449. Preview numbering reflects development scope. Stable 3.0 through 3.3 gates remain open.
+
 ## Lucent 3.0 RC 3 · build 30 · 1711dfb
 
 Spaces now supports a protected Original Home, duplication, eight starting layouts, switching, renaming and ordering from Quick controls, Home settings and launcher search. The active name is visible in Companion. Local wallpaper files are independent. Safe mode can return to the original Home.

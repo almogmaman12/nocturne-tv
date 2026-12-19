@@ -17,3 +17,7 @@ Use tests/Test-Folders.ps1, tests/Test-Integrations.ps1 and node --test tests/*.
 - Host rerun passed 50 folder, 63 profile/Companion/motion/media, 123 Space checks, integration fixtures and seven Node checks. Space fixtures cover preset geometry, stability of IDs, cross-profile isolation, copied photo independence, orphan skipping and corrupt index fallback.
 - Installed in place from 29. Signing identity, installed APK hash, original install time, default Home and Projectivy checked. Hebrew Home, Control Center, Spaces selector, eight preset descriptions and Back to Home visually inspected. No matching Nocturne entries in sampled crash buffer. The measurement harness deliberately restarts Nocturne for each launch.
 - No new Space or test profile created on the owner device. Editing, switching and recovery need disposable-device verification. Full translation, permissions, phone workflows and long-term stability remain open.
+
+## Build 31
+
+A clean git archive of 7db382e passed 50 folder, 86 Companion/profile/recovery, 165 Space, 52 extension and 75 routine checks plus integration fixtures and seven Node checks. Verified signature, in-place update, pulled APK hash, first install time, Home and Projectivy. Inspected Hebrew Home, Quick controls, routine creation and cancellation, extension browser and Daily Dashboard permission and geometry preview. No automatic actions enabled, packages installed, or owner layouts overwritten in this check. Physical file transfer and phone tests remain open.
