@@ -17,7 +17,7 @@ final class Profile {
     private boolean recovered;
 
     Profile(Context context) {
-        store = context.getSharedPreferences("nocturne_ui" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
+        store = context.getSharedPreferences("nocturne_ui" + LocalSpaces.suffix(context), Context.MODE_PRIVATE);
         String primary = store.getString("profile", "");
         if (primary.isEmpty()) {
             data = defaults();

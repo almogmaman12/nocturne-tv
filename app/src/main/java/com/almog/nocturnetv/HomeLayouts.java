@@ -112,7 +112,7 @@ final class HomeLayouts {
     }
 
     HomeLayouts(Context context) {
-        store = context.getSharedPreferences("nocturne_layouts" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
+        store = context.getSharedPreferences("nocturne_layouts" + LocalSpaces.suffix(context), Context.MODE_PRIVATE);
         if(!readLibrary("layouts")) readLibrary("previous");
     }
 

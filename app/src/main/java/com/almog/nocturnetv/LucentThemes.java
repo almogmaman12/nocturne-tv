@@ -15,7 +15,7 @@ final class LucentThemes {
     private final SharedPreferences store;
 
     LucentThemes(Context context) {
-        store = context.getSharedPreferences("nocturne_themes" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
+        store = context.getSharedPreferences("nocturne_themes" + LocalSpaces.suffix(context), Context.MODE_PRIVATE);
     }
 
     List<String> names() {

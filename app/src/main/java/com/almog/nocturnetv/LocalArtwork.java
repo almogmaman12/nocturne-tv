@@ -17,7 +17,7 @@ final class LocalArtwork {
     private LocalArtwork() {}
 
     private static File importedWallpaper(Context context) {
-        return new File(context.getFilesDir(), "lucent-wallpaper" + LocalProfiles.suffix(context) + ".jpg");
+        return new File(context.getFilesDir(), "lucent-wallpaper" + LocalSpaces.suffix(context) + ".jpg");
     }
 
     static boolean hasWallpaper(Context context) {
