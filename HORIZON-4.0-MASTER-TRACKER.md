@@ -502,8 +502,8 @@ H13-023 | Scheduled themes. | Not started
 H13-024 | Per-Space themes. | Not started
 H13-025 | Per-profile themes. | Not started
 H13-026 | Add several distinctive premium presets while preserving the original Lucent themes. | Not started
-H13-027 | Add Typography Studio and Sound Studio. | Not started
-H13-028 | Sound Studio should include optional navigation sounds, confirmation sounds, volume controls, sound presets, and the ability to disable all interface sounds. | Not started
+H13-027 | Add Typography Studio and Sound Studio. | Implemented
+H13-028 | Sound Studio should include optional navigation sounds, confirmation sounds, volume controls, sound presets, and the ability to disable all interface sounds. | Implemented
 
 ## 14. Advanced Ambient Experience
 
@@ -574,7 +574,7 @@ H15-033 | Application renaming. | Not started
 H15-034 | Application artwork uploads. | Not started
 H15-035 | Wallpaper uploads. | Not started
 H15-036 | Theme editing. | Not started
-H15-037 | Space management. | Not started
+H15-037 | Space management. | Implemented
 H15-038 | Profile management. | Not started
 H15-039 | Routine management. | Not started
 H15-040 | Control Center editing. | Not started
@@ -590,8 +590,8 @@ H15-049 | Home server integrations | Not started
 H15-050 | Add optional integrations for: | Not started
 H15-051 | Jellyfin. | Not started
 H15-052 | Home Assistant. | Not started
-H15-053 | Local server status. | Not started
-H15-054 | Configurable HTTP/HTTPS health endpoints. | Not started
+H15-053 | Local server status. | Implemented
+H15-054 | Configurable HTTP/HTTPS health endpoints. | Implemented
 H15-055 | Local network services. | Not started
 H15-056 | Provide secure credential handling and avoid unnecessary network scanning. | Not started
 H15-057 | All integrations must remain optional. | Not started
@@ -644,10 +644,10 @@ H17-009 | Notification indicators. | Not started
 H17-010 | Dynamic Island-style launcher overlay. | Not started
 H17-011 | Media and notification status indicators. | Not started
 H17-012 | Universal local search. | Not started
-H17-013 | Command Palette. | Not started
+H17-013 | Command Palette. | Implemented
 H17-014 | Searchable settings. | Not started
 H17-015 | Searchable widgets. | Not started
-H17-016 | Searchable Spaces. | Not started
+H17-016 | Searchable Spaces. | Implemented
 H17-017 | Searchable routines. | Not started
 H17-018 | Recent search history. | Not started
 H17-019 | Application aliases. | Not started
@@ -666,19 +666,19 @@ H18-002 | My related projects: | Not started
 H18-003 | Inspect these repositories to understand their playback, lyrics, synchronization, animation, and visual capabilities. | Investigating
 H18-004 | Implement: | Not started
 H18-005 | Expanded system-wide Now Playing. | Not started
-H18-006 | Full-screen music player. | Not started
+H18-006 | Full-screen music player. | Implemented
 H18-007 | Compact music player. | Not started
 H18-008 | Home music widget. | Not started
-H18-009 | Album artwork. | Not started
-H18-010 | Dynamic album-derived colors. | Not started
+H18-009 | Album artwork. | Implemented
+H18-010 | Dynamic album-derived colors. | Implemented
 H18-011 | Album-art backgrounds. | Not started
-H18-012 | Smooth artwork transitions. | Not started
+H18-012 | Smooth artwork transitions. | Implemented
 H18-013 | Playback progress interpolation. | Host tested
 H18-014 | Play and pause. | Not started
 H18-015 | Previous and next. | Not started
 H18-016 | Seeking. | Not started
 H18-017 | Media session switching. | Host tested
-H18-018 | Source application identification. | Not started
+H18-018 | Source application identification. | Implemented
 H18-019 | Music-focused Ambient mode. | Not started
 H18-020 | Music Space. | Not started
 H18-021 | Phone Companion playback controls. | Not started
@@ -1153,3 +1153,17 @@ BUG-08 Unknown media state | Coordinator | 7db382e | Host tested | Not started |
 BUG-09 Corrupt checkpoint target | Coordinator | c553f41 | Host tested | Not started | Preserve unreadable primary when restoring validated component
 
 Owner steering after build 30 prioritizes functionality and design. Investigate performance only for significant regressions, instability or perceptible lag. Pending innovation inventory includes Scene Composer, interactive live tiles, command palette, dynamic wallpapers, music visual experience, Companion Studio, Integration Center, Widget Designer, Health Center, advanced focus and gallery. Retain all original roadmap items above.
+
+## Build 32 · Resonance preview
+
+P1 unless marked P0. Depends on build 31. Only specific observations in the TV column are device verified.
+
+Scope | Owner | Change | Host | TV | Limits and next action
+---|---|---|---|---|---
+H15-037, H10-038 | csr_builder and coordinator | 72cbe67 | Host tested | Not started | Authenticated Space transfers, stack titles and layer editing. Physical phone required
+H15-053/054 | csr_builder | f0dd36b | Host tested | Not started | Manual private IPv4 HEAD requests, no discovery. Isolate worker and bound total time
+H13-027/028 | csr_builder | d48dcc0 | Compiled | Typography preview opened | Test saved values at large size. No audible test
+H17-013/016 | csr_builder | d48dcc0 | Compiled | Palette and D-pad navigation verified | Test pin persistence and English
+H18-006/009/010/012/018 | csr_reviewer | d48dcc0 | Compiled | Real source, album, track, progress, controls and seek focus verified | No playback commands sent
+ADD-03 Live wallpaper lighting | csr_builder | d48dcc0 | Compiled | Not started | Three optional presets, no video. Inspect pause and low-memory behavior
+BUG-10 P0 Different stack validation between TV and phone | Coordinator | 72cbe67 | Host tested | Not started | One predicate for all adapters. Retest roundtrip on phone

@@ -21,3 +21,7 @@ Use tests/Test-Folders.ps1, tests/Test-Integrations.ps1 and node --test tests/*.
 ## Build 31
 
 A clean git archive of 7db382e passed 50 folder, 86 Companion/profile/recovery, 165 Space, 52 extension and 75 routine checks plus integration fixtures and seven Node checks. Verified signature, in-place update, pulled APK hash, first install time, Home and Projectivy. Inspected Hebrew Home, Quick controls, routine creation and cancellation, extension browser and Daily Dashboard permission and geometry preview. No automatic actions enabled, packages installed, or owner layouts overwritten in this check. Physical file transfer and phone tests remain open.
+
+## Build 32
+
+Clean archive d48dcc0 passed 50 folder, 89 Companion/profile/recovery, 165 Space, 52 extension, 75 routine, 32 endpoint checks (463 combined), integration fixtures and 12 Node checks. Verified signature, installed hash, unchanged first install time, Home and fallback. Navigated Hebrew Quick controls → full-screen player, saw current Spotify artwork and track details, moved focus to forward seek without sending a playback action, returned by Back, opened the palette and Typography Studio and cancelled. No volume, user preference, playback or external service changes were needed.

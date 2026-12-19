@@ -1,5 +1,9 @@
 # Changelog
 
+## Resonance preview · build 32 · d48dcc0
+
+Added full-screen media sessions, a pinnable command palette, Typography Studio, Sound Studio, animated wallpaper lighting, manual server checks and Companion Space and stack tools. Signed APK SHA-256 7B9BDE622D5D5EF4C1C2C132B36D32120AFC7CC876B196F6DB234BF67D65B753.
+
 ## Spaces preview · build 31 · 7db382e
 
 Reversible Space archive, JSON transfer, widget stacks, per-widget titles, Smart Dock, local routines, Recovery Center and declarative extensions. Signed APK SHA-256 74ECE132019DB0094E893C58C88110DF0595A4C3F730B097F8AC9A3606FD8449. Preview numbering reflects development scope. Stable 3.0 through 3.3 gates remain open.
