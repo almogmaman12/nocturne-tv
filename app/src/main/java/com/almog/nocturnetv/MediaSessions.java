@@ -67,8 +67,11 @@ final class MediaSessions {
         available = Collections.emptyList();
     }
 
-    void select(MediaController controller) {
-        manual = controller == null ? null : controller.getSessionToken();
+    void selectNext() {
+        if (!started || selected == null || available.size() < 2) return;
+        // Android may rewrap a session on each update. Compare its stable token.
+        MediaController next = PlaybackMath.next(available, selected.getSessionToken(), MediaController::getSessionToken);
+        manual = next.getSessionToken();
         choose(LucentNotificationAccess.sessions(context));
     }
 
@@ -104,13 +107,7 @@ final class MediaSessions {
     static long position(PlaybackState state, long duration) {
         if (state == null || state.getPosition() < 0 || duration <= 0) return -1;
         long elapsed = state.getLastPositionUpdateTime() <= 0 ? 0 : SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
-        return extrapolate(state.getPosition(), duration, elapsed, playing(state) ? state.getPlaybackSpeed() : 0);
-    }
-
-    static long extrapolate(long position, long duration, long elapsed, float speed) {
-        if (duration <= 0 || position < 0) return -1;
-        double displacement = Math.max(0L, elapsed) * (double) speed;
-        return Math.min(duration, Math.max(0L, (long) (position + displacement)));
+        return PlaybackMath.extrapolate(state.getPosition(), duration, elapsed, playing(state) ? state.getPlaybackSpeed() : 0);
     }
 
     static String clock(long millis) {

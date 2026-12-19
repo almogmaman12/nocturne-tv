@@ -17,6 +17,15 @@ public final class CompanionFixtures {
         check(LucentMotion.duration(245,LucentMotion.cadence(false,"fast"))==155);
         check(LucentMotion.duration(245,LucentMotion.cadence(false,"slow"))==368);
         check(LucentMotion.duration(245,LucentMotion.cadence(false,"unknown"))==245);
+        List<String> controllers = Arrays.asList("a1","b1","c1");
+        check("c1".equals(PlaybackMath.next(controllers,new String("b"),x->x.substring(0,1))));
+        check("a1".equals(PlaybackMath.next(controllers,"c",x->x.substring(0,1))));
+        check("a1".equals(PlaybackMath.next(controllers,"gone",x->x.substring(0,1))));
+        check(PlaybackMath.extrapolate(500,1000,100,1.5f)==650);
+        check(PlaybackMath.extrapolate(500,1000,600,1)==1000);
+        check(PlaybackMath.extrapolate(500,1000,600,-1)==0);
+        check(PlaybackMath.extrapolate(500,1000,100,Float.NaN)==500);
+        check(PlaybackMath.extrapolate(-1,1000,100,1)==-1);
         Context c = new Context();
         LocalSuggestions home = new LocalSuggestions(c);
         home.record("original");

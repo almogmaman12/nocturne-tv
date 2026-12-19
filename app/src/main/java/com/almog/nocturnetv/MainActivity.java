@@ -3996,8 +3996,7 @@ public final class MainActivity extends Activity {
                 try {
                     switch(id) {
                         case "switch":
-                            List<MediaController> available = sessions.available();
-                            if (!available.isEmpty()) sessions.select(available.get((available.indexOf(current)+1)%available.size()));
+                            sessions.selectNext();
                             break;
                         case "previous": commands.skipToPrevious(); break;
                         case "next": commands.skipToNext(); break;
