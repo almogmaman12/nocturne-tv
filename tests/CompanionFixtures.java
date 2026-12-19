@@ -32,6 +32,13 @@ public final class CompanionFixtures {
         check(home.ranked().equals(Collections.singletonList("original")));
         check(Arrays.stream(home.counts("original")).sum()==1);
         Profile original = new Profile(c);
+        original.setList("mutedSources",Collections.singletonList("private.source"));
+        check(!PhoneDraft.read(original).toString().contains("private.source"));
+        try {
+            original.importJson(new JSONObject(original.json()).put("mutedSources",new JSONArray().put(1)).toString());
+            check(false);
+        } catch (JSONException expected) { check(true); }
+        check(original.list("mutedSources").equals(Collections.singletonList("private.source")));
         original.set("unrelatedKey","privateFixture");
         original.setList("favorites",Arrays.asList("tv.player"));
         HomeLayouts library = new HomeLayouts(c);
@@ -81,6 +88,7 @@ public final class CompanionFixtures {
         check(themes.save("Mint",LucentThemes.fromProfile(original)));
         check(!themes.get("Mint").toString().contains("privateFixture"));
         check(LocalProfiles.select(c,"Guest",true));
+        check(new Profile(c).list("mutedSources").isEmpty());
         LocalSuggestions guest = new LocalSuggestions(c);
         check(guest.ranked().isEmpty());
         guest.record("guest");

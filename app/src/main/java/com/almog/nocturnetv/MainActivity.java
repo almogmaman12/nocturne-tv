@@ -4025,14 +4025,76 @@ public final class MainActivity extends Activity {
             return;
         }
         android.service.notification.StatusBarNotification[] records = LucentNotificationAccess.notifications();
-        if (records.length == 0) note(t("No notifications available.", "אין התראות זמינות."));
-        for (int i = 0, count = 0; i < records.length && count < 20; i++) {
-            android.service.notification.StatusBarNotification record = records[i];
-            if (record.getPackageName().equals(getPackageName())) continue;
-            App caller = apps.get(record.getPackageName());
-            String label = caller == null ? record.getPackageName() : caller.label;
-            action(label, "first:notice:" + count++, () -> showPersonalNotification(record, label));
+        List<String> muted = profile.list("mutedSources");
+        List<String> sources = new ArrayList<>(muted);
+        Map<String,List<String>> groups = new LinkedHashMap<>();
+        for (android.service.notification.StatusBarNotification record : records) {
+            String id = record.getPackageName();
+            if (id.equals(getPackageName())) continue;
+            if (!sources.contains(id)) sources.add(id);
+            if (!muted.contains(id)) groups.computeIfAbsent(id, ignored -> new ArrayList<>()).add(record.getKey());
         }
+        if (!sources.isEmpty()) action(t("Filter notification sources", "סינון מקורות התראה"),
+                "first:notice-filter", () -> editNotificationFilter(sources, muted));
+        if (groups.isEmpty()) note(t("No visible notifications.", "אין התראות גלויות."));
+        int index = 0;
+        for (Map.Entry<String,List<String>> entry : groups.entrySet()) {
+            List<String> keys = entry.getValue();
+            String label = notificationSource(entry.getKey());
+            action(label + "  ·  " + keys.size(), "first:notice:" + index++, () -> {
+                if (keys.size() == 1) openNotice(keys.get(0), label);
+                else {
+                    String[] items = new String[keys.size()];
+                    for (int i = 0; i < items.length; i++) items[i] = t("Notification ", "התראה ") + (i + 1);
+                    styleLucentDialog(new AlertDialog.Builder(this).setTitle(label)
+                            .setItems(items, (dialog, i) -> openNotice(keys.get(i), label)).show());
+                }
+            });
+            if (index == 20) break;
+        }
+    }
+
+    private String notificationSource(String id) {
+        App app = apps.get(id);
+        return app == null ? id : app.label;
+    }
+
+    private void editNotificationFilter(List<String> sources, List<String> muted) {
+        String[] labels = new String[sources.size()];
+        boolean[] selected = new boolean[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = notificationSource(sources.get(i));
+            selected[i] = muted.contains(sources.get(i));
+        }
+        styleLucentDialog(new AlertDialog.Builder(this)
+                .setTitle(t("Hide from Notification Center", "הסתרה ממרכז ההתראות"))
+                .setMultiChoiceItems(labels, selected, (dialog, i, checked) -> selected[i] = checked)
+                .setNegativeButton(t("Cancel", "ביטול"), null)
+                .setPositiveButton(t("Save", "שמירה"), (dialog, which) -> {
+                    List<String> hidden = new ArrayList<>();
+                    for (int i = 0; i < labels.length; i++) if (selected[i]) hidden.add(sources.get(i));
+                    try {
+                        org.json.JSONObject copy = new org.json.JSONObject(profile.json());
+                        copy.put("mutedSources", new org.json.JSONArray(hidden));
+                        profile.importJson(copy.toString());
+                    } catch (org.json.JSONException invalid) {
+                        toast(t("Unable to save filter", "לא ניתן לשמור את הסינון"));
+                    }
+                    render("notifications", "first:notice-filter");
+                }).show());
+    }
+
+    private void openNotice(String key, String label) {
+        if (LucentNotificationAccess.isAuthorized(this)) {
+            for (android.service.notification.StatusBarNotification record : LucentNotificationAccess.notifications()) {
+                if (key.equals(record.getKey()) && !profile.list("mutedSources").contains(record.getPackageName())) {
+                    showPersonalNotification(record, label);
+                    return;
+                }
+            }
+        }
+        toast(t("Notification no longer available", "ההתראה כבר אינה זמינה"));
+        render("notifications", null);
     }
 
     private void showPersonalNotification(android.service.notification.StatusBarNotification item, String label) {
@@ -6452,8 +6514,8 @@ public final class MainActivity extends Activity {
                     Jellyfin.Item item = focusMedia.get(id);
                     previewItem = item == null ? featuredItem : item;
                     if (focusedTitle != null && previewItem != null) focusedTitle.setText(previewItem.title);
-                    backdrop.show(jellyfin, previewItem, "cinematic".equals(profile.get("motionProfile", "balanced"))
-                            ? 350 : 160);
+                    backdrop.show(jellyfin, previewItem, motionDuration("cinematic".equals(profile.get("motionProfile", "balanced"))
+                            ? 350 : 160));
                 }
             }
             if (!scaling) return;

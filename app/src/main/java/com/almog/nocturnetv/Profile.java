@@ -52,7 +52,7 @@ final class Profile {
             value.put("appOrder", value.remove("apps"));
         }
         for (String key : new String[]{"favorites", "hidden", "recents", "appOrder", "rowOrder",
-                "hiddenRows", "shortcuts", "searchHistory", "lucentControlApps", "lucentFolderExclusions", AppFolders.KNOWN}) {
+                "hiddenRows", "mutedSources", "shortcuts", "searchHistory", "lucentControlApps", "lucentFolderExclusions", AppFolders.KNOWN}) {
             if (value.has(key)) validateList(value.getJSONArray(key));
         }
         if (value.has("categories")) {
