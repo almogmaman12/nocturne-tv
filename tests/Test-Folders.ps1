@@ -13,10 +13,10 @@ if (!$JsonJar) {
 if (!$JsonJar) { throw 'Specify a host org.json JAR using -JsonJar.' }
 $platform = Join-Path $Sdk 'platforms\android-34\android.jar'
 $source = Join-Path $PSScriptRoot '..\app\src\main\java\com\almog\nocturnetv'
-$inputs = @('PlaybackMath.java', 'LucentMotion.java', 'LocalSuggestions.java', 'PhoneDraft.java', 'LocalProfiles.java', 'LocalSpaces.java', 'SpacePreset.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
+$inputs = @('RoutineEngine.java', 'ExtensionRegistry.java', 'ExtensionExamples.java', 'RecoveryStore.java', 'PlaybackMath.java', 'LucentMotion.java', 'LocalSuggestions.java', 'PhoneDraft.java', 'LocalProfiles.java', 'LocalSpaces.java', 'SpaceTransfer.java', 'SpacePreset.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
     ForEach-Object { Join-Path $source $_ }
 $inputs = @($inputs) + @(Join-Path $PSScriptRoot 'FolderFixtures.java')
-$inputs += @('SpaceFixtures.java','CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$inputs += @('RoutineFixtures.java', 'ExtensionFixtures.java', 'SpaceFixtures.java','CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 New-Item -ItemType Directory -Force -Path $BuildDirectory | Out-Null
 & (Join-Path $Java 'bin\javac.exe') -encoding UTF-8 --release 8 -cp "$platform" -d $BuildDirectory @inputs
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile folder fixtures.' }
@@ -28,3 +28,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Companion fixtures failed.' }
 
 & (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.SpaceFixtures
 if ($LASTEXITCODE -ne 0) { throw 'Space fixtures failed.' }
+
+Push-Location (Join-Path $PSScriptRoot '..')
+try {
+    & (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.ExtensionFixtures
+    if ($LASTEXITCODE -ne 0) { throw 'Extension fixtures failed.' }
+} finally { Pop-Location }
+
+& (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.RoutineFixtures
+if ($LASTEXITCODE -ne 0) { throw 'Routine fixtures failed.' }

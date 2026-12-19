@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 31,
+  "version": 1,
+  "id": "sample.twilight",
+  "name": "Twilight",
+  "nameHe": "דמדומים",
+  "description": "Violet accents, muted reflections and a warm background.",
+  "descriptionHe": "גוני סגול, השתקפות עדינה ורקע חמים.",
+  "type": "theme",
+  "capability": "appearance.apply",
+  "payload": {
+    "theme": "violet",
+    "lucentAppearance": "dark",
+    "wallpaper": "dusk",
+    "lucentReflection": "soft",
+    "glassOpacity": "airy"
+  }
+}

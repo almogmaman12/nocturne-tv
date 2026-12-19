@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 31,
+  "version": 1,
+  "id": "sample.dashboard",
+  "name": "Daily Dashboard",
+  "nameHe": "לוח יומי",
+  "description": "Calendar, weather and system information arranged across Home.",
+  "descriptionHe": "יומן, מזג אוויר ומידע על המכשיר במסך הבית.",
+  "type": "widgets",
+  "capability": "widgets.layout",
+  "payload": {
+    "modules": ["calendar", "weather", "system"],
+    "cells": {"calendar": "0,1,8,4", "weather": "8,1,6,4", "system": "14,1,6,4"}
+  }
+}

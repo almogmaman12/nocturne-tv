@@ -1,0 +1,255 @@
+package com.almog.nocturnetv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
+/** Bounded profile-local manifests. All adapters are built into the launcher. */
+final class ExtensionRegistry {
+    static final int MAX_BYTES = 16_384;
+    static final int MAX_PACKAGES = 16;
+    private static final int ADAPTER_BUILD = 31;
+    private static final int MAX_STORE_CHARS = MAX_BYTES * MAX_PACKAGES + 4_096;
+    private static final String STORE_KEY = "registry";
+    private static final String[][] THEME_OPTIONS = {
+            {"theme", "ice", "mint", "violet", "amber"},
+            {"lucentAppearance", "auto", "dark", "light"},
+            {"lucentReflection", "normal", "soft"},
+            {"glassOpacity", "standard", "clear", "airy"},
+            {"lucentCorners", "round", "soft", "crisp"},
+            {"lucentType", "system", "compact", "serif"},
+            {"lucentShadow", "none", "soft"},
+            {"wallpaper", "aurora", "stillwater", "tideline", "obsidian", "porcelain", "dusk", "solid"}
+    };
+    private final SharedPreferences store;
+
+    ExtensionRegistry(Context context) {
+        store = context.getSharedPreferences("horizon_extensions" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
+    }
+
+    static final class Package {
+        final String id, name, nameHe, type, description, descriptionHe;
+        final int version;
+        final boolean enabled;
+        final JSONObject payload;
+        private final JSONObject manifest;
+
+        Package(JSONObject manifest, boolean enabled) throws JSONException {
+            this.manifest = manifest;
+            id = manifest.getString("id");
+            name = manifest.getString("name");
+            nameHe = manifest.getString("nameHe");
+            type = manifest.getString("type");
+            description = manifest.getString("description");
+            descriptionHe = manifest.getString("descriptionHe");
+            version = manifest.getInt("version");
+            this.enabled = enabled;
+            payload = new JSONObject(manifest.getJSONObject("payload").toString());
+        }
+
+        String title(boolean hebrew) { return hebrew ? nameHe : name; }
+        String description(boolean hebrew) { return hebrew ? descriptionHe : description; }
+    }
+
+    static Package parse(String json) throws JSONException {
+        if (json == null || json.length() > MAX_BYTES
+                || json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_BYTES)
+            throw new JSONException("Package size");
+        try {
+            // Preflight nesting before asking org.json to build its object tree.
+            boundNesting(json);
+            JSONTokener tokens = new JSONTokener(json);
+            Object value = tokens.nextValue();
+            if (!(value instanceof JSONObject) || tokens.nextClean() != 0) throw new JSONException("Package object");
+            return parseManifest((JSONObject) value, false);
+        } catch (StackOverflowError tooDeep) {
+            throw new JSONException("Package nesting");
+        }
+    }
+
+    private static void boundNesting(String json) throws JSONException {
+        int depth = 0;
+        boolean escaped = false;
+        char quote = 0;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == 0) throw new JSONException("Invalid character");
+            if (quote != 0) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == quote) quote = 0;
+            } else if (c == '"') quote = c;
+            else if (c == '/' || c == '#' || c == '\'') throw new JSONException("Invalid JSON syntax");
+            else if (c == '{' || c == '[') {
+                if (++depth > 8) throw new JSONException("Package nesting");
+            } else if (c == '}' || c == ']') {
+                if (--depth < 0) throw new JSONException("Package nesting");
+            }
+        }
+        if (depth != 0 || quote != 0) throw new JSONException("Package nesting");
+    }
+
+    private static Package parseManifest(JSONObject input, boolean enabled) throws JSONException {
+        allowed(input, "schema", "id", "name", "nameHe", "description", "descriptionHe",
+                "type", "version", "minLauncherBuild", "capability", "payload");
+        if (integer(input, "schema") != 1 || integer(input, "minLauncherBuild") > ADAPTER_BUILD)
+            throw new JSONException("Compatibility");
+        int version = integer(input, "version");
+        if (version < 1 || version > 1_000_000) throw new JSONException("Version");
+        String id = label(input, "id", 64);
+        if (!id.matches("[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9]*){1,5}")) throw new JSONException("Package ID");
+        String type = label(input, "type", 12);
+        String capability = label(input, "capability", 32);
+        JSONObject payload = input.getJSONObject("payload");
+        JSONObject canonical;
+        switch (type) {
+            case "theme":
+                if (!"appearance.apply".equals(capability)) throw new JSONException("Capability");
+                canonical = theme(payload);
+                break;
+            case "ambient":
+                if (!"ambient.apply".equals(capability)) throw new JSONException("Capability");
+                canonical = ambient(payload);
+                break;
+            case "widgets":
+                if (!"widgets.layout".equals(capability)) throw new JSONException("Capability");
+                canonical = widgets(payload);
+                break;
+            default: throw new JSONException("Unsupported type");
+        }
+        JSONObject manifest = new JSONObject()
+                .put("schema", 1).put("minLauncherBuild", integer(input, "minLauncherBuild"))
+                .put("version", version).put("id", id).put("type", type).put("capability", capability)
+                .put("name", label(input, "name", 48)).put("nameHe", label(input, "nameHe", 48))
+                .put("description", label(input, "description", 220)).put("descriptionHe", label(input, "descriptionHe", 220))
+                .put("payload", canonical);
+        return new Package(manifest, enabled);
+    }
+
+    private static int integer(JSONObject data, String key) throws JSONException {
+        Object value = data.opt(key);
+        if (!(value instanceof Integer) || (Integer) value < 1) throw new JSONException("Invalid " + key);
+        return (Integer) value;
+    }
+
+    private static String label(JSONObject data, String key, int length) throws JSONException {
+        Object value = data.opt(key);
+        if (!(value instanceof String)) throw new JSONException("Invalid " + key);
+        String name = ((String) value).trim();
+        if (name.isEmpty() || name.length() > length || name.codePoints().anyMatch(
+                c -> Character.isISOControl(c) || Character.getType(c) == Character.FORMAT))
+            throw new JSONException("Invalid " + key);
+        return name;
+    }
+
+    private static void allowed(JSONObject data, String... fields) throws JSONException {
+        java.util.Iterator<String> keys = data.keys();
+        while (keys.hasNext()) if (!Arrays.asList(fields).contains(keys.next())) throw new JSONException("Unknown field");
+    }
+
+    private static JSONObject theme(JSONObject input) throws JSONException {
+        JSONObject validated = new JSONObject();
+        for (String[] entry : THEME_OPTIONS) {
+            String key = entry[0];
+            if (!input.has(key)) continue;
+            String value = label(input, key, 48);
+            if (!Arrays.asList(entry).subList(1, entry.length).contains(value)) throw new JSONException("Theme value");
+            validated.put(key, value);
+        }
+        if (validated.length() == 0 || validated.length() != input.length()) throw new JSONException("Theme fields");
+        return validated;
+    }
+
+    private static JSONObject ambient(JSONObject input) throws JSONException {
+        allowed(input, "style");
+        String style = label(input, "style", 16);
+        if (!Arrays.asList("landscape", "black", "glass", "playing", "weather", "calendar", "analog").contains(style))
+            throw new JSONException("Ambient style");
+        return new JSONObject().put("style", style);
+    }
+
+    private static JSONObject widgets(JSONObject input) throws JSONException {
+        allowed(input, "modules", "cells");
+        JSONArray modules = input.getJSONArray("modules");
+        JSONObject cells = input.getJSONObject("cells");
+        if (modules.length() == 0 || modules.length() > 12 || modules.length() != cells.length())
+            throw new JSONException("Widget count");
+        Map<String, HomeGrid.Cell> accepted = new LinkedHashMap<>();
+        for (int i = 0; i < modules.length(); i++) {
+            Object key = modules.get(i);
+            if (!(key instanceof String) || !HomeLayouts.MODULES.contains(key)
+                    || "shortcut".equals(key) || accepted.containsKey(key)) throw new JSONException("Unknown widget");
+            String widget = (String) key;
+            HomeGrid.Cell cell = HomeGrid.Cell.parse(label(cells, widget, 16));
+            if (!HomeGrid.fits(accepted, widget, cell)) throw new JSONException("Widget placement");
+            accepted.put(widget, cell);
+        }
+        JSONObject result = new JSONObject();
+        for (Map.Entry<String, HomeGrid.Cell> cell : accepted.entrySet())
+            result.put(cell.getKey(), cell.getValue().encode());
+        return new JSONObject().put("modules", new JSONArray(new ArrayList<>(accepted.keySet()))).put("cells", result);
+    }
+
+    private LinkedHashMap<String, Package> load() throws JSONException {
+        String raw;
+        try { raw = store.getString(STORE_KEY, "[]"); }
+        catch (ClassCastException wrongType) { throw new JSONException("Registry storage"); }
+        if (raw.length() > MAX_STORE_CHARS) throw new JSONException("Registry size");
+        boundNesting(raw);
+        JSONArray stored = new JSONArray(raw);
+        if (stored.length() > MAX_PACKAGES) throw new JSONException("Registry capacity");
+        LinkedHashMap<String, Package> list = new LinkedHashMap<>();
+        for (int i = 0; i < stored.length(); i++) {
+            JSONObject row = stored.getJSONObject(i);
+            Package item = parseManifest(row.getJSONObject("manifest"), row.getBoolean("enabled"));
+            if (list.put(item.id, item) != null) throw new JSONException("Duplicate package");
+        }
+        return list;
+    }
+
+    List<Package> list() throws JSONException {
+        return Collections.unmodifiableList(new ArrayList<>(load().values()));
+    }
+
+    private void save(Map<String, Package> packages) throws JSONException {
+        JSONArray encoded = new JSONArray();
+        for (Package item : packages.values())
+            encoded.put(new JSONObject().put("enabled", item.enabled).put("manifest", item.manifest));
+        if (!store.edit().putString(STORE_KEY, encoded.toString()).commit()) throw new JSONException("Registry write");
+    }
+
+    boolean install(Package item) throws JSONException {
+        LinkedHashMap<String, Package> packages = load();
+        Package existing = packages.get(item.id);
+        if (existing != null && (existing.version >= item.version || !existing.type.equals(item.type))) return false;
+        if (existing == null && packages.size() >= MAX_PACKAGES) return false;
+        packages.put(item.id, new Package(item.manifest, existing != null && existing.enabled));
+        save(packages);
+        return true;
+    }
+
+    boolean enable(String id, boolean enabled) throws JSONException {
+        LinkedHashMap<String, Package> packages = load();
+        Package current = packages.get(id);
+        if (current == null) return false;
+        packages.put(id, new Package(current.manifest, enabled));
+        save(packages);
+        return true;
+    }
+
+    boolean remove(String id) throws JSONException {
+        LinkedHashMap<String, Package> packages = load();
+        if (packages.remove(id) == null) return false;
+        save(packages);
+        return true;
+    }
+}

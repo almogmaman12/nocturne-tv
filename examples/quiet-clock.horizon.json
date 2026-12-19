@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 31,
+  "version": 1,
+  "id": "sample.analog",
+  "name": "Quiet Clock",
+  "nameHe": "שעון שקט",
+  "description": "A simple analog clock for the Ambient screen.",
+  "descriptionHe": "שעון מחוגים פשוט לתצוגת האווירה.",
+  "type": "ambient",
+  "capability": "ambient.apply",
+  "payload": {"style": "analog"}
+}
