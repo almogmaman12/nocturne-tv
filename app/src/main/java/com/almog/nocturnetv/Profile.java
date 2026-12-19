@@ -43,7 +43,7 @@ final class Profile {
         return value;
     }
 
-    private static JSONObject validate(String source) throws JSONException {
+    static JSONObject validate(String source) throws JSONException {
         if (source.length() > MAX_SIZE) throw new JSONException("Settings file is too large");
         JSONObject value = new JSONObject(source);
         int version = value.getInt("version");

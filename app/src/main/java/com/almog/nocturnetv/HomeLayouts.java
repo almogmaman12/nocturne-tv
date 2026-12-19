@@ -29,6 +29,8 @@ final class HomeLayouts {
         final Set<String> wide = new LinkedHashSet<>();
         final Set<String> bottomModules = new LinkedHashSet<>();
         final Map<String,HomeGrid.Cell> cells = new LinkedHashMap<>();
+        final Map<String, List<String>> stacks = new LinkedHashMap<>();
+        final Map<String, String> titles = new LinkedHashMap<>();
         String shortcut = "";
         int dockScale = 100;
         boolean customDock;
@@ -46,6 +48,9 @@ final class HomeLayouts {
             snapshot.wide.addAll(wide);
             snapshot.bottomModules.addAll(bottomModules);
             snapshot.cells.putAll(cells);
+            for (Map.Entry<String,List<String>> entry : stacks.entrySet())
+                snapshot.stacks.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+            snapshot.titles.putAll(titles);
             snapshot.shortcut = shortcut;
             snapshot.dockScale = dockScale;
             snapshot.customDock = customDock;
@@ -61,7 +66,12 @@ final class HomeLayouts {
         JSONObject json() throws JSONException {
             JSONObject positions = new JSONObject();
             for (String key : modules) if (cells.containsKey(key)) positions.put(key, cells.get(key).encode());
-            return new JSONObject().put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
+            JSONObject layers = new JSONObject(), captions = new JSONObject();
+            for (String key : modules) {
+                if (stacks.containsKey(key)) layers.put(key, new JSONArray(stacks.get(key)));
+                if (titles.containsKey(key)) captions.put(key, titles.get(key));
+            }
+            return new JSONObject().put("stacks", layers).put("titles", captions).put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
                     .put("wide", new JSONArray(wide)).put("bottom", new JSONArray(bottomModules))
                     .put("customDock", customDock).put("dockTop", dockTop).put("clockStart", clockStart).put("navigationBottom", navigationBottom)
                     .put("dockStyle", dockStyle).put("note", note).put("countdown", countdown);
@@ -72,6 +82,20 @@ final class HomeLayouts {
             strings(json.optJSONArray("apps"), layout.apps, 60);
             strings(json.optJSONArray("modules"), layout.modules, MODULES.size());
             layout.modules.retainAll(MODULES);
+            JSONObject layers = json.optJSONObject("stacks"), captions = json.optJSONObject("titles");
+            for (String key : layout.modules) {
+                if (layers != null) {
+                    List<String> extras = new ArrayList<>();
+                    strings(layers.optJSONArray(key), extras, 4);
+                    extras.retainAll(MODULES);
+                    extras.remove(key);
+                    if (!extras.isEmpty()) layout.stacks.put(key, extras);
+                }
+                if (captions != null && captions.opt(key) instanceof String) {
+                    String title = PhoneDraft.cleanName(captions.optString(key));
+                    if (!title.isEmpty() && title.length() <= 24) layout.titles.put(key, title);
+                }
+            }
             List<String> list = new ArrayList<>();
             strings(json.optJSONArray("wide"), list, MODULES.size());
             list.retainAll(layout.modules);

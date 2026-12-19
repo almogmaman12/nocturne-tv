@@ -124,6 +124,85 @@ public final class SpaceFixtures {
         for (int i = 1; i < LocalSpaces.MAX_SPACES; i++) check(many.duplicate("Space " + i));
         check(!many.duplicate("Overflow"));
         check(many.names().size() == LocalSpaces.MAX_SPACES);
+        check(many.select(2));
+        int archivedId = many.currentId();
+        String archivedName = many.current();
+        check(many.archiveCurrent());
+        many = new LocalSpaces(empty);
+        check(many.currentId() == 0);
+        check(many.archivedNames().equals(Collections.singletonList(archivedName)));
+        check(!many.select(archivedId));
+        check(!many.duplicate(archivedName));
+        check(many.duplicate("Replacement"));
+        check(many.currentId() != archivedId);
+        check(!many.restore(archivedName));
+        check(many.archiveCurrent());
+        check(many.restore(archivedName));
+        check(many.select(archivedId));
+        check(many.current().equals(archivedName));
+
+        Context protectedFiles = new Context();
+        java.nio.file.Path pending = java.nio.file.Files.createDirectories(protectedFiles.getFilesDir().toPath())
+                .resolve("phone-wallpaper_s1.jpg.new");
+        java.nio.file.Files.write(pending, new byte[]{5});
+        LocalSpaces protectedSpaces = new LocalSpaces(protectedFiles);
+        check(protectedSpaces.duplicate("Skip pending"));
+        check(protectedSpaces.currentId() == 2);
+        check(java.nio.file.Files.readAllBytes(pending)[0] == 5);
+        protectedFiles.getSharedPreferences("nocturne_backups_s2", 0).edit().putString("history", manualArt).commit();
+        check(protectedSpaces.archiveCurrent());
+        check(protectedSpaces.referencesArt(manualArt));
+
+        Context source = new Context();
+        LocalSpaces sourceSpaces = new LocalSpaces(source);
+        Profile portableSource = new Profile(source);
+        portableSource.set("wallpaper", "phone");
+        portableSource.set("theme", "violet");
+        portableSource.set("unrelated", "secretFixture");
+        HomeLayouts.Layout authored = new HomeLayouts.Layout();
+        authored.apps.add("tv.player");
+        authored.apps.add("folder:Private Label");
+        authored.modules.add("analog");
+        authored.cells.put("analog", new HomeGrid.Cell(0, 0, 6, 3));
+        authored.titles.put("analog", "Private Title");
+        authored.stacks.put("analog", Arrays.asList("date", "system", "bad", "date"));
+        authored.note = "Private note";
+        authored.countdown = "2040-01-01";
+        // The live UI hands export a detached composition and may use read-only lists.
+        String exported = sourceSpaces.exportCurrent(authored);
+        for (String excluded : Arrays.asList("secretFixture", "Private", "2040-01-01", "phone"))
+            check(!exported.contains(excluded));
+        check(authored.note.equals("Private note"));
+
+        Context destination = new Context();
+        LocalSpaces targetSpaces = new LocalSpaces(destination);
+        Profile targetHome = new Profile(destination);
+        targetHome.set("reduceMotion", true);
+        targetHome.set("lucentMorningLayout", "Local only");
+        JSONObject modified = new JSONObject(exported);
+        modified.getJSONObject("appearance").put("reduceMotion", false).put("unrelated", "malicious");
+        modified.getJSONObject("appearance").put("wallpaper", "phone");
+        check(!targetSpaces.importNew("Home", exported));
+        check(!targetSpaces.importNew("Unknown", "{}"));
+        check(!targetSpaces.importNew("Invalid", exported + "garbage"));
+        check(!targetSpaces.importNew("Oversized", new String(new char[LocalSpaces.MAX_TRANSFER_SIZE+1])));
+        check(!targetSpaces.importNew("Nested", new String(new char[100]).replace("\0", "[")));
+        check(!targetSpaces.importNew("Bad\u202eName", exported));
+        check(targetSpaces.importNew("Portable", modified.toString()));
+        check(targetSpaces.current().equals("Portable"));
+        Profile imported = new Profile(destination);
+        check(imported.enabled("reduceMotion", false));
+        check(imported.get("theme", "").equals("violet"));
+        check(imported.get("wallpaper", "").equals("stillwater"));
+        check(imported.get("lucentMorningLayout", "").isEmpty());
+        check(imported.get("unrelated", "").isEmpty());
+        HomeLayouts.Layout importedLayout = new HomeLayouts(destination).active();
+        check(importedLayout.apps.equals(Collections.singletonList("tv.player")));
+        check(importedLayout.titles.isEmpty());
+        check(importedLayout.stacks.get("analog").equals(Arrays.asList("date", "system")));
+        check(importedLayout.cells.get("analog").encode().equals("0,0,6,3"));
+        check(targetSpaces.select(0));
+        check(new Profile(destination).get("lucentMorningLayout", "").equals("Local only"));
         System.out.println("Space fixtures passed (" + checks + " checks)");
     }
 }

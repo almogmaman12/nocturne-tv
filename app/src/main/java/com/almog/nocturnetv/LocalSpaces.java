@@ -19,6 +19,8 @@ final class LocalSpaces {
     private static final String[] WALLPAPERS = {"lucent-wallpaper", "phone-wallpaper"};
     private static final String HOME = "Home";
     static final int MAX_SPACES = 8;
+    static final int MAX_ARCHIVED = 16;
+    static final int MAX_TRANSFER_SIZE = SpaceTransfer.MAX_SIZE;
     static final int MAX_NAME_LENGTH = 32;
     private static final String STATE = "spaces";
     private final Context context;
@@ -53,30 +55,108 @@ final class LocalSpaces {
         return state.active == 0 ? HOME : state.names.get(state.active);
     }
 
+    int currentId() { return read().active; }
+
+    int id(String name) { return find(read(), name); }
+
     boolean select(String name) {
         State state = read();
-        int id = find(state, name);
-        if (id < 0) return false;
-        if (state.active == id) return true;
+        return select(state, find(state, name));
+    }
+
+    boolean select(int id) { return select(read(), id); }
+
+    private boolean select(State state, int id) {
+        if (id != 0 && !state.order.contains(id)) return false;
+        if (state.active == id) return state.valid && sameProfile();
         state.active = id;
         return write(state);
+    }
+
+    List<String> archivedNames() {
+        State state = read();
+        List<String> names = new ArrayList<>();
+        for (int id : state.archived) names.add(state.names.get(id));
+        return names;
+    }
+
+    boolean archiveCurrent() {
+        State state = read();
+        if (state.active == 0 || state.archived.size() >= MAX_ARCHIVED) return false;
+        state.order.remove(Integer.valueOf(state.active));
+        state.archived.add(state.active);
+        state.active = 0;
+        return write(state);
+    }
+
+    boolean restore(String name) {
+        State state = read();
+        int id = find(state, name);
+        if (!state.archived.contains(id) || state.order.size() >= MAX_SPACES - 1) return false;
+        state.archived.remove(Integer.valueOf(id));
+        state.order.add(id);
+        return write(state);
+    }
+
+    String exportCurrent() throws JSONException { return exportCurrent(null); }
+
+    String exportCurrent(HomeLayouts.Layout currentComposition) throws JSONException {
+        synchronized (index) {
+            if (!sameProfile()) throw new JSONException("The active profile changed");
+            HomeLayouts.Layout layout = currentComposition == null ? new HomeLayouts(context).active() : currentComposition;
+            return SpaceTransfer.export(current(), new Profile(context), layout);
+        }
+    }
+
+    boolean importNew(String newName, String json) {
+        try {
+            SpaceTransfer transfer = SpaceTransfer.read(json);
+            synchronized (index) {
+                State state = read();
+                String name = cleanName(newName == null || newName.trim().isEmpty() ? transfer.name : newName);
+                int id = newId(state, name);
+                if (id < 0) return false;
+                String target = storageSuffix(id);
+                JSONObject profile = new JSONObject(new Profile(context).json());
+                transfer.apply(profile);
+                String settings = profile.toString();
+                String library = new JSONObject().put("schema", 1).put("active", name)
+                        .put("layouts", new JSONObject().put(name, transfer.layout.json())).toString();
+                if (settings.length() > Profile.MAX_SIZE || !writeSettings(target, settings)
+                        || !writeLibrary("nocturne_layouts", target, "layouts", library)) return false;
+                return activateNew(state, id, name);
+            }
+        } catch (JSONException | ClassCastException badImport) {
+            return false;
+        }
     }
 
     boolean duplicate(String newName) { return create(newName, null); }
 
     boolean create(String newName, SpacePreset preset) {
-        State state = read();
-        String name = cleanName(newName);
+        synchronized (index) {
+            State state = read();
+            String name = cleanName(newName);
+            int id = newId(state, name);
+            if (id < 0) return false;
+            try {
+                if (!copyTo(storageSuffix(id), name, preset)) return false;
+            } catch (JSONException | ClassCastException | IOException badSource) {
+                return false;
+            }
+            return activateNew(state, id, name);
+        }
+    }
+
+    private int newId(State state, String name) {
         if (!state.valid || !sameProfile() || name.isEmpty() || find(state, name) >= 0
-                || state.order.size() >= MAX_SPACES - 1) return false;
+                || state.order.size() >= MAX_SPACES - 1) return -1;
         int id = 1;
         while (id <= MAX_SLOT && (state.names.containsKey(id) || occupied(storageSuffix(id)))) id++;
-        if (id > MAX_SLOT) return false;
-        try {
-            if (!copyTo(storageSuffix(id), name, preset)) return false;
-        } catch (JSONException | ClassCastException | IOException badSource) {
-            return false;
-        }
+        return id <= MAX_SLOT ? id : -1;
+    }
+
+    private boolean activateNew(State state, int id, String name) {
         state.order.add(id);
         state.names.put(id, name);
         state.active = id;
@@ -110,17 +190,25 @@ final class LocalSpaces {
             String owner = profile == 0 ? "" : "_p" + profile;
             State state = read(preferences("lucent_spaces", owner));
             if (!state.valid) return true;
-            List<Integer> ids = new ArrayList<>(state.order);
+            List<Integer> ids = new ArrayList<>(state.names.keySet());
             ids.add(0);
             for (int id : ids) {
                 String suffix = id == 0 ? owner : owner + "_s" + id;
                 SharedPreferences ui = preferences("nocturne_ui", suffix);
                 SharedPreferences backups = preferences("nocturne_backups", suffix);
                 if (containsArt(ui, "profile", token) || containsArt(ui, "last_good", token)
-                        || containsArt(backups, "manual", token)) return true;
+                        || containsArt(backups, "manual", token) || containsHistoryArt(backups, token)) return true;
             }
         }
         return false;
+    }
+
+    private static boolean containsHistoryArt(SharedPreferences backups, String token) {
+        try {
+            return backups.getString("history", "").contains(token);
+        } catch (ClassCastException unreadable) {
+            return true;
+        }
     }
 
     private static boolean containsArt(SharedPreferences data, String key, String token) {
@@ -142,7 +230,10 @@ final class LocalSpaces {
 
     private boolean occupied(String target) {
         for (String prefix : WALLPAPERS) {
-            if (new File(context.getFilesDir(), prefix + target + ".jpg").exists()) return true;
+            String base = prefix + target + ".jpg";
+            for (String extension : new String[]{"", ".bak", ".new"}) {
+                if (new File(context.getFilesDir(), base + extension).exists()) return true;
+            }
         }
         for (String library : new String[]{"nocturne_ui","nocturne_layouts","nocturne_themes","nocturne_backups"}) {
             if (!preferences(library, target).getAll().isEmpty()) return true;
@@ -183,10 +274,14 @@ final class LocalSpaces {
             }
         }
         // Commit the data first. A failed copy never makes a partial Space selectable.
-        return preferences("nocturne_ui", target).edit().putString("profile", profile)
-                .putString("last_good", profile).commit()
+        return writeSettings(target, profile)
                 && writeLibrary("nocturne_layouts", target, "layouts", library)
                 && writeLibrary("nocturne_themes", target, "themes", collection.toString());
+    }
+
+    private boolean writeSettings(String target, String profile) {
+        return preferences("nocturne_ui", target).edit().putString("profile", profile)
+                .putString("last_good", profile).commit();
     }
 
     private boolean writeLibrary(String file, String target, String key, String value) {
@@ -209,7 +304,9 @@ final class LocalSpaces {
 
     private static int find(State state, String name) {
         if (HOME.equalsIgnoreCase(name)) return 0;
-        for (int id : state.order) if (state.names.get(id).equalsIgnoreCase(name)) return id;
+        for (Map.Entry<Integer,String> entry : state.names.entrySet()) {
+            if (entry.getValue().equalsIgnoreCase(name)) return entry.getKey();
+        }
         return -1;
     }
 
@@ -218,54 +315,69 @@ final class LocalSpaces {
     private static State read(SharedPreferences index) {
         try {
             String raw = index.getString(STATE, "");
-            if (raw.isEmpty()) return new State(true);
-            if (raw.length() > 4096) return new State(false);
+            if (raw.isEmpty()) return new State(true, raw);
+            if (raw.length() > 4096) return new State(false, "");
             JSONObject payload = new JSONObject(raw);
-            if (payload.getInt("schema") != 1) return new State(false);
-            JSONArray rows = payload.getJSONArray("items");
-            if (rows.length() >= MAX_SPACES) return new State(false);
-            State state = new State(true);
-            for (int i = 0; i < rows.length(); i++) {
-                JSONObject row = rows.getJSONObject(i);
-                int id = row.getInt("id");
-                String name = row.getString("name");
-                if (id <= 0 || id > MAX_SLOT || state.names.containsKey(id)
-                        || name.isEmpty() || !cleanName(name).equals(name) || find(state, name) >= 0)
-                    return new State(false);
-                state.order.add(id);
-                state.names.put(id, name);
-            }
+            int schema = payload.getInt("schema");
+            if (schema != 1 && schema != 2) return new State(false, "");
+            State state = new State(true, raw);
+            if (!readRows(state, payload.getJSONArray("items"), state.order, MAX_SPACES - 1)
+                    || schema == 2 && !readRows(state, payload.getJSONArray("archived"), state.archived, MAX_ARCHIVED))
+                return new State(false, "");
             int active = payload.getInt("active");
-            if (state.names.containsKey(active)) state.active = active;
+            if (state.order.contains(active)) state.active = active;
             return state;
         } catch (JSONException | ClassCastException invalid) {
             // Recover to the profile Home without writing over the unreadable index.
-            return new State(false);
+            return new State(false, "");
         }
     }
 
+    private static boolean readRows(State state, JSONArray rows, List<Integer> destination, int max) throws JSONException {
+        if (rows.length() > max) return false;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            int id = row.getInt("id");
+            String name = row.getString("name");
+            if (id <= 0 || id > MAX_SLOT || state.names.containsKey(id) || name.isEmpty()
+                    || !cleanName(name).equals(name) || find(state, name) >= 0) return false;
+            destination.add(id);
+            state.names.put(id, name);
+        }
+        return true;
+    }
+
+    private static JSONArray writeRows(State state, List<Integer> ids) throws JSONException {
+        JSONArray rows = new JSONArray();
+        for (int id : ids) rows.put(new JSONObject().put("id", id).put("name", state.names.get(id)));
+        return rows;
+    }
+
     private boolean write(State state) {
-        if (!state.valid || !sameProfile()) return false;
-        try {
-            JSONArray rows = new JSONArray();
-            for (int id : state.order) {
-                rows.put(new JSONObject().put("id", id).put("name", state.names.get(id)));
+        synchronized (index) {
+            if (!state.valid || !sameProfile()) return false;
+            try {
+                if (!state.raw.equals(index.getString(STATE, ""))) return false;
+                JSONObject payload = new JSONObject().put("schema", 2).put("active", state.active)
+                        .put("items", writeRows(state, state.order)).put("archived", writeRows(state, state.archived));
+                return index.edit().putString(STATE, payload.toString()).commit();
+            } catch (JSONException | ClassCastException invalid) {
+                return false;
             }
-            JSONObject payload = new JSONObject().put("schema", 1).put("active", state.active).put("items", rows);
-            return index.edit().putString(STATE, payload.toString()).commit();
-        } catch (JSONException invalid) {
-            return false;
         }
     }
 
     private static final class State {
         final boolean valid;
+        final String raw;
         final List<Integer> order = new ArrayList<>();
+        final List<Integer> archived = new ArrayList<>();
         final Map<Integer, String> names = new HashMap<>();
         int active;
 
-        State(boolean valid) {
+        State(boolean valid, String raw) {
             this.valid = valid;
+            this.raw = raw;
         }
     }
 }
