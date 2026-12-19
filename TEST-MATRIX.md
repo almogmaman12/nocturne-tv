@@ -11,3 +11,9 @@ Media | Replacement controllers, wraparound, invalid speed, clamping tested with
 Power and deliberate network loss | Excluded by owner instruction | Never schedule these tests
 
 Use tests/Test-Folders.ps1, tests/Test-Integrations.ps1 and node --test tests/*.test.cjs. Build with ./Build.ps1 using the existing signing directory. Compare installed and candidate certificates before adb install -r. Never initialize a replacement key.
+
+## Build 30
+
+- Host rerun passed 50 folder, 63 profile/Companion/motion/media, 123 Space checks, integration fixtures and seven Node checks. Space fixtures cover preset geometry, stability of IDs, cross-profile isolation, copied photo independence, orphan skipping and corrupt index fallback.
+- Installed in place from 29. Signing identity, installed APK hash, original install time, default Home and Projectivy checked. Hebrew Home, Control Center, Spaces selector, eight preset descriptions and Back to Home visually inspected. No matching Nocturne entries in sampled crash buffer. The measurement harness deliberately restarts Nocturne for each launch.
+- No new Space or test profile created on the owner device. Editing, switching and recovery need disposable-device verification. Full translation, permissions, phone workflows and long-term stability remain open.

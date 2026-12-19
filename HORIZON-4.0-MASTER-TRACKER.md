@@ -307,46 +307,46 @@ H8-038 | Do not allow routines to power off, reboot, or put the television into 
 
 ID | Requirement | Implementation
 ---|---|---
-H9-001 | Build Lucent Spaces. | Not started
-H9-002 | Spaces are independent customizable Home experiences, not merely wallpaper presets. | Not started
+H9-001 | Build Lucent Spaces. | Investigating
+H9-002 | Spaces are independent customizable Home experiences, not merely wallpaper presets. | Investigating
 H9-003 | Include default examples: | Not started
-H9-004 | Personal. | Not started
-H9-005 | Cinema. | Not started
-H9-006 | Music. | Not started
-H9-007 | Gaming. | Not started
-H9-008 | Minimal. | Not started
-H9-009 | Smart Home. | Not started
-H9-010 | Productivity. | Not started
-H9-011 | Night. | Not started
+H9-004 | Personal. | Host tested
+H9-005 | Cinema. | Host tested
+H9-006 | Music. | Host tested
+H9-007 | Gaming. | Host tested
+H9-008 | Minimal. | Host tested
+H9-009 | Smart Home. | Host tested
+H9-010 | Productivity. | Host tested
+H9-011 | Night. | Host tested
 H9-012 | Each Space should support its own: | Not started
-H9-013 | Wallpaper. | Not started
-H9-014 | Theme. | Not started
-H9-015 | Accent colors. | Not started
-H9-016 | Dock. | Not started
-H9-017 | Application shortcuts. | Not started
-H9-018 | Folders. | Not started
-H9-019 | Widget configuration. | Not started
-H9-020 | Layout. | Not started
-H9-021 | Control Center configuration. | Not started
-H9-022 | Ambient configuration. | Not started
+H9-013 | Wallpaper. | Investigating
+H9-014 | Theme. | Investigating
+H9-015 | Accent colors. | Investigating
+H9-016 | Dock. | Investigating
+H9-017 | Application shortcuts. | Investigating
+H9-018 | Folders. | Investigating
+H9-019 | Widget configuration. | Investigating
+H9-020 | Layout. | Investigating
+H9-021 | Control Center configuration. | Investigating
+H9-022 | Ambient configuration. | Investigating
 H9-023 | Implement: | Not started
-H9-024 | Space creation. | Not started
-H9-025 | Rename. | Not started
-H9-026 | Duplicate. | Not started
+H9-024 | Space creation. | Host tested
+H9-025 | Rename. | Host tested
+H9-026 | Duplicate. | Host tested
 H9-027 | Delete. | Not started
-H9-028 | Reordering. | Not started
+H9-028 | Reordering. | Host tested
 H9-029 | Visual previews. | Not started
-H9-030 | Fast switching. | Not started
+H9-030 | Fast switching. | Investigating
 H9-031 | Animated transitions. | Not started
-H9-032 | Remote-friendly Space selector. | Not started
-H9-033 | Phone Companion editing. | Not started
+H9-032 | Remote-friendly Space selector. | Device verified
+H9-033 | Phone Companion editing. | Investigating
 H9-034 | Scheduled activation. | Not started
 H9-035 | Optional intelligent suggestions. | Not started
-H9-036 | Per-profile Space management. | Not started
+H9-036 | Per-profile Space management. | Host tested
 H9-037 | Import and export. | Not started
-H9-038 | Safe migration from existing layouts. | Not started
-H9-039 | Keep the existing Home layout intact during migration. | Not started
-H9-040 | Make Spaces optional so users who prefer a single Home screen can continue using it normally. | Not started
+H9-038 | Safe migration from existing layouts. | Host tested
+H9-039 | Keep the existing Home layout intact during migration. | Host tested
+H9-040 | Make Spaces optional so users who prefer a single Home screen can continue using it normally. | Host tested
 
 ## 10. Advanced widget system
 
@@ -663,7 +663,7 @@ ID | Requirement | Implementation
 ---|---|---
 H18-001 | Build an exceptional music experience. | Not started
 H18-002 | My related projects: | Not started
-H18-003 | Inspect these repositories to understand their playback, lyrics, synchronization, animation, and visual capabilities. | Not started
+H18-003 | Inspect these repositories to understand their playback, lyrics, synchronization, animation, and visual capabilities. | Investigating
 H18-004 | Implement: | Not started
 H18-005 | Expanded system-wide Now Playing. | Not started
 H18-006 | Full-screen music player. | Not started
@@ -686,16 +686,16 @@ H18-022 | Dynamic music indicators. | Not started
 H18-023 | Graceful handling of missing metadata. | Not started
 H18-024 | Correct behavior during track changes. | Not started
 H18-025 | Spotv integration | Not started
-H18-026 | Investigate and design a real optional integration with Spotv. | Not started
+H18-026 | Investigate and design a real optional integration with Spotv. | Investigating
 H18-027 | Do not assume that its existing launcher activity provides a lyrics API. | Not started
-H18-028 | If an integration interface is required, design a documented, versioned, permission-aware contract for: | Not started
+H18-028 | If an integration interface is required, design a documented, versioned, permission-aware contract for: | Investigating
 H18-029 | Current track identity. | Not started
-H18-030 | Playback position. | Not started
-H18-031 | Playback state. | Not started
-H18-032 | Lyrics availability. | Not started
-H18-033 | Line timing. | Not started
-H18-034 | Word timing. | Not started
-H18-035 | Letter timing where genuine data exists. | Not started
+H18-030 | Playback position. | Investigating
+H18-031 | Playback state. | Investigating
+H18-032 | Lyrics availability. | Investigating
+H18-033 | Line timing. | Investigating
+H18-034 | Word timing. | Investigating
+H18-035 | Letter timing where genuine data exists. | Investigating
 H18-036 | Reuse existing lyrics logic where technically appropriate and permitted. | Not started
 H18-037 | Do not fabricate synchronization timestamps. | Not started
 H18-038 | Do not modify my other repositories without separate permission. If changes are necessary there, prepare the required interface specification and integration instructions while implementing the Nocturne side. | Not started
@@ -1125,5 +1125,13 @@ H8-015/016, BUG-01 | Coordinator · shared profile history | 5e163f3 | Host test
 H15-017/018, BUG-02 | csr_builder · bilingual Companion and RTL clock | c26ca03, 1889b5f | Host tested | Not started | Physical browser and TV-originated labels
 H17-003/004 | Coordinator · filter and group | 916fdb4 | Storage host tested | Not started | Test live source groups and access changes
 H18-013/017, BUG-03 | Coordinator · controller identity | a3bbb82 | Host tested | Home artwork visible | Multiple real sources needed
-H18-003 | Coordinator · related app inspection | 92a43c5 baseline | Investigating | Not started | Read both manifests and MobileLyrics sources. Spotv lacks exported lyrics bridge
+H18-003 | Coordinator · related app inspection | 92a43c5 baseline | Investigating | Investigating | Read both manifests and MobileLyrics sources. Spotv lacks exported lyrics bridge
 H24, H25 | Coordinator · RC 2 | 92a43c5 | Host tested | Device verified for update and Home only | See TEST-MATRIX.md. No stable release yet
+H9-004–011, H9-024–026, H9-028, H9-036–040 except export | csr_builder and coordinator · local Space storage and presets | 79a5bea | Host tested | Preset list viewed | Test edits and persistence on disposable device
+H9-032 | Coordinator · selector | 1711dfb | Implemented | Device verified | Hebrew Control Center, picker, presets and Back only
+BUG-04 | Coordinator · private wallpaper overwrite across Spaces | 79a5bea, 1711dfb | Host tested | Not started | Test actual Android image imports
+BUG-05 | Coordinator · interrupted copy blocks creation | 79a5bea | Host tested | Not started | Skips occupied slots. Add orphan recovery and AtomicFile sidecar handling
+BUG-06 | Coordinator · failed Space recovery | 1711dfb | Implemented | Not started | Inspect safe-mode exit using disposable data
+BUG-07 | Coordinator · build 30 startup and extended jank | 1711dfb | Investigating | Device verified sample | Repeat measurements and profile startup. See PERFORMANCE-HISTORY.md
+H18-028 | Coordinator · provider contract | SPOTV-CONTRACT.md | Investigating | Blocked | Provider interface absent. No changes to related projects
+H24, H25 | Coordinator · RC 3 | 1711dfb | Host tested | Device verified for update and listed views | All stable release gates remain applicable

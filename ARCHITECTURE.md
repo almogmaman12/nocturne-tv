@@ -7,3 +7,9 @@ Android API 28–34 Java launcher built with Build.ps1. The manifest exposes Hom
 - LocalSuggestions retains bounded counts outside exports. Search and Frequent apps share the opt-in gate. MediaSessions subscribes only while observed. PlaybackMath compares stable session tokens and bounds time estimates.
 - PhoneLink serves the embedded companion.html. PhoneDraft validates proposed changes. Treat browser control labels and protocol values separately. Only explicit TV approval grants initial access.
 - Jellyfin, weather and calendar remain optional. IntegrationSupport manages protected secrets. See INTEGRATIONS.md and SECURITY-REVIEW.md.
+
+## Build 30 · Spaces
+
+LocalSpaces reads a schema 1 index per LocalProfiles identity. ID 0 is always the original unmodified suffix. Other IDs are stable across rename and reorder. At most seven custom entries are selectable. Copies use an unoccupied slot, write photo files and preferences first, then commit the index. Corrupt indexes fall back to Home. Unreferenced slot data is retained. Never clear or reuse it without validated recovery.
+
+Settings, layout and theme libraries, local backup, safe mode and private wallpaper paths follow the Space. Recommendations and phone trust are profile-wide. App artwork is shared. Folder cover tokens are checked against readable profiles, Spaces and backups before file removal. SpacePreset creates a new layout library only in the new Space. MainActivity grew to 6,780 lines. Extract the selector and dialog routing before expanding the editor.

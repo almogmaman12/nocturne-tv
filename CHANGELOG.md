@@ -1,5 +1,11 @@
 # Changelog
 
+## Lucent 3.0 RC 3 · build 30 · 1711dfb
+
+Spaces now supports a protected Original Home, duplication, eight starting layouts, switching, renaming and ordering from Quick controls, Home settings and launcher search. The active name is visible in Companion. Local wallpaper files are independent. Safe mode can return to the original Home.
+
+Signed APK SHA-256 F12886981B2AF082E8C5298648A36FA59572E6015B46A6E91E0824EDB931C307. This is an evaluation build. Deleting Spaces and transferring them to another device are unavailable.
+
 ## Lucent 3.0 RC 2 · build 29 · 92a43c5
 
 - Added Hebrew and English Phone Companion controls, pairing instructions and direction-aware preview. The language switch preserves the current draft and physical arrow meanings.
