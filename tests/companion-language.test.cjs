@@ -13,6 +13,7 @@ function element(tag = '') {
     style: { setProperty() {} }, classList: { toggle() {} },
     setAttribute(key, value) { attrs[key] = value; },
     removeAttribute(key) { delete attrs[key]; },
+    prepend(...nodes) { this.prepended = true; this.children.unshift(...nodes); },
     append(...nodes) { this.children.push(...nodes); },
     replaceChildren(...nodes) { this.children = nodes; },
   };
@@ -99,4 +100,17 @@ test('translated navigation and options preserve remote directions, TV direction
   assert.equal(app.get('heading').textContent, 'Style');
   assert.equal(app.run('draft.name'), 'Existing layout');
   assert.equal(app.run('draft.settings.lucentAppearance'), 'auto');
+});
+
+test('mock clock follows logical start on both TV directions', () => {
+  for (const rtl of [true,false]) for (const clockStart of [true,false]) {
+    const app = load(rtl ? 'en' : 'he');
+    app.run(`reset({rtl:${rtl}, widgets:{}, apps:{}, layout:{clockStart:${clockStart},cells:{},modules:[],apps:[]},
+      settings:{clock:true,wallpaper:'solid',theme:'ice'}, themes:[]})`);
+    const screen = app.get('screen');
+    assert.equal(screen.dir, rtl ? 'rtl' : 'ltr');
+    const rail = screen.children.find(child => child.className === 'rail');
+    assert.equal(rail.children[0].tag,'b');
+    assert.equal(!!rail.prepended, clockStart);
+  }
 });

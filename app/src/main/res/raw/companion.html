@@ -304,7 +304,7 @@ function drawScreen(){
  let shade=el('div',null,'scene');shade.style.background='radial-gradient(transparent 30%,rgba(0,0,0,'+Math.max(0,s.vignette-50)/60+')),linear-gradient(#0001,rgba(0,20,50,'+Math.max(0,s.gradient-50)/60+'))';shade.style.backgroundColor='rgba('+(s.tint>=50?'255,120,0':'0,80,255')+','+Math.abs(s.tint-50)/150+')';view.append(shade)}
 
  let nav=el('div',base.rtl?'⌂　 בית　 ⌕　 ◫　 ⚙':'⌂　 Home　 ⌕　 ◫　 ⚙','rail'),dock=el('div',null,'rail dock'),board=el('div',null,'grid');
- if(s.clock){let clock=el('b',new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));if(d.clockStart!==base.rtl)nav.prepend(clock);else nav.append(clock)}
+ if(s.clock){let clock=el('b',new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));if(d.clockStart)nav.prepend(clock);else nav.append(clock)}
  dock.style.width=d.dockScale*.93+'%';dock.dir=base.rtl?'rtl':'ltr';for(let id of d.apps.slice(0,6))dock.append(el('b',label(id)));
  view.dir=base.rtl?'rtl':'ltr';let n=rows();board.style.aspectRatio=21/n;board.style.setProperty('--step',100/n+'%');
  for(let k of d.modules){
