@@ -323,7 +323,7 @@ function manage(p,ids,choices,max,dock=false){
 }
 function draw(){
  $('nativePreview')?.remove();
- let d=draft.layout,s=draft.settings;$('heading').textContent=tr(tab);$('owner').textContent=base.profile+' · '+draft.name;drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
+ let d=draft.layout,s=draft.settings;$('heading').textContent=tr(tab);$('owner').textContent=[base.profile,base.space,draft.name].filter(Boolean).join(' · ');drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
  if(!$('nav').children.length){
   for(const name of ['Home','Remote','Apps','Dock','Folders','Style','Wallpaper','Controls','Layouts','TV']){
    btn($('nav'),tr(name),()=>{tab=name;draw()}).dataset.tab=name;

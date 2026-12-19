@@ -1001,6 +1001,92 @@ public final class MainActivity extends Activity {
         return editingHome ? homeDraft : layoutPreview != null ? layoutPreview : phonePreview != null ? phonePreview : scheduledComposition == null ? composition : scheduledComposition;
     }
 
+    private void spacePicker() {
+        if (phone != null) { managePhone(); return; }
+        if (editingHome || safe()) return;
+        LocalSpaces spaces = new LocalSpaces(this);
+        List<String> names = spaces.names();
+        String current = spaces.current();
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String name : names) {
+            String label = "Home".equals(name) ? t("Original Home", "הבית המקורי") : name;
+            labels.add(label + (current.equals(name) ? "   ✓" : ""));
+            actions.add(() -> {
+                if (name.equals(current)) return;
+                if (spaces.select(name)) recreate();
+                else spaceError();
+            });
+        }
+        labels.add(t("Duplicate this Space", "שכפול המרחב הנוכחי"));
+        actions.add(() -> createSpace(spaces, null));
+        labels.add(t("New Space from a preset", "מרחב חדש מתבנית"));
+        actions.add(() -> {
+            SpacePreset[] presets = SpacePreset.values();
+            String[] choices = new String[presets.length];
+            for (int i = 0; i < presets.length; i++) {
+                SpacePreset preset = presets[i];
+                List<String> widgets = new ArrayList<>();
+                for (String key : preset.widgets) widgets.add(personalWidgetLabel(key));
+                choices[i] = t(preset.english, preset.hebrew) + "   ·   " + TextUtils.join(" / ", widgets);
+            }
+            styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Starting layout", "פריסה התחלתית"))
+                    .setItems(choices, (d, i) -> createSpace(spaces, presets[i])).show());
+        });
+        if (!"Home".equals(current)) {
+            labels.add(t("Rename this Space", "שינוי שם המרחב"));
+            actions.add(() -> textPrompt(t("Space name", "שם המרחב"), current, LocalSpaces.MAX_NAME_LENGTH, name -> {
+                if (spaces.rename(name)) spacePicker();
+                else spaceError();
+            }));
+            for (int delta : new int[]{-1, 1}) {
+                int target = names.indexOf(current) + delta;
+                if (target < 1 || target >= names.size()) continue;
+                labels.add(delta < 0 ? t("Move earlier", "העברה למעלה") : t("Move later", "העברה למטה"));
+                actions.add(() -> {
+                    if (spaces.move(delta)) spacePicker();
+                    else spaceError();
+                });
+            }
+        }
+        AlertDialog picker = new AlertDialog.Builder(this)
+                .setTitle(t("Spaces", "מרחבים") + "  ·  " + LocalProfiles.current(this))
+                .setItems(labels.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
+                .setNegativeButton(t("Close", "סגירה"), null).show();
+        styleLucentDialog(picker);
+        picker.getListView().setSelection(names.indexOf(current));
+    }
+
+    private void createSpace(LocalSpaces spaces, SpacePreset preset) {
+        if (spaces.names().size() >= LocalSpaces.MAX_SPACES) {
+            toast(t("This profile has reached its eight-Space limit.", "בפרופיל זה כבר יש שמונה מרחבים."));
+            return;
+        }
+        String suggested = preset == null ? "" : t(preset.english, preset.hebrew);
+        textPrompt(t("New Space name", "שם המרחב החדש"), suggested, LocalSpaces.MAX_NAME_LENGTH, name -> {
+            AlertDialog busy = new AlertDialog.Builder(this).setCancelable(false)
+                    .setMessage(t("Copying Space…", "המרחב מועתק…")).show();
+            styleLucentDialog(busy);
+            worker.execute(() -> {
+                boolean saved;
+                try { saved = spaces.create(name, preset); }
+                catch (RuntimeException unavailable) { saved = false; }
+                final boolean copied = saved;
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    busy.dismiss();
+                    if (copied) recreate();
+                    else spaceError();
+                });
+            });
+        });
+    }
+
+    private void spaceError() {
+        toast(t("Space unavailable. Check the name and available storage.",
+                "המרחב אינו זמין. בדקו את השם ואת שטח האחסון."));
+    }
+
     private void profilePicker() {
         if (phone != null) { managePhone(); return; }
         List<String> labels = new ArrayList<>();
@@ -1144,7 +1230,7 @@ public final class MainActivity extends Activity {
 
     private long lastPhoneFrame;
     private String phoneVersion() throws Exception {
-        StringBuilder raw = new StringBuilder(profile.json()).append(LocalProfiles.current(this)).append(compositions.activeName());
+        StringBuilder raw = new StringBuilder(profile.json()).append(LocalProfiles.current(this)).append(LocalSpaces.suffix(this)).append(compositions.activeName());
         for (String name : compositions.names()) raw.append(name).append(compositions.snapshot(name).json());
         return android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(raw.toString().getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
@@ -1186,7 +1272,7 @@ public final class MainActivity extends Activity {
         return new JSONObject().put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
                 .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
-                .put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
+                .put("space",new LocalSpaces(this).current()).put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
                 .put("controls",controls).put("settings",preferences).put("themes",new org.json.JSONArray(themes.names()))
                 .put("ram",info.availMem/1048576).put("build",getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode());
     }
@@ -1331,7 +1417,7 @@ public final class MainActivity extends Activity {
     }
 
     private File phoneWallpaperFile() {
-        return new File(getFilesDir(),"phone-wallpaper"+LocalProfiles.suffix(this)+".jpg");
+        return new File(getFilesDir(),"phone-wallpaper"+LocalSpaces.suffix(this)+".jpg");
     }
 
     private void beginHomeEdit() {
@@ -2139,7 +2225,10 @@ public final class MainActivity extends Activity {
         if (token.isEmpty()) return;
         for (String name : folderNames()) if (token.equals(profile.folderDetail(name, "art"))) return;
         folderArtwork.remove(token);
-        worker.execute(() -> LocalArtwork.removeFolder(this, token));
+        LocalSpaces spaces = new LocalSpaces(this);
+        worker.execute(() -> {
+            if (!spaces.referencesArt(token)) LocalArtwork.removeFolder(this, token);
+        });
     }
 
     private TextView folderCaption(String name) {
@@ -2766,6 +2855,13 @@ public final class MainActivity extends Activity {
     private void renderHome() {
         if (safe()) {
             heading(t("Safe mode", "מצב בטוח"), t("Effects, media rows and custom layout are paused.", "אפקטים, שורות מדיה והפריסה המותאמת מושהים."));
+            LocalSpaces spaces = new LocalSpaces(this);
+            if (!"Home".equals(spaces.current())) {
+                action(t("Return to Original Home", "חזרה לבית המקורי"), "first:original-home", () -> {
+                    if (spaces.select("Home")) recreate();
+                    else spaceError();
+                });
+            }
             action(t("Exit safe mode", "יציאה ממצב בטוח"), "first:safe", () -> setSafeMode(false));
             addAppsRow("apps", rowTitle("apps"), new ArrayList<>(apps.values()), null);
             return;
@@ -4238,11 +4334,11 @@ public final class MainActivity extends Activity {
                 t("Google Calendar", "יומן Google"), t("Control Center", "מרכז הבקרה"), t("Wallpaper", "טפט"),
                 t("App switcher", "מעבר בין אפליקציות"), t("Ambient display", "תצוגת אווירה"),
                 t("Performance", "ביצועים"), "Jellyfin",t("Search settings","חיפוש בהגדרות"),
-                t("Phone companion","חיבור טלפון"),t("Theme Studio","סטודיו ערכות עיצוב"),t("Launcher profiles","פרופילים")};
+                t("Phone companion","חיבור טלפון"),t("Theme Studio","סטודיו ערכות עיצוב"),t("Launcher profiles","פרופילים"),t("Spaces","מרחבים")};
         Runnable[] routes = {this::beginHomeEdit, this::showSavedCompositions, () -> openCalendar("home"),
                 this::showControlCenter, this::showLucentWallpaperMenu, this::showAppSwitcher, this::showAmbient,
                 () -> render("dashboard", null), () -> jellyfin.configure(this::refreshMedia),
-                this::searchSettings,this::managePhone,this::showThemeStudio,this::profilePicker};
+                this::searchSettings,this::managePhone,this::showThemeStudio,this::profilePicker,this::spacePicker};
         for (int i = 0; i < labelsToSearch.length; i++) if (labelsToSearch[i].toLowerCase(locale()).contains(needle)) {
             labels.add(labelsToSearch[i]);
             actions.add(routes[i]);
@@ -4430,6 +4526,9 @@ public final class MainActivity extends Activity {
             labels.add(t("Now Playing", "מתנגן עכשיו"));
             keys.add("media");
             actions.add(() -> render("playing",null));
+            labels.add(t("Spaces", "מרחבים"));
+            keys.add("spaces");
+            actions.add(this::spacePicker);
         }
         labels.add(t("Appearance", "מראה"));
         keys.add("appearance");
@@ -4471,6 +4570,7 @@ public final class MainActivity extends Activity {
                 button.setBackground(lucentActionStyle());
                 int resource;
                 switch (keys.get(i)) {
+                    case "spaces": resource = android.R.drawable.ic_menu_view; break;
                     case "phone": resource = android.R.drawable.ic_menu_share; break;
                     case "media": resource = android.R.drawable.ic_media_play; break;
                     case "wifi": resource = R.drawable.lucent_wifi; break;
@@ -4749,6 +4849,7 @@ public final class MainActivity extends Activity {
         switch (section) {
             case "home":
                 action(t("Phone companion", "חיבור טלפון"), "settings:phone", this::managePhone);
+                action(t("Spaces", "מרחבים"), "settings:spaces", this::spacePicker);
                 action(t("Launcher profiles", "פרופילים"), "settings:profiles", this::profilePicker);
                 action(t("Edit Home visually", "עריכה חזותית של הבית"), "settings:edit-home", this::beginHomeEdit);
                 action(t("Saved Home layouts", "פריסות בית שמורות"), "settings:saved-home", this::showSavedCompositions);
@@ -5600,11 +5701,11 @@ public final class MainActivity extends Activity {
                 openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE), IMPORT));
         action(t("Save a local backup", "שמירת גיבוי מקומי"), "transfer:localSave", () -> {
-            getSharedPreferences("nocturne_backups" + LocalProfiles.suffix(this), MODE_PRIVATE).edit().putString("manual", profile.json()).apply();
+            getSharedPreferences("nocturne_backups" + LocalSpaces.suffix(this), MODE_PRIVATE).edit().putString("manual", profile.json()).apply();
             toast(t("Local settings backup saved.", "גיבוי הגדרות מקומי נשמר."));
         });
         action(t("Restore a local backup", "שחזור גיבוי מקומי"), "transfer:localRestore", () -> {
-            String backup = getSharedPreferences("nocturne_backups" + LocalProfiles.suffix(this), MODE_PRIVATE).getString("manual", "");
+            String backup = getSharedPreferences("nocturne_backups" + LocalSpaces.suffix(this), MODE_PRIVATE).getString("manual", "");
             if (backup.isEmpty()) {
                 toast(t("Save a local backup first.", "יש לשמור תחילה גיבוי מקומי."));
                 return;
@@ -6288,7 +6389,7 @@ public final class MainActivity extends Activity {
                 long last = health.getLong("crash_time", 0);
                 health.edit().putLong("crash_time", now).putString("last_crash", error.getClass().getSimpleName()).commit();
                 if (last <= now && now - last <= 90_000) {
-                    context.getSharedPreferences("nocturne_ui" + LocalProfiles.suffix(context), Context.MODE_PRIVATE).edit()
+                    context.getSharedPreferences("nocturne_ui" + LocalSpaces.suffix(context), Context.MODE_PRIVATE).edit()
                             .putBoolean("safe_mode", true).commit();
                 }
             } finally {
