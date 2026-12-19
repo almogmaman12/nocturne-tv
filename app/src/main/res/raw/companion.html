@@ -6,22 +6,234 @@ main{max-width:690px;margin:auto;padding:24px 17px 140px}header,.row,footer,nav,
 .primary,.on{background:var(--ice);color:#122032;border-color:transparent;font-weight:600}.panel,footer,.screen{border:1px solid var(--line);box-shadow:inset 0 1px 0 #ffffff1f,0 14px 44px #05142333;background:linear-gradient(140deg,#ffffff14,#ffffff06);border-radius:24px;padding:15px;margin:12px 0}.screen{position:relative;overflow:hidden;background:linear-gradient(165deg,#728fa9,#283653 52%,#173940);padding:0;isolation:isolate}.scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}.grid{position:relative;margin:6px 10px;aspect-ratio:3.55;background-image:radial-gradient(#ffffff59 .8px,transparent 1px);background-size:5% var(--step);background-position:-2.5% center}
 .cell{position:absolute;border-radius:10px;background:#17243b80;backdrop-filter:blur(8px);font-size:clamp(10px,2.5vw,14px);min-height:0;padding:2px;touch-action:none;user-select:none;overflow:hidden;line-height:1.1;transition:background .2s}.cell.chosen{border:1.5px solid var(--ice);box-shadow:0 0 0 2px #c1f5ff55}.cell.bad{background:#a44a55}.rail{margin:10px auto;padding:5px 12px;border-radius:18px;background:#18203280;display:flex;gap:4px;justify-content:center;font-size:11px;width:max-content;max-width:95%;align-items:center;border:1px solid var(--line)}.dock{width:93%;padding:5px;border-radius:12px}.dock b{background:#101827a6;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px;padding:9px 2px;font-size:10px}nav{overflow-x:auto;scrollbar-width:none;margin:14px -2px;padding:2px 0}nav button{white-space:nowrap;font-size:14px;flex-shrink:0;border-radius:24px}.row{flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.spread{margin:6px 0}.pair{margin-top:12vh}.code{font-size:47px;letter-spacing:.1em;font-variant-numeric:tabular-nums}footer{position:fixed;z-index:4;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96%,650px);background:#162237ed;backdrop-filter:blur(30px);padding:9px;gap:6px;margin:0;justify-content:center}footer button{padding:10px;font-size:14px}#message{position:fixed;bottom:92px;left:5%;width:90%;text-align:center;background:#253c52;border-radius:18px;padding:12px;z-index:5;box-shadow:0 4px 20px #0004}#message:empty,[hidden]{display:none!important}a{color:var(--ice)}.muted{color:#bdcce0;font-size:13px}.danger{color:#ffbfc0}.count{font-size:26px}.tile{flex:1 1 42%}.title{display:block;margin:14px 0 4px}.screen.light{background:#b8ced9}.screen.light .cell{color:#122437;background:#f1f6ffcc}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px auto;max-width:285px}.pad button{height:62px;font-size:23px;border-radius:22px}.touch{touch-action:none;user-select:none;display:grid;place-items:center;height:198px;margin:16px 0;border-radius:30px;background:radial-gradient(ellipse at 30% 0%,#a7ddff26,transparent 80%),#0002;border:1px solid var(--line)}.pad button:active,.touch:active{background:#b0ddff42;transform:scale(.98)}button:focus-visible{outline:2px solid var(--ice)}.mode{display:flex;gap:8px}.mode button{flex:1}button{transition:background .16s,transform .14s}footer[hidden]{display:none!important}
-</style></head><body><main><header>◒　NOCTURNE <span id="connection">Local pairing</span></header>
-<div id="pair" class="pair"><h1>Connect to Lucent</h1><p id="instruction">Scan the QR code on your TV.</p><div class="code" id="digits"></div></div>
+.pad,.code,input[type="range"]{direction:ltr}header .row{justify-content:flex-end}.brand{white-space:nowrap}
+</style></head><body><main><header><bdi class="brand" dir="ltr">◒ NOCTURNE</bdi><div class="row"><span id="connection" role="status">Local pairing</span><button id="language" type="button">עברית</button></div></header>
+<div id="pair" class="pair"><h1 id="pairTitle">Connect to Lucent</h1><p id="instruction">Scan the QR code on your TV.</p><div class="code" id="digits" dir="ltr"></div></div>
 <div id="editor" hidden><div class="spread"><h1 id="heading">Your Home</h1><small id="owner"></small></div><div id="screen" class="screen"></div><nav id="nav"></nav><section id="content"></section>
 <footer><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="cancel">Cancel</button><button id="preview">TV preview</button><button class="primary grow" id="save">Save</button></footer></div></main><div id="message" role="status"></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x)),el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+
+const hebrew={
+  "Local pairing": "חיבור מקומי",
+  "Connect to Lucent": "התחברות ל־Lucent",
+  "Scan the QR code on your TV.": "סרקו את קוד ה־QR שמופיע בטלוויזיה.",
+  "Cancel": "ביטול",
+  "TV preview": "תצוגה מקדימה בטלוויזיה",
+  "Save": "שמירה",
+  "Undo": "ביטול הפעולה האחרונה",
+  "Redo": "ביצוע הפעולה מחדש",
+  "Language": "שפה",
+  "Disconnected": "החיבור נותק",
+  "●  TV connected": "●  הטלוויזיה מחוברת",
+  "Check the name, available space and TV settings. Refresh with Cancel if the TV changed.": "בדקו את השם, המקום הזמין והגדרות הטלוויזיה. אם חל שינוי בטלוויזיה, לחצו על ביטול כדי לרענן.",
+  "Connection expired or denied. Scan a new code.": "החיבור פג או נדחה. סרקו קוד חדש.",
+  "Session ended. Open Phone companion on TV.": "החיבור הסתיים. פתחו את השלט לנייד בטלוויזיה.",
+  "Open Phone companion on TV and reload, or scan a new code.": "פתחו את השלט לנייד בטלוויזיה ורעננו את העמוד, או סרקו קוד חדש.",
+  "Match this number on your TV and choose Allow.": "ודאו שהמספר זהה לזה שמופיע בטלוויזיה ובחרו באישור.",
+  "Pairing ended. Open Phone companion on the TV and scan again.": "הצימוד הסתיים. פתחו את השלט לנייד בטלוויזיה וסרקו שוב.",
+  "Home": "בית",
+  "Remote": "שלט",
+  "Apps": "יישומים",
+  "Dock": "סרגל יישומים",
+  "Folders": "תיקיות",
+  "Style": "סגנון",
+  "Wallpaper": "טפט",
+  "Controls": "מרכז הבקרה",
+  "Layouts": "פריסות",
+  "TV": "טלוויזיה",
+  "No room. Move or shrink another widget.": "אין מקום. הזיזו או הקטינו יישומון אחר.",
+  "That spot is occupied or outside the grid.": "המיקום תפוס או מחוץ לרשת.",
+  "Add": "הוספה",
+  "Choose an app…": "בחרו יישום…",
+  "Drag a widget to move it. Preview on TV to check placement and style. New photo uploads appear on TV after saving.": "גררו יישומון כדי להזיז אותו. בדקו את המיקום והמראה בתצוגה המקדימה בטלוויזיה. תמונות חדשות יופיעו בטלוויזיה לאחר השמירה.",
+  "Your message": "ההודעה שלכם",
+  "Date · YYYY-MM-DD": "תאריך · YYYY-MM-DD",
+  "App": "יישום",
+  "Remove widget": "הסרת יישומון",
+  "Add widgets": "הוספת יישומונים",
+  "Your apps": "היישומים שלכם",
+  "Search apps": "חיפוש יישומים",
+  "Use up to 40 characters": "אפשר להזין עד 40 תווים",
+  "Tap a name to edit it. Names and favorites apply on Save.": "הקישו על שם לעריכה. שמות ומועדפים יעודכנו לאחר השמירה.",
+  "App order": "סדר היישומים",
+  "Width": "רוחב",
+  "Dock at top": "סרגל יישומים למעלה",
+  "Navigation at bottom": "ניווט בתחתית",
+  "Clock at start": "שעון בתחילת הסרגל",
+  "App library": "ספריית יישומים",
+  "App folders": "תיקיות יישומים",
+  "＋ New folder": "＋ תיקייה חדשה",
+  "Folder name": "שם התיקייה",
+  "Control Center tiles": "אריחי מרכז הבקרה",
+  "Full": "רוחב מלא",
+  "Half": "חצי רוחב",
+  "Add a control": "הוספת פקד",
+  "Select…": "בחרו…",
+  "App shortcuts": "קיצורי דרך ליישומים",
+  "Materials": "חומרים",
+  "Appearance": "מראה",
+  "Accent": "צבע הדגשה",
+  "Reflections": "השתקפויות",
+  "Glass quality": "איכות זכוכית",
+  "Motion": "תנועה",
+  "Glass transparency": "שקיפות הזכוכית",
+  "Corners": "פינות",
+  "Type": "טיפוגרפיה",
+  "Shadows": "צלליות",
+  "Show clock": "הצגת שעון",
+  "Glass clock": "מסגרת זכוכית לשעון",
+  "Nocturne mark": "סמל Nocturne",
+  "Greeting instead of logo": "ברכת פתיחה במקום סמל",
+  "Depth effect": "אפקט עומק",
+  "Also save as a new theme": "שמירה גם כערכת נושא חדשה",
+  "None": "ללא",
+  "Collection": "אוסף",
+  "Obsidian overnight": "Obsidian בשעות הלילה",
+  "Upload replaces the phone wallpaper only. Local originals stay on TV.": "העלאה מחליפה רק את הטפט מהטלפון. התמונות המקוריות נשארות בטלוויזיה.",
+  "Choose a smaller JPEG, PNG or WebP.": "בחרו קובץ JPEG, PNG או WebP קטן יותר.",
+  "Reset adjustments": "איפוס התאמות",
+  "Saved layouts": "פריסות שמורות",
+  "Save as": "שמירה בשם",
+  "Preview language": "שפת התצוגה המקדימה",
+  "TV preview only": "לתצוגה בטלוויזיה בלבד",
+  "Current language": "השפה הנוכחית",
+  "Choose TV preview to inspect the direction. Your saved TV language stays the same.": "בחרו בתצוגה מקדימה בטלוויזיה כדי לבדוק את כיוון הפריסה. שפת הטלוויזיה השמורה לא תשתנה.",
+  "Draft backup": "גיבוי טיוטה",
+  "Includes this layout, folders, appearance and shortcuts. Keep the exported file private.": "הגיבוי כולל את הפריסה, התיקיות, המראה וקיצורי הדרך. שמרו את הקובץ המיוצא במקום פרטי.",
+  "Download": "הורדה",
+  "Restored into draft. Check before saving.": "הקובץ שוחזר לטיוטה. בדקו אותה לפני השמירה.",
+  "Invalid layout file.": "קובץ הפריסה אינו תקין.",
+  "Search on TV": "חיפוש בטלוויזיה",
+  "Apps, folders or media": "יישומים, תיקיות או מדיה",
+  "Send search": "שליחת חיפוש",
+  "Local profiles": "פרופילים מקומיים",
+  "Switching closes this session and discards unsaved edits. Accounts stay shared.": "המעבר יסיים את החיבור ויבטל שינויים שלא נשמרו. החשבונות יישארו משותפים.",
+  "Switch and disconnect?": "לעבור לפרופיל ולנתק את החיבור?",
+  "＋ New profile": "＋ פרופיל חדש",
+  "New profile name · disconnects this phone": "שם הפרופיל החדש · הטלפון יתנתק",
+  "Connected TV": "הטלוויזיה המחוברת",
+  "End session keeps remembered access. Disconnect removes it.": "סיום החיבור שומר את הרשאת הגישה. ניתוק הטלפון מסיר אותה.",
+  "End session": "סיום החיבור",
+  "Disconnect this phone": "ניתוק הטלפון הזה",
+  "Launcher remote": "שלט למסך הבית",
+  "D-pad": "לחצני ניווט",
+  "Touchpad": "משטח מגע",
+  "Return to Nocturne and close dialogs or cancel preview.": "חזרו ל־Nocturne וסגרו חלונות פתוחים או בטלו את התצוגה המקדימה.",
+  "Swipe to move · Tap to select": "החליקו כדי לנווט · הקישו כדי לבחור",
+  "Controls Nocturne while it is open": "השלט פועל כאשר Nocturne פתוח",
+  "↩ Back": "↩ חזרה",
+  "Type to search on TV": "הקלידו לחיפוש בטלוויזיה",
+  "Search TV": "חיפוש בטלוויזיה",
+  "Now playing": "מתנגן כעת",
+  "Previous": "הקודם",
+  "Pause": "השהיה",
+  "Play": "ניגון",
+  "Next": "הבא",
+  "Playback unavailable": "השליטה בניגון אינה זמינה",
+  "No available media session": "אין ניגון זמין לשליטה",
+  "Refresh": "רענון",
+  "Saved on TV": "נשמר בטלוויזיה",
+  "Changes discarded": "השינויים בוטלו",
+  "Disconnected. Open Phone companion on TV to reconnect.": "החיבור נותק. פתחו את השלט לנייד בטלוויזיה כדי להתחבר מחדש.",
+  "Previewing on TV": "תצוגה מקדימה בטלוויזיה",
+  "Home preview": "תצוגה מקדימה של מסך הבית",
+  "From your TV · last preview": "מהטלוויזיה שלכם · התצוגה המקדימה האחרונה",
+  "Close": "סגירה",
+  "Preview active on TV. Image unavailable.": "התצוגה המקדימה פעילה בטלוויזיה. התמונה אינה זמינה.",
+  "Search sent": "החיפוש נשלח",
+  "Layout preview on TV · Save or Cancel": "הפריסה מוצגת בטלוויזיה · שמרו או בטלו",
+  "left": "שמאלה",
+  "right": "ימינה",
+  "up": "למעלה",
+  "down": "למטה",
+  "ok": "בחירה",
+  "Favorite": "מועדף",
+  "Wallpaper image": "תמונת טפט",
+  "Layout backup file": "קובץ גיבוי פריסה",
+  "Move up": "הזזה למעלה",
+  "Move down": "הזזה למטה",
+  "Remove": "הסרה",
+  "Default": "ברירת מחדל",
+  "full": "מלא",
+  "compact": "קומפקטי",
+  "adaptive": "מותאם אוטומטית",
+  "frameless": "ללא מסגרת",
+  "square": "מרובע",
+  "auto": "אוטומטי",
+  "light": "בהיר",
+  "dark": "כהה",
+  "ice": "קרח",
+  "mint": "מנטה",
+  "violet": "סגול",
+  "amber": "ענבר",
+  "normal": "רגיל",
+  "soft": "רך",
+  "efficient": "חסכוני",
+  "balanced": "מאוזן",
+  "ultra": "מרבי",
+  "fast": "מהיר",
+  "standard": "רגיל",
+  "slow": "איטי",
+  "clear": "שקוף",
+  "airy": "אוורירי",
+  "round": "מעוגל",
+  "crisp": "חד",
+  "system": "מערכת",
+  "serif": "סריפי",
+  "none": "ללא",
+  "solid": "צבע אחיד",
+  "local": "מקומי",
+  "phone": "מהטלפון",
+  "exposure": "חשיפה",
+  "contrast": "ניגודיות",
+  "saturation": "רוויה",
+  "zoom": "הגדלה",
+  "panX": "מיקום אופקי",
+  "panY": "מיקום אנכי",
+  "tint": "גוון",
+  "shade": "הכהיה",
+  "vignette": "הכהיית קצוות",
+  "blur": "טשטוש",
+  "gradient": "מעבר צבע"
+};
+const languagePreference='lucent.uiLanguage';
+function readLanguage(){
+ try{
+  const saved=localStorage.getItem(languagePreference);
+  if(saved==='he'||saved==='en')return saved;
+ }catch{}
+ return /^he(?:-|$)/i.test(navigator.language||'')?'he':'en';
+}
+let language=readLanguage();
+let connectionLabel='Local pairing';
+let pairingInstruction='Scan the QR code on your TV.';
+function tr(text){return language==='he'&&Object.hasOwn(hebrew,text)?hebrew[text]:text}
+function bilingual(english,translated){return language==='he'?translated:english}
+function setConnection(key){connectionLabel=key;$('connection').textContent=tr(key)}
+function setInstruction(key){pairingInstruction=key;$('instruction').textContent=tr(key)}
+function applyLanguage(){
+ document.documentElement.lang=language;
+ document.documentElement.dir=language==='he'?'rtl':'ltr';
+ $('language').textContent=language==='he'?'English':'עברית';
+ $('language').lang=language==='he'?'en':'he';
+ for(const [id,key] of [['pairTitle','Connect to Lucent'],['cancel','Cancel'],['preview','TV preview'],['save','Save']]){
+  $(id).textContent=tr(key);
+ }
+ for(const [id,key] of [['undo','Undo'],['redo','Redo']])$(id).setAttribute('aria-label',tr(key));
+ setConnection(connectionLabel);
+ setInstruction(pairingInstruction);
+}
 let previewLanguage='';
 let token=location.hash.slice(1),base,draft,historyBack=[],future=[],tab='Home',selection='',toastTimer,busy=false,previewing=false;
 history.replaceState(null,'','/');
-function notify(s){$('message').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('message').textContent='',4200)}
+function notify(s){$('message').textContent=tr(s);clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('message').textContent='',4200)}
 async function call(data,auth='Bearer '+token){
  let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','Authorization':auth},body:JSON.stringify(data),credentials:'omit',cache:'no-store'});
  if(!res.ok)throw Error(res.status===409?'Check the name, available space and TV settings. Refresh with Cancel if the TV changed.':'Connection expired or denied. Scan a new code.');return res.json()
 }
-function lock(msg){$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;$('connection').textContent='Disconnected';$('digits').textContent='';$('pair').hidden=false;$('instruction').textContent=msg}
+function lock(msg){$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;setConnection('Disconnected');$('digits').textContent='';$('pair').hidden=false;setInstruction(msg)}
 const b64=data=>btoa(String.fromCharCode(...new Uint8Array(data)));
 async function browserKey(create){
  const db=await new Promise((resolve,reject)=>{
@@ -39,7 +251,7 @@ async function browserKey(create){
 }
 async function connected(){
  let state=await call({op:'state'});sessionStorage.setItem('lucent',token);reset(state);
- $('pair').hidden=true;$('editor').hidden=false;$('connection').textContent='●  TV connected';
+ $('pair').hidden=true;$('editor').hidden=false;setConnection('●  TV connected');
  setTimeout(()=>lock('Session ended. Open Phone companion on TV.'),900000)
 }
 async function pair(){
@@ -56,17 +268,22 @@ async function pair(){
    return
  }
  let digits=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
- $('digits').textContent=digits;$('instruction').textContent='Match this number on your TV and choose Allow.';
+ $('digits').textContent=digits;setInstruction('Match this number on your TV and choose Allow.');
  try{let key=keys?b64(await crypto.subtle.exportKey('spki',keys.publicKey)):'';
  token=(await call({pair:digits,key})).session;await connected()}catch(e){lock('Pairing ended. Open Phone companion on the TV and scan again.')}
 }
 function reset(state){base=state;draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
 function change(fn){let before=copy(draft);fn();if(JSON.stringify(before)!==JSON.stringify(draft)){historyBack.push(before);if(historyBack.length>16)historyBack.shift();future=[]}draw()}
-function btn(parent,title,fn,cls){let b=el('button',title,cls);b.onclick=fn;parent.append(b);return b}
+function btn(parent,title,fn,cls){
+ let b=el('button',title,cls);
+ const action={'↑':'Move up','↓':'Move down','×':'Remove'}[title];
+ if(action)b.setAttribute('aria-label',tr(action));
+ b.onclick=fn;parent.append(b);return b
+}
 function box(title){let p=el('div',null,'panel');if(title)p.append(el('h2',title));$('content').append(p);return p}
-function field(p,label,value,fn,max=32){let l=el('label',label,'title'),i=el('input');i.value=value;i.maxLength=max;i.onchange=()=>{let v=i.value.trim();setTimeout(()=>fn(v),0)};l.append(i);p.append(l);return i}
+function field(p,label,value,fn,max=32){let l=el('label',label,'title'),i=el('input');i.dir='auto';i.value=value;i.maxLength=max;i.onchange=()=>{let v=i.value.trim();setTimeout(()=>fn(v),0)};l.append(i);p.append(l);return i}
 function select(p,label,values,selected,fn){let s=el('select');for(let [v,text] of Object.entries(values)){let o=el('option',text);o.value=v;s.append(o)}s.value=selected;s.onchange=()=>fn(s.value);let l=el('label',label,'title');l.append(s);p.append(l)}
-function choices(p,label,obj,key,values){select(p,label,Object.fromEntries(values.map(v=>[v,v])),obj[key],v=>change(()=>obj[key]=v))}
+function choices(p,label,obj,key,values){select(p,label,Object.fromEntries(values.map(v=>[v,tr(v||'Default')])),obj[key],v=>change(()=>obj[key]=v))}
 function toggle(p,text,obj,key){let l=el('label',text,'spread'),i=el('input');i.type='checkbox';i.checked=obj[key];i.onchange=()=>change(()=>obj[key]=i.checked);l.append(i);p.append(l)}
 const grid=()=>draft.layout.cells,cell=k=>grid()[k]?.split(',').map(Number),rows=()=>Math.max(6,...draft.layout.modules.map(k=>cell(k)[1]+cell(k)[3]));
 function fits(k,[x,y,w,h]){return x>=0&&x+w<=20&&y>=0&&y+h<=rows()&&draft.layout.modules.every(other=>{if(other===k)return true;let[a,b,c,d]=cell(other);return x>=a+c||y>=b+d||x+w<=a||y+h<=b})}
@@ -86,10 +303,10 @@ function drawScreen(){
  if(art){let img=el('img',null,'scene');img.src='data:image/jpeg;base64,'+art;img.style.filter='brightness('+(1+(s.exposure-s.shade)/100)+') contrast('+(1+(s.contrast-50)*.006)+') saturate('+s.saturation/50+') blur('+Math.max(0,s.blur-50)*.18+'px)';img.style.transform='scale('+Math.max(1,s.zoom/50)+')';img.style.transformOrigin=s.panX+'% '+s.panY+'%';view.append(img);
  let shade=el('div',null,'scene');shade.style.background='radial-gradient(transparent 30%,rgba(0,0,0,'+Math.max(0,s.vignette-50)/60+')),linear-gradient(#0001,rgba(0,20,50,'+Math.max(0,s.gradient-50)/60+'))';shade.style.backgroundColor='rgba('+(s.tint>=50?'255,120,0':'0,80,255')+','+Math.abs(s.tint-50)/150+')';view.append(shade)}
 
- let nav=el('div','⌂　 Home　 ⌕　 ◫　 ⚙','rail'),dock=el('div',null,'rail dock'),board=el('div',null,'grid');
+ let nav=el('div',base.rtl?'⌂　 בית　 ⌕　 ◫　 ⚙':'⌂　 Home　 ⌕　 ◫　 ⚙','rail'),dock=el('div',null,'rail dock'),board=el('div',null,'grid');
  if(s.clock){let clock=el('b',new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));if(d.clockStart!==base.rtl)nav.prepend(clock);else nav.append(clock)}
  dock.style.width=d.dockScale*.93+'%';dock.dir=base.rtl?'rtl':'ltr';for(let id of d.apps.slice(0,6))dock.append(el('b',label(id)));
- let n=rows();board.style.aspectRatio=21/n;board.style.setProperty('--step',100/n+'%');
+ view.dir=base.rtl?'rtl':'ltr';let n=rows();board.style.aspectRatio=21/n;board.style.setProperty('--step',100/n+'%');
  for(let k of d.modules){
   let [x,y,w,h]=cell(k),b=btn(board,base.widgets[k],()=>{selection=k;tab='Home';draw()},'cell'+(k===selection?' chosen':''));b.dataset.key=k;
   function position(a,c){b.style.left='calc('+(base.rtl?20-a-w:a)*5+'% + 2px)';b.style.top='calc('+c*100/n+'% + 2px)';b.style.width='calc('+w*5+'% - 4px)';b.style.height='calc('+h*100/n+'% - 4px)'}position(x,y);
@@ -102,26 +319,35 @@ function drawScreen(){
 function manage(p,ids,choices,max,dock=false){
  function edit(fn){change(()=>{fn();if(dock)draft.layout.customDock=true})}
  ids.forEach((id,i)=>{let r=el('div',null,'spread');r.append(el('span',label(id),'grow'));btn(r,'↑',()=>edit(()=>ids.splice(i-1,0,ids.splice(i,1)[0]))).disabled=!i;btn(r,'↓',()=>edit(()=>ids.splice(i+1,0,ids.splice(i,1)[0]))).disabled=i===ids.length-1;btn(r,'×',()=>edit(()=>ids.splice(i,1)));p.append(r)});
- if(ids.length<max)select(p,'Add',{'':'Choose an app…',...Object.fromEntries(Object.entries(choices).filter(([id])=>!ids.includes(id)))},'',id=>{if(id)edit(()=>ids.push(id))})
+ if(ids.length<max)select(p,tr('Add'),{'':tr('Choose an app…'),...Object.fromEntries(Object.entries(choices).filter(([id])=>!ids.includes(id)))},'',id=>{if(id)edit(()=>ids.push(id))})
 }
 function draw(){
  $('nativePreview')?.remove();
- let d=draft.layout,s=draft.settings;$('heading').textContent=tab;$('owner').textContent=base.profile+' · '+draft.name;drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
- if(!$('nav').children.length)for(let name of ['Home','Remote','Apps','Dock','Folders','Style','Wallpaper','Controls','Layouts','TV'])btn($('nav'),name,()=>{tab=name;draw()});
- for(let b of $('nav').children)b.className=b.textContent===tab?'on':'';
+ let d=draft.layout,s=draft.settings;$('heading').textContent=tr(tab);$('owner').textContent=base.profile+' · '+draft.name;drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
+ if(!$('nav').children.length){
+  for(const name of ['Home','Remote','Apps','Dock','Folders','Style','Wallpaper','Controls','Layouts','TV']){
+   btn($('nav'),tr(name),()=>{tab=name;draw()}).dataset.tab=name;
+  }
+ }
+ for(const button of $('nav').children){
+  const active=button.dataset.tab===tab;
+  button.textContent=tr(button.dataset.tab);
+  button.classList.toggle('on',active);
+  if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+ }
  let p;
  $('screen').hidden=tab==='Remote';$('screen').style.display=tab==='Remote'?'none':'';
  document.querySelector('footer').hidden=tab==='Remote';
  if(tab==='Remote'){remotePanel();return}
  if(tab==='Home'){
-  $('content').append(el('small','Drag a widget to move it. Preview on TV to check placement and style. New photo uploads appear on TV after saving.'));
+  $('content').append(el('small',tr('Drag a widget to move it. Preview on TV to check placement and style. New photo uploads appear on TV after saving.')));
   if(cell(selection)){let k=selection,a=cell(k);p=box(base.widgets[k]);let r=el('div',null,'row');for(let [w,h] of [[4,2],[6,2],[6,3],[4,4],[8,4]])btn(r,w+'×'+h,()=>locate(k,w,h),a[2]===w&&a[3]===h?'on':'');p.append(r);
-  if(k==='text'||k==='countdown'){let key=k==='text'?'note':'countdown';field(p,k==='text'?'Your message':'Date · YYYY-MM-DD',d[key],v=>change(()=>d[key]=v),100)}
-  if(k==='shortcut')select(p,'App',base.apps,d.shortcut,v=>change(()=>d.shortcut=v));
-  btn(p,'Remove widget',()=>change(()=>{delete grid()[k];d.modules=d.modules.filter(i=>i!==k);selection=d.modules[0]}),'danger')}
-  p=box('Add widgets');let r=el('div',null,'row');for(let k in base.widgets)if(!d.modules.includes(k))btn(r,'＋ '+base.widgets[k],()=>locate(k,4,2),'tile');p.append(r);
+  if(k==='text'||k==='countdown'){let key=k==='text'?'note':'countdown';field(p,tr(k==='text'?'Your message':'Date · YYYY-MM-DD'),d[key],v=>change(()=>d[key]=v),100)}
+  if(k==='shortcut')select(p,tr('App'),base.apps,d.shortcut,v=>change(()=>d.shortcut=v));
+  btn(p,tr('Remove widget'),()=>change(()=>{delete grid()[k];d.modules=d.modules.filter(i=>i!==k);selection=d.modules[0]}),'danger')}
+  p=box(tr('Add widgets'));let r=el('div',null,'row');for(let k in base.widgets)if(!d.modules.includes(k))btn(r,'＋ '+base.widgets[k],()=>locate(k,4,2),'tile');p.append(r);
  }else if(tab==='Apps'){
-  p=box('Your apps');let query=el('input');query.type='search';query.placeholder='Search apps';p.append(query);
+  p=box(tr('Your apps'));let query=el('input');query.type='search';query.dir='auto';query.placeholder=tr('Search apps');p.append(query);
   let list=el('div');p.append(list);s.names??={};s.stars??=copy(base.settings.stars);
   function populate(){
     list.replaceChildren();
@@ -129,88 +355,88 @@ function draw(){
       let display=s.names[id]||name;
       if(!(display+' '+name).toLowerCase().includes(query.value.toLowerCase()))continue;
       let row=el('div',null,'spread');row.style.marginTop='10px';list.append(row);
-      let edit=btn(row,display,()=>{let alias=prompt('Name for '+name+' · clear to restore',display);
+      let edit=btn(row,display,()=>{let alias=prompt(bilingual('Name for '+name+' · clear to restore','שם עבור '+name+' · מחקו כדי לשחזר'),display);
         if(alias!==null&&alias.trim().length<=40)change(()=>s.names[id]=alias.trim());else if(alias!==null)notify('Use up to 40 characters')},'grow');
       edit.dir='auto';edit.style.overflowWrap='anywhere';
       let star=s.stars.includes(id);
-      btn(row,star?'★':'☆',()=>change(()=>{if(star)s.stars.splice(s.stars.indexOf(id),1);else s.stars.push(id)}),star?'on':'').ariaLabel='Favorite '+display
+      btn(row,star?'★':'☆',()=>change(()=>{if(star)s.stars.splice(s.stars.indexOf(id),1);else s.stars.push(id)}),star?'on':'').ariaLabel=tr('Favorite')+' '+display
     }
-  }query.oninput=populate;populate();p.append(el('small','Tap a name to edit it. Names and favorites apply on Save.'));
+  }query.oninput=populate;populate();p.append(el('small',tr('Tap a name to edit it. Names and favorites apply on Save.')));
  }else if(tab==='Dock'){
-  p=box('App order');manage(p,d.apps,{...base.apps,...Object.fromEntries(Object.keys(s.folders).map(k=>['folder:'+k,'▦ '+k]))},60,true);
-  choices(p,'Style',d,'dockStyle',['','full','compact','adaptive','frameless','square']);select(p,'Width',{'65':'65%','80':'80%','90':'90%','100':'100%'},d.dockScale,v=>change(()=>d.dockScale=+v));toggle(p,'Dock at top',d,'dockTop');toggle(p,'Navigation at bottom',d,'navigationBottom');toggle(p,'Clock at start',d,'clockStart');
- p=box('App library');s.order.forEach((id,i)=>{let r=el('div',null,'spread');p.append(r);r.append(el('span',label(id),'grow'));btn(r,'↑',()=>change(()=>s.order.splice(i-1,0,s.order.splice(i,1)[0]))).disabled=!i;btn(r,'↓',()=>change(()=>s.order.splice(i+1,0,s.order.splice(i,1)[0]))).disabled=i===s.order.length-1})
+  p=box(tr('App order'));manage(p,d.apps,{...base.apps,...Object.fromEntries(Object.keys(s.folders).map(k=>['folder:'+k,'▦ '+k]))},60,true);
+  choices(p,tr('Style'),d,'dockStyle',['','full','compact','adaptive','frameless','square']);select(p,tr('Width'),{'65':'65%','80':'80%','90':'90%','100':'100%'},d.dockScale,v=>change(()=>d.dockScale=+v));toggle(p,tr('Dock at top'),d,'dockTop');toggle(p,tr('Navigation at bottom'),d,'navigationBottom');toggle(p,tr('Clock at start'),d,'clockStart');
+ p=box(tr('App library'));s.order.forEach((id,i)=>{let r=el('div',null,'spread');p.append(r);r.append(el('span',label(id),'grow'));btn(r,'↑',()=>change(()=>s.order.splice(i-1,0,s.order.splice(i,1)[0]))).disabled=!i;btn(r,'↓',()=>change(()=>s.order.splice(i+1,0,s.order.splice(i,1)[0]))).disabled=i===s.order.length-1})
  }else if(tab==='Folders'){
-  p=box('App folders');btn(p,'＋ New folder',()=>{let n=prompt('Folder name')?.trim();if(n&&n.length<=36&&!(n in s.folders))change(()=>s.folders[n]=[])});
+  p=box(tr('App folders'));btn(p,tr('＋ New folder'),()=>{let n=prompt(tr('Folder name'))?.trim();if(n&&n.length<=36&&!(n in s.folders))change(()=>s.folders[n]=[])});
   for(let [name,ids] of Object.entries(s.folders))manage(box(name),ids,base.apps,60)
  }else if(tab==='Controls'){
- let p=box('Control Center tiles');s.tiles.forEach((k,i)=>{let r=el('div',null,'spread');p.append(r);r.append(el('span',base.controls[k]||k,'grow'));btn(r,'↑',()=>change(()=>s.tiles.splice(i-1,0,s.tiles.splice(i,1)[0]))).disabled=!i;btn(r,s.wideTiles.includes(k)?'Full':'Half',()=>change(()=>{if(s.wideTiles.includes(k))s.wideTiles=s.wideTiles.filter(x=>x!==k);else s.wideTiles.push(k)}));btn(r,'×',()=>change(()=>s.tiles.splice(i,1)))});
- select(p,'Add a control',{'':'Select…',...Object.fromEntries(Object.entries(base.controls).filter(([k])=>!s.tiles.includes(k)))},'',k=>{if(k)change(()=>s.tiles.push(k))});manage(box('App shortcuts'),s.lucentControlApps,base.apps,4)
+ let p=box(tr('Control Center tiles'));s.tiles.forEach((k,i)=>{let r=el('div',null,'spread');p.append(r);r.append(el('span',base.controls[k]||k,'grow'));btn(r,'↑',()=>change(()=>s.tiles.splice(i-1,0,s.tiles.splice(i,1)[0]))).disabled=!i;btn(r,tr(s.wideTiles.includes(k)?'Full':'Half'),()=>change(()=>{if(s.wideTiles.includes(k))s.wideTiles=s.wideTiles.filter(x=>x!==k);else s.wideTiles.push(k)}));btn(r,'×',()=>change(()=>s.tiles.splice(i,1)))});
+ select(p,tr('Add a control'),{'':tr('Select…'),...Object.fromEntries(Object.entries(base.controls).filter(([k])=>!s.tiles.includes(k)))},'',k=>{if(k)change(()=>s.tiles.push(k))});manage(box(tr('App shortcuts')),s.lucentControlApps,base.apps,4)
  }
  else if(tab==='Style'){
-  p=box('Materials');choices(p,'Appearance',s,'lucentAppearance',['auto','light','dark']);choices(p,'Accent',s,'theme',['ice','violet','mint','amber']);choices(p,'Reflections',s,'lucentReflection',['normal','soft']);choices(p,'Glass quality',s,'lucentQuality',['efficient','balanced','ultra']);choices(p,'Motion',s,'motion',['fast','standard','slow']);choices(p,'Glass transparency',s,'glassOpacity',['standard','clear','airy']);choices(p,'Corners',s,'lucentCorners',['round','soft','crisp']);choices(p,'Type',s,'lucentType',['system','compact','serif']);choices(p,'Shadows',s,'lucentShadow',['none','soft']);
-  for(let [k,v] of Object.entries({clock:'Show clock',lucentClockFrame:'Glass clock',lucentBrand:'Nocturne mark',lucentGreeting:'Greeting instead of logo',lucentDepth:'Depth effect'}))toggle(p,v,s,k);
-  field(p,'Also save as a new theme',draft.themeName,v=>change(()=>draft.themeName=v));p.append(el('small','Saved themes · '+(base.themes.join(', ')||'None')))
+  p=box(tr('Materials'));choices(p,tr('Appearance'),s,'lucentAppearance',['auto','light','dark']);choices(p,tr('Accent'),s,'theme',['ice','violet','mint','amber']);choices(p,tr('Reflections'),s,'lucentReflection',['normal','soft']);choices(p,tr('Glass quality'),s,'lucentQuality',['efficient','balanced','ultra']);choices(p,tr('Motion'),s,'motion',['fast','standard','slow']);choices(p,tr('Glass transparency'),s,'glassOpacity',['standard','clear','airy']);choices(p,tr('Corners'),s,'lucentCorners',['round','soft','crisp']);choices(p,tr('Type'),s,'lucentType',['system','compact','serif']);choices(p,tr('Shadows'),s,'lucentShadow',['none','soft']);
+  for(let [k,v] of Object.entries({clock:'Show clock',lucentClockFrame:'Glass clock',lucentBrand:'Nocturne mark',lucentGreeting:'Greeting instead of logo',lucentDepth:'Depth effect'}))toggle(p,tr(v),s,k);
+  field(p,tr('Also save as a new theme'),draft.themeName,v=>change(()=>draft.themeName=v));p.append(el('small',bilingual('Saved themes','ערכות נושא שמורות')+' · '+(base.themes.join(', ')||tr('None'))))
  }else if(tab==='Wallpaper'){
-  p=box('Wallpaper');choices(p,'Collection',s,'wallpaper',['stillwater','tideline','obsidian','porcelain','dusk','solid',...['local','aurora','phone'].filter(x=>x===base.settings.wallpaper||x==='phone'&&draft.jpeg)]);toggle(p,'Obsidian overnight',s,'lucentNightWallpaper');
-  p.append(el('small','Upload replaces the phone wallpaper only. Local originals stay on TV.'));
-  let f=el('input');f.type='file';f.accept='image/jpeg,image/png,image/webp';p.append(f);
+  p=box(tr('Wallpaper'));choices(p,tr('Collection'),s,'wallpaper',['stillwater','tideline','obsidian','porcelain','dusk','solid',...['local','aurora','phone'].filter(x=>x===base.settings.wallpaper||x==='phone'&&draft.jpeg)]);toggle(p,tr('Obsidian overnight'),s,'lucentNightWallpaper');
+  p.append(el('small',tr('Upload replaces the phone wallpaper only. Local originals stay on TV.')));
+  let f=el('input');f.type='file';f.accept='image/jpeg,image/png,image/webp';f.setAttribute('aria-label',tr('Wallpaper image'));p.append(f);
   f.onchange=async()=>{try{let file=f.files[0];if(file.size>16000000)throw Error();let image=await createImageBitmap(file),c=el('canvas'),scale=Math.min(1,1920/image.width,1080/image.height);c.width=image.width*scale;c.height=image.height*scale;c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close();let jpeg=c.toDataURL('image/jpeg',.82).split(',')[1];if(jpeg.length>1450000)throw Error();change(()=>{draft.jpeg=jpeg;s.wallpaper='phone'})}catch{notify('Choose a smaller JPEG, PNG or WebP.')}};
-  for(let k of ['exposure','contrast','saturation','zoom','panX','panY','tint','shade','vignette','blur','gradient']){let l=el('label',k,'title'),i=el('input');i.type='range';i.min=['zoom','blur','vignette','gradient'].includes(k)?50:0;i.value=s[k];i.onchange=()=>change(()=>s[k]=+i.value);l.append(i);p.append(l)}
-  btn(p,'Reset adjustments',()=>change(()=>{for(let k of ['exposure','contrast','saturation','zoom','panX','panY','tint','shade','vignette','blur','gradient'])s[k]=50}))
+  for(let k of ['exposure','contrast','saturation','zoom','panX','panY','tint','shade','vignette','blur','gradient']){let l=el('label',tr(k),'title'),i=el('input');i.type='range';i.min=['zoom','blur','vignette','gradient'].includes(k)?50:0;i.value=s[k];i.onchange=()=>change(()=>s[k]=+i.value);l.append(i);p.append(l)}
+  btn(p,tr('Reset adjustments'),()=>change(()=>{for(let k of ['exposure','contrast','saturation','zoom','panX','panY','tint','shade','vignette','blur','gradient'])s[k]=50}))
  }else if(tab==='Layouts'){
-  p=box('Saved layouts');field(p,'Save as',draft.name,v=>change(()=>draft.name=v));
-  for(let [name,layout] of Object.entries(base.layouts))btn(p,name+' · '+layout.modules.length+' widgets',()=>change(()=>{draft.name=name;draft.layout=copy(layout);selection=layout.modules[0]}));
-  p=box('Preview language');select(p,'TV preview only',{'':'Current language',he:'עברית',en:'English'},previewLanguage,value=>{previewLanguage=value});
-  p.append(el('small','Choose TV preview to inspect the direction. Your saved TV language stays the same.'));
-  p=box('Draft backup');p.append(el('small','Includes this layout, folders, appearance and shortcuts. Keep the exported file private.'));btn(p,'Download',()=>{let a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(draft)],{type:'application/json'}));a.download='Lucent-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
-  let file=el('input');file.type='file';file.accept='.json';file.onchange=async()=>{let old=copy(draft);try{if(file.files[0].size>1600000)throw Error();let x=JSON.parse(await file.files[0].text());if(!x.layout||!x.settings||x.layout.modules.length>22||x.layout.modules.some(k=>!Object.hasOwn(base.widgets,k)||!/^\d{1,2},\d{1,2},[468],[234]$/.test(x.layout.cells[k])))throw Error();change(()=>{draft={name:x.name,layout:x.layout,settings:x.settings,themeName:'',...(x.jpeg?{jpeg:x.jpeg}:{})};tab='Home'});notify('Restored into draft. Check before saving.')}catch{draft=old;draw();notify('Invalid layout file.')}};p.append(file)
+  p=box(tr('Saved layouts'));field(p,tr('Save as'),draft.name,v=>change(()=>draft.name=v));
+  for(let [name,layout] of Object.entries(base.layouts))btn(p,name+' · '+bilingual(layout.modules.length+' widgets','יישומונים: '+layout.modules.length),()=>change(()=>{draft.name=name;draft.layout=copy(layout);selection=layout.modules[0]}));
+  p=box(tr('Preview language'));select(p,tr('TV preview only'),{'':tr('Current language'),he:'עברית',en:'English'},previewLanguage,value=>{previewLanguage=value});
+  p.append(el('small',tr('Choose TV preview to inspect the direction. Your saved TV language stays the same.')));
+  p=box(tr('Draft backup'));p.append(el('small',tr('Includes this layout, folders, appearance and shortcuts. Keep the exported file private.')));btn(p,tr('Download'),()=>{let a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(draft)],{type:'application/json'}));a.download='Lucent-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+  let file=el('input');file.type='file';file.accept='.json';file.setAttribute('aria-label',tr('Layout backup file'));file.onchange=async()=>{let old=copy(draft);try{if(file.files[0].size>1600000)throw Error();let x=JSON.parse(await file.files[0].text());if(!x.layout||!x.settings||x.layout.modules.length>22||x.layout.modules.some(k=>!Object.hasOwn(base.widgets,k)||!/^\d{1,2},\d{1,2},[468],[234]$/.test(x.layout.cells[k])))throw Error();change(()=>{draft={name:x.name,layout:x.layout,settings:x.settings,themeName:'',...(x.jpeg?{jpeg:x.jpeg}:{})};tab='Home'});notify('Restored into draft. Check before saving.')}catch{draft=old;draw();notify('Invalid layout file.')}};p.append(file)
  }else{
-  p=box('Search on TV');let query=el('input');query.placeholder='Apps, folders or media';p.append(query);btn(p,'Send search',()=>run('search',{query:query.value}));
-  p=box('Local profiles');p.append(el('small','Switching closes this session and discards unsaved edits. Accounts stay shared.'));
-  for(let name of base.profiles)btn(p,name,()=>{if(name!==base.profile&&confirm('Switch and disconnect?'))run('profile',{name,create:false})},name===base.profile?'on':'');
-  btn(p,'＋ New profile',()=>{let name=prompt('New profile name · disconnects this phone');if(name)run('profile',{name,create:true})});
-  p=box('Connected TV');p.append(el('p','Lucent · Build '+base.build+' · '+base.ram+' MiB free'));p.append(el('small','End session keeps remembered access. Disconnect removes it.'));btn(p,'End session',()=>run('end'));btn(p,'Disconnect this phone',()=>run('disconnect'),'danger')
+  p=box(tr('Search on TV'));let query=el('input');query.dir='auto';query.placeholder=tr('Apps, folders or media');p.append(query);btn(p,tr('Send search'),()=>run('search',{query:query.value}));
+  p=box(tr('Local profiles'));p.append(el('small',tr('Switching closes this session and discards unsaved edits. Accounts stay shared.')));
+  for(let name of base.profiles)btn(p,name,()=>{if(name!==base.profile&&confirm(tr('Switch and disconnect?')))run('profile',{name,create:false})},name===base.profile?'on':'');
+  btn(p,tr('＋ New profile'),()=>{let name=prompt(tr('New profile name · disconnects this phone'));if(name)run('profile',{name,create:true})});
+  p=box(tr('Connected TV'));p.append(el('p',bilingual('Lucent · Build '+base.build+' · '+base.ram+' MiB free','Lucent · גרסה '+base.build+' · '+base.ram+' MiB פנויים')));p.append(el('small',tr('End session keeps remembered access. Disconnect removes it.')));btn(p,tr('End session'),()=>run('end'));btn(p,tr('Disconnect this phone'),()=>run('disconnect'),'danger')
  }
 }
 let touchMode=false;
 function remotePanel(){
- let p=box('Launcher remote'),m=el('div',null,'mode');p.append(m);
- for(let [name,on] of [['D-pad',false],['Touchpad',true]])btn(m,name,()=>{touchMode=on;draw()},touchMode===on?'on':'');
+ let p=box(tr('Launcher remote')),m=el('div',null,'mode');p.append(m);
+ for(let [name,on] of [['D-pad',false],['Touchpad',true]])btn(m,tr(name),()=>{touchMode=on;draw()},touchMode===on?'on':'');
  let queue=Promise.resolve(),pending=0;
  function send(key){
    if(pending>=5)return;pending++;
    queue=queue.then(async()=>{if(tab!=='Remote'||!p.isConnected)return;
-     let start=performance.now();await call({op:'remote',key});status.textContent='Connected · '+Math.round(performance.now()-start)+' ms'
+     let start=performance.now();await call({op:'remote',key});status.textContent=bilingual('Connected','מחובר')+' · '+Math.round(performance.now()-start)+' ms'
    }).catch(()=>notify('Return to Nocturne and close dialogs or cancel preview.')).finally(()=>pending--)
  }
  if(touchMode){
-   let pad=el('div','Swipe to move · Tap to select','touch'),start;
+   let pad=el('div',tr('Swipe to move · Tap to select'),'touch'),start;
    pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);start=e};
    pad.onpointercancel=()=>start=null;
    pad.onpointerup=e=>{if(!start)return;let x=e.clientX-start.clientX,y=e.clientY-start.clientY;start=null;
      send(Math.max(Math.abs(x),Math.abs(y))<14?'ok':Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down')};p.append(pad)
  }else{
    let pad=el('div',null,'pad');for(let [k,l] of [[''],['up','↑'],[''],['left','←'],['ok','OK'],['right','→'],[''],['down','↓'],['']])
-     if(k)btn(pad,l,()=>send(k),k==='ok'?'primary':'').setAttribute('aria-label',k);else pad.append(el('span'));p.append(pad)
+     if(k)btn(pad,l,()=>send(k),k==='ok'?'primary':'').setAttribute('aria-label',tr(k));else pad.append(el('span'));p.append(pad)
  }
- let status=el('small','Controls Nocturne while it is open');btn(p,'↩ Back',()=>send('back'));p.append(status);
- let form=el('form'),q=el('input');q.placeholder='Type to search on TV';q.maxLength=80;form.append(q);form.onsubmit=e=>{e.preventDefault();if(q.value.trim())run('search',{query:q.value})};form.append(el('button','Search TV'));p.append(form);
- let player=box('Now playing');
+ let status=el('small',tr('Controls Nocturne while it is open'));btn(p,tr('↩ Back'),()=>send('back'));p.append(status);
+ let form=el('form'),q=el('input');q.placeholder=tr('Type to search on TV');q.dir='auto';q.maxLength=80;form.append(q);form.onsubmit=e=>{e.preventDefault();if(q.value.trim())run('search',{query:q.value})};form.append(el('button',tr('Search TV')));p.append(form);
+ let player=box(tr('Now playing'));
  async function refresh(){
    if(!player.isConnected||document.hidden)return;
    try{let state=await call({op:'media'});player.replaceChildren(el('h2',state.title));
      for(let [k,l] of [['previous','Previous'],['toggle',state.playing?'Pause':'Play'],['next','Next']])
-       if(state[k])btn(player,l,async()=>{try{await call({op:'media',key:k});setTimeout(refresh,400)}catch{notify('Playback unavailable')}})
-   }catch{player.replaceChildren(el('small','No available media session'))}
-   btn(player,'Refresh',refresh)
+       if(state[k])btn(player,tr(l),async()=>{try{await call({op:'media',key:k});setTimeout(refresh,400)}catch{notify('Playback unavailable')}})
+   }catch{player.replaceChildren(el('small',tr('No available media session')))}
+   btn(player,tr('Refresh'),refresh)
  }
  refresh()
 }
 async function run(op,extra={}){
  if(busy)return;busy=true;
  try{
-  if(op==='save'||op==='preview'){let replace=Object.hasOwn(base.layouts,draft.name);if(op==='save'&&!confirm((replace?'Replace ':'Save ')+draft.name+' and apply these settings on TV?'))return;extra={...draft,replace};if(op==='preview'||draft.settings.wallpaper!=='phone')delete extra.jpeg}
+  if(op==='save'||op==='preview'){let replace=Object.hasOwn(base.layouts,draft.name);if(op==='save'&&!confirm(bilingual((replace?'Replace ':'Save ')+draft.name+' and apply these settings on TV?',(replace?'להחליף את ':'לשמור את ')+draft.name+' ולהחיל את ההגדרות בטלוויזיה?')))return;extra={...draft,replace};if(op==='preview'||draft.settings.wallpaper!=='phone')delete extra.jpeg}
   if(op==='preview')extra.previewLanguage=previewLanguage;
   let result=await call({...extra,op,revision:base.revision});
   if(op==='cancel'||op==='save'){reset(result);notify(op==='save'?'Saved on TV':'Changes discarded')}
@@ -219,8 +445,8 @@ async function run(op,extra={}){
     notify('Previewing on TV');await new Promise(resolve=>setTimeout(resolve,650));
     try{let {image}=await call({op:'snapshot'});if(!draft)return;
       $('nativePreview')?.remove();let card=el('div',null,'panel');card.id='nativePreview';
-      let img=el('img');img.src='data:image/jpeg;base64,'+image;img.alt='Home preview';img.style='display:block;width:100%;border-radius:14px';
-      card.append(img,el('small','From your TV · last preview'));btn(card,'Close',()=>card.remove());$('screen').after(card);card.scrollIntoView({block:'nearest'})
+      let img=el('img');img.src='data:image/jpeg;base64,'+image;img.alt=tr('Home preview');img.style='display:block;width:100%;border-radius:14px';
+      card.append(img,el('small',tr('From your TV · last preview')));btn(card,tr('Close'),()=>card.remove());$('screen').after(card);card.scrollIntoView({block:'nearest'})
     }catch{notify('Preview active on TV. Image unavailable.')}
   }
   else notify(op==='search'?'Search sent':'Layout preview on TV · Save or Cancel')
@@ -228,5 +454,16 @@ async function run(op,extra={}){
 }
 $('undo').onclick=()=>{if(historyBack.length){future.push(draft);draft=historyBack.pop();draw()}};$('redo').onclick=()=>{if(future.length){historyBack.push(draft);draft=future.pop();draw()}};
 for(let op of ['preview','cancel','save'])$(op).onclick=()=>setTimeout(()=>run(op),10);
+$('language').onclick=()=>{
+ language=language==='he'?'en':'he';
+ try{localStorage.setItem(languagePreference,language)}catch{}
+ applyLanguage();
+ if(draft){
+  const nativePreview=$('nativePreview');
+  draw();
+  if(nativePreview)$('screen').after(nativePreview);
+ }
+};
+applyLanguage();
 pair()
 </script></body></html>
