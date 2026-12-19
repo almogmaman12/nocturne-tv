@@ -62,10 +62,10 @@ final class LucentRail extends FrameLayout {
         } else caption = null;
     }
 
-    void select(View target, String label, boolean animate) {
+    void select(View target, String label, int cadence) {
         selected = target;
         if (caption != null && label != null && !TextUtils.equals(label, caption.getText())) caption.setText(label);
-        showSelection(animate);
+        showSelection(cadence);
     }
 
     void reconcileFocus() {
@@ -80,7 +80,7 @@ final class LucentRail extends FrameLayout {
         });
     }
 
-    private void showSelection(boolean animate) {
+    private void showSelection(int cadence) {
         if (selected == null || getWidth() == 0 || selected.getWidth() == 0) return;
         int left = 0, top = 0;
         View view = selected;
@@ -103,14 +103,14 @@ final class LucentRail extends FrameLayout {
                     getWidth() - measured - dp(8)));
         }
         boolean visible = !dock || hasFocus();
-        boolean move = animate && placed && visible && isAttachedToWindow();
+        boolean move = cadence > 0 && placed && visible && isAttachedToWindow();
         highlight.animate().cancel();
         if (caption != null) caption.animate().cancel();
         if (move) {
             highlight.animate().translationX(x).translationY(y).scaleX(sx).scaleY(sy).alpha(1)
-                    .setDuration(dock ? 245 : 220).setInterpolator(SETTLE).start();
+                    .setDuration(LucentMotion.duration(dock ? 245 : 220, cadence)).setInterpolator(SETTLE).start();
             if (caption != null) caption.animate().translationX(captionX).alpha(1)
-                    .setDuration(245).setInterpolator(SETTLE).start();
+                    .setDuration(LucentMotion.duration(245, cadence)).setInterpolator(SETTLE).start();
         } else {
             highlight.setTranslationX(x);
             highlight.setTranslationY(y);
@@ -127,7 +127,7 @@ final class LucentRail extends FrameLayout {
 
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (changed || !placed) showSelection(false);
+        if (changed || !placed) showSelection(0);
     }
 
     @Override protected void onDetachedFromWindow() {

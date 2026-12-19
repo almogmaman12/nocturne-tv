@@ -279,10 +279,10 @@ public final class MainActivity extends Activity {
                 lucentExpanded = false;
                 render("home", null);
             } else if (!"home".equals(page)) render("home", homeFocus);
-            if (zenithStage != null && !lowEffects()) {
+            if (zenithStage != null && animationMs() > 0) {
                 zenithStage.animate().cancel();
                 zenithStage.setAlpha(.88f);
-                zenithStage.animate().alpha(1f).setDuration(170).start();
+                zenithStage.animate().alpha(1f).setDuration(motionDuration(170)).start();
             }
             scheduleAmbient();
         }
@@ -513,12 +513,13 @@ public final class MainActivity extends Activity {
     }
 
     private int animationMs() {
-        if (lowEffects() || !profile.enabled("focus", true)) return 0;
-        switch (profile.get("motion", "standard")) {
-            case "fast": return 95;
-            case "slow": return 225;
-            default: return 150;
-        }
+        return LucentMotion.cadence(lowEffects() || !profile.enabled("focus", true)
+                || profile.enabled("reduceMotion", false) || !android.animation.ValueAnimator.areAnimatorsEnabled(),
+                profile.get("motion", "standard"));
+    }
+
+    private int motionDuration(int standard) {
+        return LucentMotion.duration(standard, animationMs());
     }
 
     private void render(String target, String focus) {
@@ -832,12 +833,12 @@ public final class MainActivity extends Activity {
             LucentRail rail = lucentNavigation;
             if (rail != null) {
                 if (id.equals(page) || ("home".equals(id) && !Arrays.asList("search", "settings", "quick").contains(page))) {
-                    rail.select(button, null, false);
+                    rail.select(button, null, 0);
                 }
                 View.OnFocusChangeListener original = button.getOnFocusChangeListener();
                 button.setOnFocusChangeListener((view, focused) -> {
                     original.onFocusChange(view, focused);
-                    if (focused) rail.select(view, null, animationMs() > 0);
+                    if (focused) rail.select(view, null, animationMs());
                 });
             }
         }
@@ -2220,7 +2221,7 @@ public final class MainActivity extends Activity {
             if (code != KeyEvent.KEYCODE_BACK || animationMs() == 0) return false;
             if (key.getAction() == KeyEvent.ACTION_UP && !key.isCanceled()) {
                 panel.animate().cancel();
-                panel.animate().alpha(0f).scaleX(.94f).scaleY(.91f).setDuration(125)
+                panel.animate().alpha(0f).scaleX(.94f).scaleY(.91f).setDuration(motionDuration(125))
                         .withEndAction(dialog::dismiss).start();
             }
             return true;
@@ -2305,7 +2306,7 @@ public final class MainActivity extends Activity {
             for(int i=0;i<Math.min(5,strip.getChildCount());i++){
                 View tile=strip.getChildAt(i);
                 tile.setTranslationY(dp(7));tile.setAlpha(.78f);
-                tile.animate().translationY(0).alpha(1).setStartDelay(i*22L).setDuration(225)
+                tile.animate().translationY(0).alpha(1).setStartDelay(i * motionDuration(22)).setDuration(motionDuration(225))
                     .setInterpolator(LucentRail.SETTLE).withEndAction(()->tile.animate().setStartDelay(0)).start();
             }
         }
@@ -2624,7 +2625,7 @@ public final class MainActivity extends Activity {
                 });
                 if (app == null && folderSurface != null) tile.setBackground(folderSurface);
                 tile.setClipToOutline(true);
-                if (i == 0) rail.select(tile, title, false);
+                if (i == 0) rail.select(tile, title, 0);
                 // A horizontal key at the rail boundary must not jump to a widget above it.
                 tile.setOnKeyListener((v, keyCode, event) -> {
                     int delta = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
@@ -2643,11 +2644,11 @@ public final class MainActivity extends Activity {
                     original.onFocusChange(view, focused);
                     boolean moving = animationMs() > 0;
                     if (focused) {
-                        rail.select(view, title, moving);
+                        rail.select(view, title, animationMs());
                         if (moving && lucentPhoto != null && profile.enabled("lucentDepth", false)) {
                             float shift = ((view.getLeft() + view.getWidth() / 2f) / dock.getWidth() - .5f) * dp(9);
                             lucentPhoto.animate().cancel();
-                            lucentPhoto.animate().translationX(-shift).setInterpolator(LucentRail.SETTLE).setDuration(410).start();
+                            lucentPhoto.animate().translationX(-shift).setInterpolator(LucentRail.SETTLE).setDuration(motionDuration(410)).start();
                         }
                     }
                     if (!focused) rail.reconcileFocus();
@@ -2655,7 +2656,7 @@ public final class MainActivity extends Activity {
                     float lift = focused && moving ? 1.036f : 1f;
                     view.setTranslationZ(0f);
                     if (moving) view.animate().scaleX(lift).scaleY(lift)
-                            .setInterpolator(LucentRail.SETTLE).setDuration(255).start();
+                            .setInterpolator(LucentRail.SETTLE).setDuration(motionDuration(255)).start();
                     else { view.setScaleX(lift); view.setScaleY(lift); }
                 });
                 tile.setOnLongClickListener(view -> {
@@ -2679,7 +2680,7 @@ public final class MainActivity extends Activity {
                 int[] position = new int[2];
                 rail.getLocationOnScreen(position);
                 rail.setTranslationY(origin - position[1]);
-                rail.animate().translationY(0f).setDuration(360).setInterpolator(LucentRail.SETTLE).start();
+                rail.animate().translationY(0f).setDuration(motionDuration(360)).setInterpolator(LucentRail.SETTLE).start();
             });
         }
         if (editingHome) showHomeEditBar();
@@ -2730,7 +2731,7 @@ public final class MainActivity extends Activity {
         if (animationMs() > 0 && lucentCategory == null) {
             library.setAlpha(.35f);
             library.setTranslationY(dp(16));
-            library.animate().alpha(1f).translationY(0f).setInterpolator(LucentRail.SETTLE).setDuration(310).start();
+            library.animate().alpha(1f).translationY(0f).setInterpolator(LucentRail.SETTLE).setDuration(motionDuration(310)).start();
         }
         body = library;
         List<String> categories = profile.categoriesList();
@@ -2996,8 +2997,8 @@ public final class MainActivity extends Activity {
                 colorZenithLabel(label, focused);
                 view.animate().cancel();
                 float position = focused ? dp(rtl() ? 8 : -8) : 0f;
-                if (lowEffects()) view.setTranslationX(position);
-                else view.animate().translationX(position).setDuration(145).start();
+                if (animationMs() == 0) view.setTranslationX(position);
+                else view.animate().translationX(position).setDuration(motionDuration(145)).start();
             });
             tile.setContentDescription(app.label);
             tile.setOnLongClickListener(view -> {
@@ -3010,11 +3011,11 @@ public final class MainActivity extends Activity {
         }
         setZenithFocus(zenithApps.get(0), false);
         body.addView(stage, new LinearLayout.LayoutParams(-1, dp(399)));
-        if (!zenithEntered && !lowEffects()) {
+        if (!zenithEntered && animationMs() > 0) {
             zenithEntered = true;
             editorial.setAlpha(0f);
             editorial.setTranslationX(dp(rtl() ? 20 : -20));
-            editorial.animate().alpha(1f).translationX(0f).setDuration(290).start();
+            editorial.animate().alpha(1f).translationX(0f).setDuration(motionDuration(290)).start();
         }
     }
 
@@ -3048,9 +3049,9 @@ public final class MainActivity extends Activity {
         if (!app.label.contentEquals(zenithTitle.getText())) {
             zenithTitle.animate().cancel();
             zenithTitle.setText(app.label);
-            if (animation && !lowEffects()) {
+            if (animation && animationMs() > 0) {
                 zenithTitle.setAlpha(.52f);
-                zenithTitle.animate().alpha(1f).setDuration(155).start();
+                zenithTitle.animate().alpha(1f).setDuration(motionDuration(155)).start();
             } else zenithTitle.setAlpha(1f);
         }
         if (zenithField != null) zenithField.light(zenithLight(app));
@@ -3399,7 +3400,7 @@ public final class MainActivity extends Activity {
             if (banner) {
                 caption.animate().cancel();
                 if (animationMs() == 0) caption.setAlpha(focused ? 1f : 0f);
-                else caption.animate().alpha(focused ? 1f : 0f).setDuration(120).start();
+                else caption.animate().alpha(focused ? 1f : 0f).setDuration(motionDuration(120)).start();
             }
         });
         card.setOnLongClickListener(view -> { appMenu(row, app, id); return true; });
@@ -4759,6 +4760,7 @@ public final class MainActivity extends Activity {
                 addDimmingControl();
                 action(t("Theme Studio", "סטודיו ערכות עיצוב"), "settings:themes", this::showThemeStudio);
                 action(t("Wallpaper Studio", "סטודיו טפטים"), "settings:wall-studio", this::showWallpaperStudio);
+                toggle("lucent:reduce", "reduceMotion", t("Reduce motion", "הפחתת תנועה"), false);
                 toggle("lucent:motion", "focus", t("Focus animations", "הנפשה במיקוד"), true);
                 choices("lucent:sound", "lucentSound", t("Interface sounds", "צלילי ממשק"), "off",
                         new String[]{"off", "soft", "clear"}, new String[]{t("Off", "כבוי"), t("Soft", "עדין"), t("Clear", "ברור")});
@@ -4967,6 +4969,7 @@ public final class MainActivity extends Activity {
         choices("appearance:icons", "icons", t("App icon size", "גודל סמל אפליקציה"), "normal",
                 new String[]{"small", "normal", "large"}, new String[]{t("Small", "קטן"), t("Normal", "רגיל"), t("Large", "גדול")});
         toggle("appearance:focus", "focus", t("Focus scaling", "הגדלה במיקוד"), true);
+        toggle("appearance:reduce", "reduceMotion", t("Reduce motion", "הפחתת תנועה"), false);
         choices("appearance:motion", "motion", t("Animation speed", "מהירות הנפשה"), "standard",
                 new String[]{"fast", "standard", "slow"}, new String[]{t("Fast", "מהיר"), t("Standard", "רגיל"), t("Slow", "איטי")});
         toggle("appearance:performance", "performance", t("Reduce effects", "הפחתת אפקטים"), false);
@@ -6439,9 +6442,9 @@ public final class MainActivity extends Activity {
                     if (!app.label.contentEquals(eclipseTitle.getText())) {
                         eclipseTitle.animate().cancel();
                         eclipseTitle.setText(app.label);
-                        if (!lowEffects()) {
+                        if (animationMs() > 0) {
                             eclipseTitle.setAlpha(.67f);
-                            eclipseTitle.animate().alpha(1f).setDuration(135).start();
+                            eclipseTitle.animate().alpha(1f).setDuration(motionDuration(135)).start();
                         } else eclipseTitle.setAlpha(1f);
                     }
                     if (eclipseSky != null) eclipseSky.setLight(eclipseLight(app));
@@ -6531,7 +6534,7 @@ public final class MainActivity extends Activity {
             panel.setScaleX(.93f);
             panel.setScaleY(.93f);
             panel.setAlpha(.85f);
-            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(265)
+            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(motionDuration(265))
                     .setInterpolator(LucentRail.SETTLE).start();
         });
     }
@@ -6601,10 +6604,10 @@ public final class MainActivity extends Activity {
                 attributes.x = dp(38);
                 surface.setAttributes(attributes);
                 dialog.getListView().setSelector(shape(0xff625036, 3));
-                if (!lowEffects()) {
+                if (animationMs() > 0) {
                     decor.setAlpha(0f);
                     decor.setTranslationX(dp(rtl() ? -15 : 15));
-                    decor.animate().alpha(1f).translationX(0f).setDuration(170).start();
+                    decor.animate().alpha(1f).translationX(0f).setDuration(motionDuration(170)).start();
                 }
             } else {
                 dialog.getListView().setSelector(shape(blend(0xff22334b, accent(), .23f), 6));

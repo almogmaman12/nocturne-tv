@@ -23,7 +23,7 @@ final class WidgetBoard extends FrameLayout {
         super(context);
         float density = getResources().getDisplayMetrics().density;
         this.editing = editing;
-        this.duration = Math.min(130,duration);
+        this.duration = LucentMotion.duration(130, duration);
         gap = Math.round(4 * density);
         step = Math.round(41 * density);
         rows = HomeGrid.rows(cells);

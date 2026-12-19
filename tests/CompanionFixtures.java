@@ -11,6 +11,12 @@ public final class CompanionFixtures {
         if (!value) throw new AssertionError("Companion check " + checks);
     }
     public static void main(String[] args) throws Exception {
+        for (String speed : Arrays.asList("fast","standard","slow","unknown")) {
+            check(LucentMotion.duration(410,LucentMotion.cadence(true,speed))==0);
+        }
+        check(LucentMotion.duration(245,LucentMotion.cadence(false,"fast"))==155);
+        check(LucentMotion.duration(245,LucentMotion.cadence(false,"slow"))==368);
+        check(LucentMotion.duration(245,LucentMotion.cadence(false,"unknown"))==245);
         Context c = new Context();
         LocalSuggestions home = new LocalSuggestions(c);
         home.record("original");
