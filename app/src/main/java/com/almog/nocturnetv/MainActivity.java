@@ -116,6 +116,7 @@ public final class MainActivity extends Activity {
     private HomeLayouts.Layout phonePreview;
     private HomeLayouts.Layout layoutPreview;
     private String phoneRevision;
+    private boolean phoneClosing;
     private android.graphics.Bitmap uploadedPhoto;
     private boolean loadingPhoto;
     private Jellyfin jellyfin;
@@ -138,7 +139,7 @@ public final class MainActivity extends Activity {
     private static final int IMPORT_SPACE = 762, EXPORT_SPACE = 763, IMPORT_EXTENSION = 764;
     private static final int IMPORT_APP_ART = 126;
     private String artworkTarget;
-    private android.media.ToneGenerator feedback;
+    private final LucentSounds sounds = new LucentSounds();
     private HomeLayouts.Layout composition;
     private HomeLayouts.Layout scheduledComposition;
     private String appliedSchedule = "";
@@ -317,7 +318,7 @@ public final class MainActivity extends Activity {
         resumed = false;
         handler.removeCallbacks(routineCheck);
         if (phone != null) phone.close();
-        releaseFeedback();
+        sounds.release();
         handler.removeCallbacks(clockUpdate);
         handler.removeCallbacks(ambientTimer);
         super.onPause();
@@ -325,6 +326,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (phone != null) phone.close();
+        sounds.release();
         unregisterReceiver(packageReceiver);
         handler.removeCallbacksAndMessages(null);
         worker.shutdownNow();
@@ -375,6 +377,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (phoneClosing && event.getKeyCode() >= KeyEvent.KEYCODE_DPAD_UP
+                && event.getKeyCode() <= KeyEvent.KEYCODE_DPAD_CENTER) return true;
         if ("ambient".equals(page) && event.getAction() == KeyEvent.ACTION_DOWN) {
             render("home", homeFocus);
             return true;
@@ -390,7 +394,12 @@ public final class MainActivity extends Activity {
             View focused = getCurrentFocus();
             if (focused != null && focused.isLongClickable()) return focused.performLongClick();
         }
-        return super.dispatchKeyEvent(event);
+        View prior = getCurrentFocus();
+        boolean handled = super.dispatchKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() >= KeyEvent.KEYCODE_DPAD_UP
+                && event.getKeyCode() <= KeyEvent.KEYCODE_DPAD_RIGHT && prior != getCurrentFocus()
+                && resumed && isLucent() && !safe()) sounds.navigation(profile);
+        return handled;
     }
 
     private void scanApps() {
@@ -859,6 +868,12 @@ public final class MainActivity extends Activity {
         return "lucent".equals(preset());
     }
 
+    private void addLiveLight(FrameLayout frame) {
+        String selected = profile.get("liveLight","off");
+        if ("home".equals(page) && !editingHome && animationMs() > 0 && LucentLiveWallpaper.isSupported(selected))
+            frame.addView(new LucentLiveWallpaper(this,selected),new FrameLayout.LayoutParams(-1,-1));
+    }
+
     private void installLucentWallpaper(FrameLayout frame) {
         lucentWallpaper = frame;
         String setting = effectiveLucentWallpaper();
@@ -866,6 +881,7 @@ public final class MainActivity extends Activity {
         if ("solid".equals(setting)) {
             lucentLight = "light".equals(profile.get("lucentAppearance", "auto"));
             frame.setBackgroundColor(lucentLight ? 0xffe1ddd4 : 0xff10171a);
+            addLiveLight(frame);
             return;
         }
         if ("local".equals(setting) && localWallpaper != null) {
@@ -931,6 +947,7 @@ public final class MainActivity extends Activity {
                 frame.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
             }
         }
+        addLiveLight(frame);
         updateLucentAppearance(setting);
         lucentShade = new View(this);
         updateLucentDimming(dimmingLevel());
@@ -1198,6 +1215,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startPhone(){
+        phoneClosing = false;
         phone = new PhoneLink(this, new PhoneLink.Host() {
             @Override public void ready(android.graphics.Bitmap code, String address, String hash) {
                 if (!resumed || phone == null) return;
@@ -1273,6 +1291,8 @@ public final class MainActivity extends Activity {
     private long lastPhoneFrame;
     private String phoneVersion() throws Exception {
         StringBuilder raw = new StringBuilder(profile.json()).append(LocalProfiles.current(this)).append(LocalSpaces.suffix(this)).append(compositions.activeName());
+        LocalSpaces spaces = new LocalSpaces(this);
+        raw.append(new org.json.JSONArray(spaces.names())).append(new org.json.JSONArray(spaces.archivedNames()));
         for (String name : compositions.names()) raw.append(name).append(compositions.snapshot(name).json());
         return android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(raw.toString().getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
@@ -1310,17 +1330,20 @@ public final class MainActivity extends Activity {
             if(!a.label.equals(a.originalLabel))names.put(id,a.label);
         }
         preferences.put("names",names).put("stars",new org.json.JSONArray(stars));
+        LocalSpaces catalog = new LocalSpaces(this);
         phoneRevision = phoneVersion();
         return new JSONObject().put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
                 .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
-                .put("space",new LocalSpaces(this).current()).put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
+                .put("space",catalog.current()).put("spaces",new org.json.JSONArray(catalog.names()))
+                .put("originalSpace","Home").put("archivedSpaces",new org.json.JSONArray(catalog.archivedNames()))
+                .put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
                 .put("controls",controls).put("settings",preferences).put("themes",new org.json.JSONArray(themes.names()))
                 .put("ram",info.availMem/1048576).put("build",getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode());
     }
 
     private JSONObject phoneCommand(JSONObject request) throws Exception {
-        PhoneDraft.require(phone != null && resumed && !editingHome && !safe());
+        PhoneDraft.require(!phoneClosing && phone != null && resumed && !editingHome && !safe());
         String op = request.getString("op");
         if ("state".equals(op)) return phoneState();
         if("snapshot".equals(op)){
@@ -1392,8 +1415,32 @@ public final class MainActivity extends Activity {
             performSearch(query); return new JSONObject();
         }
         PhoneDraft.require(phoneVersion().equals(phoneRevision) && phoneRevision.equals(request.getString("revision")));
-        if ("profile".equals(op)) {
-            PhoneDraft.require(LocalProfiles.select(this,request.getString("name"),request.getBoolean("create")));
+        if ("profile".equals(op) || op.startsWith("space-")) {
+            PhoneDraft.require(hasWindowFocus());
+            LocalSpaces spaces = new LocalSpaces(this);
+            if ("space-export".equals(op))
+                return new JSONObject().put("file",spaces.exportCurrent(scheduledComposition == null ? composition : scheduledComposition));
+            PhoneDraft.require(phonePreview == null);
+            String name = request.getString("name");
+            switch (op) {
+                case "space-restore":
+                    PhoneDraft.require(spaces.archivedNames().contains(name) && spaces.restore(name));
+                    return phoneState();
+                case "space-archive":
+                    PhoneDraft.require(name.equals(spaces.current()) && spaces.archiveCurrent());
+                    break;
+                case "space-switch":
+                    PhoneDraft.require(spaces.names().contains(name) && spaces.select(name));
+                    break;
+                case "space-import":
+                    PhoneDraft.require(!name.trim().isEmpty() && spaces.importNew(name,request.getString("file")));
+                    break;
+                case "profile":
+                    PhoneDraft.require(LocalProfiles.select(this,name,request.getBoolean("create")));
+                    break;
+                default: throw new IllegalArgumentException();
+            }
+            phoneClosing = true;
             PhoneLink active = phone;
             handler.postDelayed(() -> { active.close(); recreate(); },500);
             return new JSONObject();
@@ -1959,8 +2006,7 @@ public final class MainActivity extends Activity {
     private void chooseStack(String key) {
         List<String> extras = new ArrayList<>(homeDraft.stacks.getOrDefault(key, new ArrayList<>()));
         List<String> candidates = new ArrayList<>(HomeLayouts.MODULES);
-        candidates.remove(key);
-        candidates.removeAll(Arrays.asList("text", "countdown", "shortcut"));
+        candidates.removeIf(item -> !HomeLayouts.stackLayer(key,item));
         String[] labels = new String[candidates.size()];
         boolean[] checked = new boolean[labels.length];
         for (int i = 0; i < labels.length; i++) {
@@ -1993,7 +2039,7 @@ public final class MainActivity extends Activity {
         String key = position == 0 ? baseKey : layers.get(position - 1);
         String title = position == 0 ? active.titles.getOrDefault(baseKey, personalWidgetLabel(key)) : personalWidgetLabel(key);
         if (total > 1) title += "  ·  " + (position + 1) + "/" + total;
-        LucentWidget card = new LucentWidget(this, title, width, height, preview, usesHebrew(), lucentLight, accent());
+        LucentWidget card = new LucentWidget(this, profile, title, width, height, preview, usesHebrew(), lucentLight, accent());
         Runnable click = this::beginHomeEdit;
         switch (key) {
             case "network": card.network(); click = () -> openQuick(0); break;
@@ -4243,9 +4289,14 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void musicStage() {
+        if (!safe() && resumed) MusicStage.show(this, rtl(), animationMs() == 0, accent());
+    }
+
     private void renderNowPlaying() {
         heading(t("Now Playing", "מתנגן עכשיו"), "");
         if (!LucentNotificationAccess.isAuthorized(this)) { showMediaPermissionHelp(); return; }
+        action(t("Full-screen player","נגן במסך מלא"), "first:music-stage", this::musicStage);
         body.addView(new PlayerPanel(false),new LinearLayout.LayoutParams(-1,-2));
     }
 
@@ -4469,11 +4520,11 @@ public final class MainActivity extends Activity {
                 t("Google Calendar", "יומן Google"), t("Control Center", "מרכז הבקרה"), t("Wallpaper", "טפט"),
                 t("App switcher", "מעבר בין אפליקציות"), t("Ambient display", "תצוגת אווירה"),
                 t("Performance", "ביצועים"), "Jellyfin",t("Search settings","חיפוש בהגדרות"),
-                t("Phone companion","חיבור טלפון"),t("Theme Studio","סטודיו ערכות עיצוב"),t("Launcher profiles","פרופילים"),t("Spaces","מרחבים"),t("Routines","שגרות"),t("Extensions","הרחבות"),t("Recovery Center","מרכז שחזור")};
+                t("Phone companion","חיבור טלפון"),t("Theme Studio","סטודיו ערכות עיצוב"),t("Launcher profiles","פרופילים"),t("Spaces","מרחבים"),t("Routines","שגרות"),t("Extensions","הרחבות"),t("Recovery Center","מרכז שחזור"),t("Command palette","לוח פקודות"),t("Full-screen player","נגן במסך מלא")};
         Runnable[] routes = {this::beginHomeEdit, this::showSavedCompositions, () -> openCalendar("home"),
                 this::showControlCenter, this::showLucentWallpaperMenu, this::showAppSwitcher, this::showAmbient,
                 () -> render("dashboard", null), () -> jellyfin.configure(this::refreshMedia),
-                this::searchSettings,this::managePhone,this::showThemeStudio,this::profilePicker,this::spacePicker,this::showRoutines,this::extensions,this::recoveryCenter};
+                this::searchSettings,this::managePhone,this::showThemeStudio,this::profilePicker,this::spacePicker,this::showRoutines,this::extensions,this::recoveryCenter,this::commands,this::musicStage};
         for (int i = 0; i < labelsToSearch.length; i++) if (labelsToSearch[i].toLowerCase(locale()).contains(needle)) {
             labels.add(labelsToSearch[i]);
             actions.add(routes[i]);
@@ -4619,6 +4670,51 @@ public final class MainActivity extends Activity {
         menu(t("Control Center tiles","אריחי מרכז הבקרה"),labels,actions);
     }
 
+    private void typographyStudio() {
+        TypographyStudio.show(this, rtl(), lucentLight, accent(), profile, this::styleLucentDialog,
+                () -> render(page,"settings:typography"));
+    }
+
+    private void serverHealth() {
+        ServerHealth.show(this,rtl(),worker,this::styleLucentDialog);
+    }
+
+    private void commands() {
+        if (!isLucent() || safe() || editingHome || phonePreview != null) return;
+        List<CommandPalette.Item> catalog = new ArrayList<>();
+        String home = t("Home","בית"), media = t("Media","מדיה"), style = t("Appearance","מראה");
+        String tools = t("Tools","כלים"), spaces = t("Spaces","מרחבים");
+        catalog.add(new CommandPalette.Item("editor",home,t("Edit Home","עריכת הבית"),this::beginHomeEdit));
+        catalog.add(new CommandPalette.Item("spaces",home,spaces,this::spacePicker));
+        catalog.add(new CommandPalette.Item("routines",home,t("Routines","שגרות"),this::showRoutines));
+        catalog.add(new CommandPalette.Item("layouts",home,t("Saved layouts","פריסות שמורות"),this::browseLayouts));
+        catalog.add(new CommandPalette.Item("switcher",home,t("App switcher","מעבר בין אפליקציות"),this::showAppSwitcher));
+        catalog.add(new CommandPalette.Item("stage",media,t("Full-screen player","נגן במסך מלא"),this::musicStage));
+        catalog.add(new CommandPalette.Item("ambient",media,t("Ambient display","תצוגת אווירה"),this::showAmbient));
+        catalog.add(new CommandPalette.Item("notifications",home,t("Notification Center","מרכז התראות"),()->render("notifications",null)));
+        catalog.add(new CommandPalette.Item("themes",style,t("Theme Studio","סטודיו ערכות עיצוב"),this::showThemeStudio));
+        catalog.add(new CommandPalette.Item("wall",style,t("Wallpaper Studio","סטודיו טפטים"),this::showWallpaperStudio));
+        catalog.add(new CommandPalette.Item("type",style,t("Typography Studio","סטודיו טיפוגרפיה"),this::typographyStudio));
+        catalog.add(new CommandPalette.Item("sound",style,t("Sound Studio","סטודיו צלילים"),this::soundStudio));
+        catalog.add(new CommandPalette.Item("phone",tools,t("Phone companion","חיבור טלפון"),this::managePhone));
+        catalog.add(new CommandPalette.Item("extensions",tools,t("Extensions","הרחבות"),this::extensions));
+        catalog.add(new CommandPalette.Item("recovery",tools,t("Recovery Center","מרכז שחזור"),this::recoveryCenter));
+        catalog.add(new CommandPalette.Item("server",tools,t("Local server status","מצב שרת מקומי"),this::serverHealth));
+        catalog.add(new CommandPalette.Item("system",tools,t("Device information","מידע על המכשיר"),()->render("dashboard",null)));
+        catalog.add(new CommandPalette.Item("settings",tools,t("Search settings","חיפוש בהגדרות"),this::searchSettings));
+        LocalSpaces library = new LocalSpaces(this);
+        if (phone == null) for (String name : library.names()) {
+            int id = library.id(name);
+            catalog.add(new CommandPalette.Item("space-"+id, spaces, (id == 0 ? t("Original Home","הבית המקורי") : name)
+                    + (id == library.currentId() ? "   ✓" : ""), () -> {
+                if (id != library.currentId() && library.select(id)) recreate();
+            }));
+        }
+        for (App app : visibleApps()) catalog.add(new CommandPalette.Item("app-"+app.id,
+                t("Apps","אפליקציות"),app.label,()->launchApp(app)));
+        CommandPalette.show(this,rtl(),accent(),catalog);
+    }
+
     private void showControlCenter() {
         View origin = focusTargets.get("nav:quick");
         LinearLayout panel = vertical();
@@ -4670,6 +4766,12 @@ public final class MainActivity extends Activity {
             labels.add(t("Extensions", "הרחבות"));
             keys.add("extensions");
             actions.add(this::extensions);
+            labels.add(t("Command palette", "לוח פקודות"));
+            keys.add("commands");
+            actions.add(this::commands);
+            labels.add(t("Full-screen player","נגן במסך מלא"));
+            keys.add("stage");
+            actions.add(this::musicStage);
         }
         labels.add(t("Appearance", "מראה"));
         keys.add("appearance");
@@ -4990,6 +5092,7 @@ public final class MainActivity extends Activity {
         switch (section) {
             case "home":
                 action(t("Phone companion", "חיבור טלפון"), "settings:phone", this::managePhone);
+                action(t("Command palette","לוח פקודות"), "settings:commands", this::commands);
                 action(t("Routines", "שגרות"), "settings:routines", this::showRoutines);
                 action(t("Spaces", "מרחבים"), "settings:spaces", this::spacePicker);
                 action(t("Launcher profiles", "פרופילים"), "settings:profiles", this::profilePicker);
@@ -5038,6 +5141,7 @@ public final class MainActivity extends Activity {
                 action(t("Manage Jellyfin connection", "ניהול החיבור ל־Jellyfin"), "settings:jellyfin", () -> jellyfin.configure(this::refreshMedia));
                 break;
             case "system":
+                action(t("Local server status","מצב שרת מקומי"), "settings:health", this::serverHealth);
                 action(t("Extensions", "הרחבות"), "settings:extensions", this::extensions);
                 action(t("Recovery Center", "מרכז שחזור"), "settings:recovery", this::recoveryCenter);
                 action(t("Updates", "עדכונים"), "settings:updates", updates::show);
@@ -5070,8 +5174,11 @@ public final class MainActivity extends Activity {
                 action(t("Wallpaper Studio", "סטודיו טפטים"), "settings:wall-studio", this::showWallpaperStudio);
                 toggle("lucent:reduce", "reduceMotion", t("Reduce motion", "הפחתת תנועה"), false);
                 toggle("lucent:motion", "focus", t("Focus animations", "הנפשה במיקוד"), true);
-                choices("lucent:sound", "lucentSound", t("Interface sounds", "צלילי ממשק"), "off",
-                        new String[]{"off", "soft", "clear"}, new String[]{t("Off", "כבוי"), t("Soft", "עדין"), t("Clear", "ברור")});
+                action(t("Typography Studio","סטודיו טיפוגרפיה"), "settings:typography", this::typographyStudio);
+                action(t("Sound Studio","סטודיו צלילים"), "lucent:sound", this::soundStudio);
+                choices("lucent:live","liveLight",t("Live wallpaper lighting","תאורה חיה לטפט"),"off",
+                        new String[]{"off","drift","dawn","moonlight"},
+                        new String[]{t("Off","כבוי"),t("Drift","זרימה"),t("Dawn","שחר"),t("Moonlight","אור ירח")});
                 choices("lucent:rotation","lucentRotation",t("Rotate built-in wallpapers","החלפת טפטים מובנים"),"off",
                         new String[]{"off","hour","day"},new String[]{t("Off","כבוי"),t("Hourly","כל שעה"),t("Daily","כל יום")});
                 toggle("lucent:night-wallpaper", "lucentNightWallpaper",
@@ -6514,7 +6621,7 @@ public final class MainActivity extends Activity {
     }
 
     private final Runnable routineCheck = () -> {
-        if (resumed && hasWindowFocus() && "home".equals(page) && isLucent() && !safe()
+        if (!phoneClosing && resumed && hasWindowFocus() && "home".equals(page) && isLucent() && !safe()
                 && !editingHome && phone == null && layoutPreview == null && previewPreset == null
                 && !lucentExpanded && routines != null && routines.hasAutomaticRules()) {
             routines.evaluate(routineHost.snapshot(),routineHost::apply);
@@ -6786,7 +6893,7 @@ public final class MainActivity extends Activity {
         clock = text("", zenith ? 88 : 52, zenith ? 0xffc4ad83 : 0xff798aa2, false);
         clock.setTypeface(Typeface.create(zenith ? "serif" : "sans-serif-light", Typeface.NORMAL));
         if (isLucent() && Arrays.asList("playing","weather","calendar","analog").contains(ambientStyle)) {
-            LucentWidget card = new LucentWidget(this,personalWidgetLabel(ambientStyle),444,184,false,usesHebrew(),lucentLight,accent());
+            LucentWidget card = new LucentWidget(this,profile,personalWidgetLabel(ambientStyle),444,184,false,usesHebrew(),lucentLight,accent());
             if ("playing".equals(ambientStyle)) card.playing(null);
             else if ("weather".equals(ambientStyle)) {
                 if (weather == null) weather = new LucentWeather(this);
@@ -6873,38 +6980,24 @@ public final class MainActivity extends Activity {
         TextView text = new TextView(this);
         text.setText(label);
         text.setTextColor(lucentTextColor(color));
-        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        String font = profile.get("lucentType","system");
-        if ("compact".equals(font)) text.setTypeface(Typeface.create("sans-serif-condensed",bold ? Typeface.BOLD : Typeface.NORMAL));
-        else if ("serif".equals(font) && sp>=17) text.setTypeface(Typeface.create("serif",bold ? Typeface.BOLD : Typeface.NORMAL));
-        else if (bold) text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TypographyStudio.apply(text,profile,sp,bold);
         if (sp>=15 && "soft".equals(profile.get("lucentShadow","none"))) text.setShadowLayer(dp(3),0,dp(1),0x62000000);
         return text;
     }
 
     private int lucentTextColor(int color) {
+        if (profile != null && isLucent() && !safe() && TypographyStudio.highContrast(profile))
+            return TypographyStudio.contrastColor(lucentLight);
         if (!lucentLight) return color;
         return color == SUBTLE || color == 0xffdce7f5 ? 0xff40505a : 0xff14222b;
     }
 
     private void playConfirmation() {
-        if (!isLucent() || safe()) return;
-        String sound = profile.get("lucentSound", "off");
-        if ("off".equals(sound)) return;
-        try {
-            if (feedback == null) feedback = new android.media.ToneGenerator(android.media.AudioManager.STREAM_SYSTEM,
-                    "clear".equals(sound) ? 28 : 14);
-            feedback.startTone("clear".equals(sound) ? android.media.ToneGenerator.TONE_PROP_ACK
-                    : android.media.ToneGenerator.TONE_PROP_BEEP, 42);
-        } catch (RuntimeException unavailable) {
-            releaseFeedback();
-        }
+        if (isLucent() && !safe()) sounds.confirmation(profile);
     }
 
-    private void releaseFeedback() {
-        if (feedback == null) return;
-        feedback.release();
-        feedback = null;
+    private void soundStudio() {
+        sounds.show(this, rtl(), profile, this::styleLucentDialog);
     }
 
     private GradientDrawable shape(int base, int radius) {

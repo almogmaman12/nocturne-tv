@@ -45,15 +45,17 @@ import java.util.Locale;
 final class LucentWidget extends LinearLayout {
     final int widthDp, heightDp;
     private final String title;
+    private final Profile profile;
     private final boolean preview, he, light, roomy, tall, wide;
     private final int primary, secondary, tint;
     private final Locale locale;
     private Runnable appear, disappear;
     private boolean observing;
 
-    LucentWidget(Context context, String title, int width, int height, boolean preview,
+    LucentWidget(Context context, Profile profile, String title, int width, int height, boolean preview,
                  boolean he, boolean light, int accent) {
         super(context);
+        this.profile = profile;
         this.title = title;
         this.widthDp = width;
         this.heightDp = height;
@@ -124,14 +126,13 @@ final class LucentWidget extends LinearLayout {
     private TextView line(CharSequence value, int size, int color, boolean medium) {
         TextView text = new TextView(getContext());
         text.setText(value);
-        text.setTextSize(size);
-        text.setTextColor(color);
+        TypographyStudio.applyWidget(text,profile,size,medium);
+        text.setTextColor(TypographyStudio.highContrast(profile) ? TypographyStudio.contrastColor(light) : color);
         text.setIncludeFontPadding(false);
         text.setSingleLine(true);
         text.setEllipsize(TextUtils.TruncateAt.END);
         text.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         text.setTextAlignment(TEXT_ALIGNMENT_VIEW_START);
-        if (medium) text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return text;
     }
 
