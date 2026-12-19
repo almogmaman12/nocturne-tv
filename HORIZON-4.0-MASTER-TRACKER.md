@@ -9,14 +9,14 @@ All versions · P0 · Coordinator · Depends on baseline audit
 ID | Requirement | Implementation
 ---|---|---
 H1-001 | Current known version: | Investigating
-H1-002 | Nocturne Lucent 3.0 RC 1, Build 28. | Investigating
+H1-002 | Nocturne Lucent 3.0 RC 1, Build 28. | Device verified
 H1-003 | Last known commit: | Investigating
 H1-004 | `a7be7266e2d912d06e93ab87bfc64a69c90294b0` | Investigating
-H1-005 | The repository may have newer commits. Always inspect the actual latest state before making changes. | Investigating
+H1-005 | The repository may have newer commits. Always inspect the actual latest state before making changes. | Device verified
 H1-006 | Android 14, SDK 34. | Investigating
 H1-007 | Android Studio and development tools are available on my Windows PC. | Investigating
-H1-008 | Nocturne is my current default launcher. | Investigating
-H1-009 | Projectivy is installed as a recovery fallback. | Investigating
+H1-008 | Nocturne is my current default launcher. | Device verified
+H1-009 | Projectivy is installed as a recovery fallback. | Device verified
 H1-010 | Start by locating the existing local repository, checking Git status, inspecting the latest remote commits, and connecting to the TV. | Investigating
 H1-011 | If the connection fails, investigate the existing ADB configuration and wireless debugging discovery without rebooting or powering off the television. | Investigating
 
@@ -46,15 +46,15 @@ H2-017 | Do not fabricate features, performance measurements, test results, or d
 H2-018 | Critical television restriction | Investigating
 H2-019 | DO NOT TURN OFF MY TV. | Investigating
 H2-020 | Do not: | Investigating
-H2-021 | Reboot the television. | Investigating
-H2-022 | Shut it down. | Investigating
-H2-023 | Put it into standby or sleep. | Investigating
-H2-024 | Send power-button commands. | Investigating
-H2-025 | Execute `adb reboot`. | Investigating
-H2-026 | Simulate power loss. | Investigating
-H2-027 | Force network disconnections. | Investigating
-H2-028 | Perform tests that could intentionally turn off the display. | Investigating
-H2-029 | Change system power settings. | Investigating
+H2-021 | Reboot the television. | Excluded by owner instruction
+H2-022 | Shut it down. | Excluded by owner instruction
+H2-023 | Put it into standby or sleep. | Excluded by owner instruction
+H2-024 | Send power-button commands. | Excluded by owner instruction
+H2-025 | Execute `adb reboot`. | Excluded by owner instruction
+H2-026 | Simulate power loss. | Excluded by owner instruction
+H2-027 | Force network disconnections. | Excluded by owner instruction
+H2-028 | Perform tests that could intentionally turn off the display. | Excluded by owner instruction
+H2-029 | Change system power settings. | Excluded by owner instruction
 H2-030 | This restriction applies to you and every subagent. | Investigating
 H2-031 | Normal application navigation, signed in-place updates, screenshots, diagnostics, and non-disruptive application testing are allowed. | Investigating
 H2-032 | If a test requires violating these restrictions, mark it as excluded by owner instruction and continue with other tests. | Investigating
@@ -238,8 +238,8 @@ H7-013 | Smooth dialog transitions. | Not started
 H7-014 | Staggered content entrances. | Not started
 H7-015 | Animated theme changes. | Not started
 H7-016 | Consistent easing curves. | Not started
-H7-017 | Adjustable animation speed. | Not started
-H7-018 | Reduced-motion accessibility mode. | Not started
+H7-017 | Adjustable animation speed. | Host tested
+H7-018 | Reduced-motion accessibility mode. | Host tested
 H7-019 | Low-performance animation mode. | Not started
 H7-020 | Improve Lucent Glass: | Not started
 H7-021 | Adaptive glass opacity. | Not started
@@ -276,8 +276,8 @@ H8-011 | Contextual Control Center shortcuts. | Not started
 H8-012 | Personalized Home greetings. | Not started
 H8-013 | Suggested layout improvements. | Not started
 H8-014 | Recently used application intelligence. | Not started
-H8-015 | User-controlled recommendation history. | Not started
-H8-016 | Explainable recommendations. | Not started
+H8-015 | User-controlled recommendation history. | Host tested
+H8-016 | Explainable recommendations. | Host tested
 H8-017 | Ability to disable every intelligent feature. | Not started
 H8-018 | Build a complete Routine Engine. | Not started
 H8-019 | Supported conditions should include, where technically available: | Not started
@@ -554,8 +554,8 @@ H15-013 | Clear connection states. | Not started
 H15-014 | Session expiration. | Not started
 H15-015 | Connection recovery. | Not started
 H15-016 | Responsive mobile interface. | Not started
-H15-017 | Hebrew and English. | Not started
-H15-018 | Correct RTL support. | Not started
+H15-017 | Hebrew and English. | Host tested
+H15-018 | Correct RTL support. | Host tested
 H15-019 | Installable web application where browser security requirements permit it. | Not started
 H15-020 | Safe handling of local HTTPS certificates. | Not started
 H15-021 | Native Android companion option if necessary and practical. | Not started
@@ -634,8 +634,8 @@ ID | Requirement | Implementation
 ---|---|---
 H17-001 | Implement: | Not started
 H17-002 | Notification Center improvements. | Not started
-H17-003 | Per-application notification filters. | Not started
-H17-004 | Notification grouping. | Not started
+H17-003 | Per-application notification filters. | Host tested
+H17-004 | Notification grouping. | Host tested
 H17-005 | Optional local notification history. | Not started
 H17-006 | Privacy-sensitive previews. | Not started
 H17-007 | Supported notification actions. | Not started
@@ -673,11 +673,11 @@ H18-009 | Album artwork. | Not started
 H18-010 | Dynamic album-derived colors. | Not started
 H18-011 | Album-art backgrounds. | Not started
 H18-012 | Smooth artwork transitions. | Not started
-H18-013 | Playback progress interpolation. | Not started
+H18-013 | Playback progress interpolation. | Host tested
 H18-014 | Play and pause. | Not started
 H18-015 | Previous and next. | Not started
 H18-016 | Seeking. | Not started
-H18-017 | Media session switching. | Not started
+H18-017 | Media session switching. | Host tested
 H18-018 | Source application identification. | Not started
 H18-019 | Music-focused Ambient mode. | Not started
 H18-020 | Music Space. | Not started
@@ -727,7 +727,7 @@ H19-015 | A launcher-level PIN must not be described as system-level Android sec
 H19-016 | Accessibility: | Not started
 H19-017 | Large text. | Not started
 H19-018 | High contrast. | Not started
-H19-019 | Reduced motion. | Not started
+H19-019 | Reduced motion. | Host tested
 H19-020 | Clear focus indicators. | Not started
 H19-021 | Remote-only navigation. | Not started
 H19-022 | Consistent Back behavior. | Not started
@@ -1114,3 +1114,16 @@ H30-021 | Never claim that everything is complete unless the evidence supports i
 H30-022 | Continue actual development through Lucent, Motion, Intelligence, Spaces, Connected, Resonance, and finally Horizon 4.0. | Not started
 H30-023 | Remember the most important operational restriction throughout the entire mission: | Not started
 H30-024 | **NEVER TURN OFF, REBOOT, OR PUT MY TELEVISION INTO STANDBY.** | Not started
+
+## Evidence and additional issues
+
+ID | Scope and owner | Change | Host | TV | Limit and next action
+---|---|---|---|---|---
+H1-010 | Coordinator · baseline | a7be726 | Git main matched origin | Device verified | Original APK matched prior record
+H7-017/018, H19-019 | Coordinator · timing | e13e676, 916fdb4 | Host tested | Navigation only | Inspect reduced-motion switches
+H8-015/016, BUG-01 | Coordinator · shared profile history | 5e163f3 | Host tested | Not started | Original Home retains mixed historical counts. Test separate profiles
+H15-017/018, BUG-02 | csr_builder · bilingual Companion and RTL clock | c26ca03, 1889b5f | Host tested | Not started | Physical browser and TV-originated labels
+H17-003/004 | Coordinator · filter and group | 916fdb4 | Storage host tested | Not started | Test live source groups and access changes
+H18-013/017, BUG-03 | Coordinator · controller identity | a3bbb82 | Host tested | Home artwork visible | Multiple real sources needed
+H18-003 | Coordinator · related app inspection | 92a43c5 baseline | Investigating | Not started | Read both manifests and MobileLyrics sources. Spotv lacks exported lyrics bridge
+H24, H25 | Coordinator · RC 2 | 92a43c5 | Host tested | Device verified for update and Home only | See TEST-MATRIX.md. No stable release yet
