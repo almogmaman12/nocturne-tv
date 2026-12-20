@@ -200,10 +200,12 @@ final class AppFolders {
         Set<String> used = new HashSet<>();
         Map<String,String> byType = new HashMap<>();
         Map<String,List<String>> managed = new LinkedHashMap<>();
+        FolderTree tree = tree();
         for (String name : keys(folders)) {
             used.add(name.toLowerCase(Locale.ROOT));
             String type = owner(name);
-            if (!validType(type) || byType.containsKey(type)) {
+            if (!validType(type) || byType.containsKey(type) || !tree.parentOf(name).isEmpty()
+                    || !tree.children(name).isEmpty()) {
                 protectedApps.addAll(members(name));
                 continue;
             }
@@ -328,6 +330,31 @@ final class AppFolders {
         details.put(name, style);
     }
 
+    private FolderTree tree() { return new FolderTree(keys(folders), details); }
+
+    List<String> rootFolders() { return tree().roots(); }
+    List<String> children(String name) { return tree().children(name); }
+    String parentOf(String name) { return tree().parentOf(name); }
+    boolean canNest(String child, String parent) {
+        return parent != null && (parent.isEmpty() || details.has(child) || details.length() < MAX_FOLDERS)
+                && tree().canNest(child,parent);
+    }
+
+    void moveInto(String child, String parent) throws JSONException {
+        if (!canNest(child,parent)) throw new JSONException("Invalid parent folder");
+        JSONObject childDetails = object(details,child);
+        if (parent.isEmpty() && !childDetails.has(FolderTree.PARENT)) return;
+        if (parent.equals(childDetails.opt(FolderTree.PARENT))) return;
+        makeManual(child);
+        if (parent.isEmpty()) childDetails.remove(FolderTree.PARENT);
+        else {
+            makeManual(parent);
+            childDetails.put(FolderTree.PARENT,parent);
+        }
+        if (childDetails.length() == 0) details.remove(child);
+        else details.put(child,childDetails);
+    }
+
     void create(String name) throws JSONException {
         if (!validName(name) || folders.has(name) || folders.length() >= MAX_FOLDERS) throw new JSONException("Invalid folder name");
         folders.put(name, new JSONArray());
@@ -338,12 +365,14 @@ final class AppFolders {
         makeManual(name);
         folders.put(to, folders.remove(name));
         if (details.has(name)) details.put(to, details.remove(name));
+        FolderTree.updateReferences(details, name, to);
         updateRows(name, to);
     }
     void remove(String name) throws JSONException {
         makeManual(name);
         folders.remove(name);
         details.remove(name);
+        FolderTree.updateReferences(details, name, "");
         updateRows(name, "");
     }
     private void updateRows(String name, String to) throws JSONException {

@@ -2076,12 +2076,13 @@ public final class MainActivity extends Activity {
                 }
                 break;
             case "folders":
-                if (folderNames().isEmpty()) card.empty(t("No folders","אין תיקיות"));
+                List<String> roots=folderTree().roots();
+                if (roots.isEmpty()) card.empty(t("No folders","אין תיקיות"));
                 else {
                     LinearLayout strip = horizontal();
-                    int max = Math.min(folderNames().size(),width>=245?3:2);
+                    int max = Math.min(roots.size(),width>=245?3:2);
                     for (int i=0;i<max;i++) {
-                        String folder = folderNames().get(i);
+                        String folder = roots.get(i);
                         LinearLayout folderCard = vertical();
                         folderCard.addView(folderPreview(folder),new LinearLayout.LayoutParams(-1,dp(Math.min(height-39,80))));
                         TextView label = text(folder,11,WHITE,true);
@@ -2372,6 +2373,35 @@ public final class MainActivity extends Activity {
         showPersonalAppOverlay(t("App switcher", "מעבר בין אפליקציות"), combined);
     }
 
+    private FolderTree folderTree() {
+        JSONObject details=new JSONObject();
+        try {
+            for (String name:profile.categoriesList()) {
+                String parent=profile.folderDetail(name,"parent");
+                if (!parent.isEmpty()) details.put(name,new JSONObject().put("parent",parent));
+            }
+        } catch (org.json.JSONException invalid) { details=new JSONObject(); }
+        return new FolderTree(profile.categoriesList(),details);
+    }
+
+    private void chooseParent(String name) {
+        FolderTree tree=folderTree();
+        String current=tree.parentOf(name);
+        List<String> labels=new ArrayList<>();
+        List<Runnable> choices=new ArrayList<>();
+        List<String> candidates=tree.roots();
+        candidates.add(0,"");
+        for (String parent:candidates) {
+            if (!tree.canNest(name,parent)) continue;
+            labels.add((parent.isEmpty()?t("Top level","רמה ראשית"):parent)+(parent.equals(current)?"   ✓":""));
+            choices.add(()->{
+                if (parent.equals(current)) return;
+                if (editFolders(state->state.moveInto(name,parent))) render("categories","category:"+name);
+            });
+        }
+        menu(t("Move folder","העברת תיקייה")+" · "+name,labels,choices);
+    }
+
     private List<String> folderNames() { return profile.categoriesList(); }
 
     private static final int[] FOLDER_COLORS = {0xff344d63, 0xff3a665f, 0xff66537d, 0xff815266, 0xff866445};
@@ -2467,7 +2497,7 @@ public final class MainActivity extends Activity {
 
     private void renderFolderStrip() {
         LinearLayout strip = carousel();
-        for (String name : folderNames()) {
+        for (String name : folderTree().roots()) {
             LinearLayout tile = folderTile(name, "library:folder:" + name, () -> openFolder(name));
             tile.setOnLongClickListener(view -> { manageCategory(name); return true; });
             strip.addView(tile);
@@ -2488,7 +2518,11 @@ public final class MainActivity extends Activity {
     private LinearLayout folderShelf(LinearLayout panel) {
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         LinearLayout strip = horizontal();
-        strip.setPaddingRelative(dp(6), dp(12), dp(6), dp(11));
+        strip.setClipChildren(false);
+        strip.setClipToPadding(false);
+        scroll.setClipToPadding(false);
+        scroll.setPadding(0,dp(4),0,dp(7));
+        strip.setPaddingRelative(dp(8), dp(12), dp(8), dp(14));
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.addView(strip);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
@@ -2523,13 +2557,14 @@ public final class MainActivity extends Activity {
             if (key.getAction() == KeyEvent.ACTION_UP && !key.isCanceled()) {
                 panel.animate().cancel();
                 panel.animate().alpha(0f).scaleX(.94f).scaleY(.91f).setDuration(motionDuration(125))
-                        .withEndAction(dialog::dismiss).start();
+                        .withEndAction(dialog::cancel).start();
             }
             return true;
         });
         dialog.show();
         styleLucentDialog(dialog);
         if (dialog.getWindow() != null) {
+            if (!lucentLight) dialog.getWindow().setBackgroundDrawable(shape(0xf21a2739,24));
             dialog.getWindow().setLayout(dp(Math.min(780, getResources().getConfiguration().screenWidthDp - 56)), -2);
         }
         initial.requestFocus();
@@ -2541,7 +2576,7 @@ public final class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this).create();
         LinearLayout panel = folderSheet(t("App folders", "תיקיות אפליקציות"));
         LinearLayout strip = folderShelf(panel);
-        for (String name : folderNames()) {
+        for (String name : folderTree().roots()) {
             strip.addView(folderTile(name, "panel:directory:" + name, () -> {
                 dialog.dismiss();
                 openFolder(name);
@@ -2560,11 +2595,23 @@ public final class MainActivity extends Activity {
         if (!folderNames().contains(name)) return;
         List<App> members = namedApps(profile.categoryApps(name), false);
         AlertDialog dialog = new AlertDialog.Builder(this).create();
-        LinearLayout panel = folderSheet(name);
-        panel.addView(text(members.isEmpty() ? t("No visible apps in this folder", "אין אפליקציות גלויות בתיקייה")
+        FolderTree tree=folderTree();
+        List<String> children=tree.children(name);
+        String parent=tree.parentOf(name);
+        LinearLayout panel = folderSheet(parent.isEmpty()?name:parent+"  /  "+name);
+        if (!parent.isEmpty()) dialog.setOnCancelListener(d->openFolder(parent,"folder:"+name));
+        panel.addView(text(!children.isEmpty() ? t("Select a folder or an app","בחירת תיקייה או אפליקציה") : members.isEmpty() ? t("No visible apps in this folder", "אין אפליקציות גלויות בתיקייה")
                 : t("Hold Select on an app to move or remove it", "לחיצה ארוכה על אפליקציה כדי להזיז או להסיר אותה"), 14, SUBTLE, false));
         LinearLayout strip = folderShelf(panel);
         View initial = null;
+        for (String child:children) {
+            View tile=folderTile(child,"panel:child:"+child,()->{
+                dialog.dismiss();
+                openFolder(child);
+            });
+            strip.addView(tile);
+            if (initial==null || selected.equals("folder:"+child)) initial=tile;
+        }
         for (App app : members) {
             String id = "panel:folder-item:" + app.id;
             LinearLayout tile = vertical();
@@ -5226,7 +5273,8 @@ public final class MainActivity extends Activity {
                     styleLucentDialog(dialog);
                 });
                 choices("lucent:ambient-style", "lucentAmbientStyle", t("Ambient style", "סגנון תצוגת אווירה"), "landscape",
-                        new String[]{"landscape", "black", "glass", "playing", "weather", "calendar", "analog"}, new String[]{t("Landscape", "נוף"), t("Black clock", "שעון על שחור"), t("Glass clock", "שעון זכוכית"),t("Music artwork","עטיפת אלבום"),t("Weather","מזג אוויר"),t("Calendar","יומן"),t("Analog","אנלוגי")});
+                        new String[]{"landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos"}, new String[]{t("Landscape", "נוף"), t("Black clock", "שעון על שחור"), t("Glass clock", "שעון זכוכית"),t("Music artwork","עטיפת אלבום"),t("Weather","מזג אוויר"),t("Calendar","יומן"),t("Analog","אנלוגי"),t("Space photo slideshow","מצגת תמונות מהמרחבים")});
+                action(t("Slideshow settings","הגדרות מצגת"),"lucent:ambient-photos",()->AmbientSlideshow.configure(this,profile,usesHebrew(),this::styleLucentDialog));
                 action(t("Hidden apps", "אפליקציות מוסתרות"), "layout:hidden", this::unhidePicker);
                 action(t("Home layout", "פריסת הבית"), "settings:layout", this::chooseHomeLayout);
                 break;
@@ -5557,6 +5605,8 @@ public final class MainActivity extends Activity {
             copy.addView(title);
             boolean automatic = !profile.folderDetail(name, "owner").isEmpty();
             String description = automatic ? t("Automatic", "אוטומטי") : t("Manual", "ידני");
+            String parent=folderTree().parentOf(name);
+            if (!parent.isEmpty()) description=parent+"  /  "+description;
             copy.addView(text(description + "  ·  " + namedApps(profile.categoryApps(name), false).size()
                     + " " + t("apps", "אפליקציות"), 13, SUBTLE, false));
             entry.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
@@ -5599,6 +5649,11 @@ public final class MainActivity extends Activity {
         if (isLucent() && !safe()) {
             labels.add(t("Open folder", "פתיחת תיקייה"));
             actions.add(() -> openFolder(name));
+            FolderTree tree=folderTree();
+            if (!tree.parentOf(name).isEmpty() || tree.roots().stream().anyMatch(p->tree.canNest(name,p))) {
+                labels.add(t("Move folder","העברת תיקייה"));
+                actions.add(()->chooseParent(name));
+            }
             HomeLayouts.Layout layout = currentComposition();
             boolean pinned = layout != null && layout.apps.contains("folder:" + name);
             labels.add(pinned ? t("Remove from dock in editor", "הסרה מהמעגן בעורך")
@@ -7049,6 +7104,9 @@ public final class MainActivity extends Activity {
         canvas.setBackgroundColor(Color.BLACK);
         String ambientStyle = profile.get("lucentAmbientStyle", "landscape");
         if (isLucent() && !safe() && !"black".equals(ambientStyle)) installLucentWallpaper(canvas);
+        boolean photos=isLucent() && !safe() && "photos".equals(ambientStyle);
+        if (photos) canvas.addView(new AmbientSlideshow(this,profile,worker,animationMs()>0),
+                new FrameLayout.LayoutParams(-1,-1));
         boolean zenith = "zenith".equals(preset());
         if (zenith) {
             ZenithField field = new ZenithField(this, 0xff292218);
@@ -7057,9 +7115,9 @@ public final class MainActivity extends Activity {
         }
         LinearLayout panel = vertical();
         panel.setGravity(Gravity.CENTER);
-        if (isLucent() && "glass".equals(ambientStyle)) {
+        if (isLucent() && ("glass".equals(ambientStyle) || photos)) {
             panel.setPadding(dp(24), dp(14), dp(24), dp(13));
-            panel.setBackground(lucentGlass(panel, 24, true));
+            panel.setBackground(photos?shape(0xda132337,24):lucentGlass(panel, 24, true));
         }
         clock = text("", zenith ? 88 : 52, zenith ? 0xffc4ad83 : 0xff798aa2, false);
         clock.setTypeface(Typeface.create(zenith ? "serif" : "sans-serif-light", Typeface.NORMAL));
@@ -7075,8 +7133,13 @@ public final class MainActivity extends Activity {
             panel.addView(card,new LinearLayout.LayoutParams(dp(444),dp(184)));
         }
         panel.addView(clock);
-        if (isLucent()) panel.addView(text(dateString(), 16, SUBTLE, false));
+        if (isLucent()) {
+            TextView stamp=text(dateString(),16,SUBTLE,false);
+            if (photos) { clock.setTextColor(0xfff3f7ff); stamp.setTextColor(0xffe1edff); }
+            panel.addView(stamp);
+        }
         TextView exit = text(t("Press any key to return", "לחזרה יש ללחוץ על מקש כלשהו"), 13, 0xff68778c, false);
+        if (photos) exit.setTextColor(0xffc1d4e9);
         panel.addView(exit);
         canvas.addView(panel, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         canvas.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);

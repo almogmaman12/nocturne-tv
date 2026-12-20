@@ -39,19 +39,38 @@ public final class DeviceLab extends Instrumentation {
                     && spaces.names().contains("Library")) { found = true; break; }
         }
         check(found,"run the matching profile test first");
+        if ("folders".equals(screen)) {
+            Profile profile=new Profile(c);
+            AppFolders folders=new AppFolders(profile.json());
+            if (!profile.categoriesList().contains("Library")) folders.create("Library");
+            if (!profile.categoriesList().contains("Music")) folders.create("Music");
+            folders.moveInto("Music","Library");
+            profile.importJson(folders.json());
+            check(new AppFolders(new Profile(c).json()).children("Library").contains("Music"),"nested folder");
+        }
+        if ("slideshow".equals(screen)) {
+            String scope=LocalSpaces.suffix(c);
+            writePhoto(c,new java.io.File(c.getFilesDir(),"phone-wallpaper"+scope+".jpg"),R.drawable.lucent_porcelain);
+            writePhoto(c,new java.io.File(c.getFilesDir(),"lucent-wallpaper"+scope+".jpg"),R.drawable.lucent_tideline);
+            Profile p=new Profile(c);
+            p.set("lucentAmbientStyle","photos");
+            p.set("ambientPhotosInterval","15");
+        }
         android.content.Intent intent = new android.content.Intent(c,MainActivity.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
-        java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("spacePicker");
+        java.lang.reflect.Method open="folders".equals(screen)
+                ?MainActivity.class.getDeclaredMethod("openFolder",String.class)
+                :MainActivity.class.getDeclaredMethod("slideshow".equals(screen)?"showAmbient":"spacePicker");
         open.setAccessible(true);
         runOnMainSync(() -> {
-            try { open.invoke(activity); } catch (Exception invalid) { throw new AssertionError(invalid); }
+            try { if ("folders".equals(screen)) open.invoke(activity,"Library"); else open.invoke(activity); } catch (Exception invalid) { throw new AssertionError(invalid); }
         });
         waitForIdleSync();
         android.os.SystemClock.sleep(500);
-        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
-        android.os.SystemClock.sleep(6500);
+        if ("gallery".equals(screen)) sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+        android.os.SystemClock.sleep("slideshow".equals(screen)?22000:6500);
         check(new LocalSpaces(c).currentId()==0,"focus must not select");
         runOnMainSync(activity::finish);
     }
@@ -81,9 +100,9 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if ("gallery".equals(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow").contains(screen)) {
                 showGallery(c);
-                report.putString("stream","PASS gallery " + language);
+                report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);
                 return;
             }
