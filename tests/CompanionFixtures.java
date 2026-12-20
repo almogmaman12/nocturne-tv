@@ -11,6 +11,12 @@ public final class CompanionFixtures {
         if (!value) throw new AssertionError("Companion check " + checks);
     }
     public static void main(String[] args) throws Exception {
+        check(CommandSearch.fold("  FULL-Screen  PLAYER ").equals("full screen player"));
+        check(CommandSearch.fold("שָׁעוֹן").equals("שעון"));
+        check(CommandSearch.fold("Café").equals("cafe"));
+        check(CommandSearch.matches("sound studio settings", new String[]{"settings","sound"}));
+        check(!CommandSearch.matches("sound studio settings", new String[]{"studio","wallpaper"}));
+        check(CommandSearch.matches("שעון ותאריך רכיבים", new String[]{"רכיב","שעון"}));
         for (String speed : Arrays.asList("fast","standard","slow","unknown")) {
             check(LucentMotion.duration(410,LucentMotion.cadence(true,speed))==0);
         }

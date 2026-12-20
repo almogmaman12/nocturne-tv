@@ -37,6 +37,14 @@ final class RoutineEditor {
         new RoutineEditor(activity, hebrew, engine, host).browse();
     }
 
+    static void openRule(Activity activity, boolean hebrew, RoutineEngine engine, Host host, String id) {
+        RoutineEditor editor = new RoutineEditor(activity, hebrew, engine, host);
+        if (engine.available()) for (RoutineEngine.Rule rule : engine.rules()) {
+            if (rule.id.equals(id)) { editor.actions(rule); return; }
+        }
+        editor.browse();
+    }
+
     private RoutineEditor(Activity activity, boolean hebrew, RoutineEngine engine, Host host) {
         this.activity = activity;
         this.hebrew = hebrew;

@@ -25,20 +25,20 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /** Opens an in-memory catalog of launcher actions and persists only pinned command IDs. */
 final class CommandPalette {
     static final class Item {
-        final String id, category, label;
+        final String id, category, label, index;
         final Runnable action;
 
         Item(String id, String category, String label, Runnable action) {
             this.id = id;
             this.category = category;
             this.label = label;
+            index = CommandSearch.fold(label + " " + category);
             this.action = action;
         }
     }
@@ -100,7 +100,7 @@ final class CommandPalette {
 
         search = new EditText(activity);
         search.setSingleLine(true);
-        search.setHint(t("Filter commands by name or category","סינון פקודות לפי שם או קטגוריה"));
+        search.setHint(t("Find a command, widget, setting or routine","חיפוש פקודות, רכיבים, הגדרות ושגרות"));
         search.setTextColor(TEXT);
         search.setHintTextColor(MUTED);
         search.setTextSize(16);
@@ -169,12 +169,13 @@ final class CommandPalette {
     private void rebuild(String focusId) {
         results.removeAllViews();
         controls.clear();
-        String query = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        String query = CommandSearch.fold(search.getText().toString());
+        String[] words = query.split(" ");
         Map<String, List<Item>> groups = new LinkedHashMap<>();
         List<Item> favorites = new ArrayList<>();
         for (Item item : commands) {
-            String haystack = (item.label + " " + item.category).toLowerCase(Locale.ROOT);
-            if (!haystack.contains(query)) continue;
+            if (query.isEmpty() && item.id.startsWith("setting/") && !pinned.contains(item.id)) continue;
+            if (!CommandSearch.matches(item.index, words)) continue;
             if (pinned.contains(item.id)) favorites.add(item);
             else groups.computeIfAbsent(item.category, key -> new ArrayList<>()).add(item);
         }
@@ -187,6 +188,7 @@ final class CommandPalette {
             empty.setGravity(Gravity.CENTER);
             results.addView(empty, new LinearLayout.LayoutParams(-1, dp(92)));
         }
+        if (focusId == null) scroll.scrollTo(0, 0);
         View target = controls.get(focusId);
         if (target != null) target.requestFocus();
     }

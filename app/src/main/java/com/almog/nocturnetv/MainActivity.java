@@ -4724,6 +4724,25 @@ public final class MainActivity extends Activity {
         }
         for (App app : visibleApps()) catalog.add(new CommandPalette.Item("app-"+app.id,
                 t("Apps","אפליקציות"),app.label,()->launchApp(app)));
+        if (routines.available()) for (RoutineEngine.Rule rule : routines.rules()) {
+            catalog.add(new CommandPalette.Item("routine/" + rule.id, t("Routines","שגרות"), rule.name,
+                    () -> RoutineEditor.openRule(this,rtl(),routines,routineHost,rule.id)));
+        }
+        if (phone == null) {
+            HomeLayouts.Layout current = currentComposition();
+            for (String key : HomeLayouts.MODULES) {
+                String title = personalWidgetLabel(key);
+                if (current != null && current.titles.containsKey(key)) title += " · " + current.titles.get(key);
+                catalog.add(new CommandPalette.Item("widget/" + key, t("Widgets","רכיבים"), title, () -> {
+                    beginHomeEdit();
+                    if (!editingHome || homeDraft == null) return;
+                    if (homeDraft.modules.contains(key)) editPersonalWidget(key);
+                    else chooseWidgetFootprint(key);
+                }));
+            }
+        }
+        indexSettings((id,label,route) -> catalog.add(new CommandPalette.Item("setting/" + id,
+                t("Settings","הגדרות"),label,route)));
         CommandPalette.show(this,rtl(),accent(),catalog);
     }
 
@@ -5075,27 +5094,33 @@ public final class MainActivity extends Activity {
     private java.util.function.BiConsumer<String,String> settingIndex;
     private boolean advancedSettings;
 
-    private void searchSettings(){
-        String title=t("Search settings","חיפוש בהגדרות");
-        textPrompt(title,"",48,query->{
-            List<String> results=new ArrayList<>();
-            List<Runnable> routes=new ArrayList<>();
-            String needle=query.toLowerCase(locale());
-            try{
-                for(String group:new String[]{"appearance","home","system","jellyfin"}){
-                    settingIndex=(label,id)->{
-                        if(!label.toLowerCase(locale()).contains(needle))return;
-                        results.add(label);
-                        routes.add(()->{
-                            lucentSettingsGroup=group;
-                            if("system".equals(group))advancedSettings=true;
-                            render("settings",id);
-                        });
-                    };
-                    settingsRows(group);
-                }
-            }finally{settingIndex=null;}
-            if(results.isEmpty())toast(t("No matching settings","לא נמצאו הגדרות מתאימות"));
+    private interface SettingResult { void add(String key, String label, Runnable route); }
+
+    private void indexSettings(SettingResult result) {
+        try {
+            for (String group : new String[]{"appearance","home","system","jellyfin"}) {
+                settingIndex = (label,id) -> result.add(group + "/" + id, label, () -> {
+                    lucentSettingsGroup = group;
+                    if ("system".equals(group)) advancedSettings = true;
+                    render("settings",id);
+                });
+                settingsRows(group);
+            }
+        } finally { settingIndex = null; }
+    }
+
+    private void searchSettings() {
+        String title = t("Search settings","חיפוש בהגדרות");
+        textPrompt(title,"",48,query -> {
+            List<String> results = new ArrayList<>();
+            List<Runnable> routes = new ArrayList<>();
+            String[] words = CommandSearch.fold(query).split(" ");
+            indexSettings((id,label,route) -> {
+                if (!CommandSearch.matches(CommandSearch.fold(label),words)) return;
+                results.add(label);
+                routes.add(route);
+            });
+            if (results.isEmpty()) toast(t("No matching settings","לא נמצאו הגדרות מתאימות"));
             else menu(title,results,routes);
         });
     }
