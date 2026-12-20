@@ -43,3 +43,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 36 · 2f85037
 
 701 Java checks, integration fixtures and 14 Node tests passed. Lab instrumentation verified 31 checks per language including two-step execution via test callback and restored scene definitions. English and Hebrew gallery focus changed without selection. Adjusted panel opacity and RTL spacing after screenshots, then aligned the heading. Companion physical browser pending. Installed over 35, signer, pulled APK hash, Home resolution, fallback and first-install timestamp verified.
+
+## Build 37 · e64c645
+
+719 Java checks, integration fixtures and 14 Node tests passed from staged snapshot. Device Lab saved a JPEG, replaced it, restored and undid the restore, verifying the exact bytes. In-place installation over 36, signer and pulled APK hash verified. Interrupted image sidecars currently block replacement to preserve them. No full profile archive yet.

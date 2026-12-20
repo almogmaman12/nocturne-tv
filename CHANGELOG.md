@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 5 · build 37 · e64c645
+
+Space-specific backups for imported photos and custom banners. Recovery checks dimensions and integrity, isolates two undo generations, and keeps the current wallpaper selection. Older Companion drafts preserve widget colors. APK SHA-256 CAFB8F53695F270EDC3527FB4CC715CA7A8C9BA859CCFBF5A62F1EEE998E00B3.
+
 ## Horizon developer preview 4 · build 36 · 2f85037
 
 Read-only Space gallery, per-widget color and opacity, Companion lighting, text, contrast and capsule settings. Gallery represents saved layouts and base wallpaper. Scheduled and animated states are excluded. APK SHA-256 CC1EC28C04570654939CCA930AFC538E9ABAE4B8059EAC3077F09CCBE02790C3.

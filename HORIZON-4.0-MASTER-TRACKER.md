@@ -1205,3 +1205,11 @@ H9 visual previews, H10-034/035/043, H15-028/036, H19 accessibility · coordinat
 Read-only Space gallery, per-widget color and opacity, Companion lighting, text, contrast and capsule settings. Gallery represents saved layouts and base wallpaper. Scheduled and animated states are excluded.
 
 701 Java checks, integration fixtures and 14 Node tests passed. Lab instrumentation verified 31 checks per language including two-step execution via test callback and restored scene definitions. English and Hebrew gallery focus changed without selection. Adjusted panel opacity and RTL spacing after screenshots, then aligned the heading. Companion physical browser pending. Installed over 35, signer, pulled APK hash, Home resolution, fallback and first-install timestamp verified.
+
+## Build 37 · e64c645
+
+H20-011/015/018, H10-035/043 · coordinator with independent review
+
+Space-specific backups for imported photos and custom banners. Recovery checks dimensions and integrity, isolates two undo generations, and keeps the current wallpaper selection. Older Companion drafts preserve widget colors.
+
+719 Java checks, integration fixtures and 14 Node tests passed from staged snapshot. Device Lab saved a JPEG, replaced it, restored and undid the restore, verifying the exact bytes. In-place installation over 36, signer and pulled APK hash verified. Interrupted image sidecars currently block replacement to preserve them. No full profile archive yet.
