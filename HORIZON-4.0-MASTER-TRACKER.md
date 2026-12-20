@@ -288,7 +288,7 @@ H8-023 | Current Space. | Host tested
 H8-024 | Music playback state. | Host tested
 H8-025 | Network availability. | Host tested
 H8-026 | User-triggered actions. | Host tested
-H8-027 | Application usage events. | Not started
+H8-027 | Application usage events. | Implemented
 H8-028 | Supported actions: | Not started
 H8-029 | Change layout. | Implemented
 H8-030 | Change theme. | Implemented
@@ -356,49 +356,49 @@ ID | Requirement | Implementation
 ---|---|---
 H10-001 | Build a complete modular widget architecture. | Not started
 H10-002 | Improve the existing widgets and add: | Not started
-H10-003 | Digital clock. | Not started
-H10-004 | Analog clock. | Not started
-H10-005 | Date. | Not started
-H10-006 | Calendar agenda. | Not started
-H10-007 | Weather. | Not started
-H10-008 | Weather forecast. | Not started
-H10-009 | Now Playing. | Not started
-H10-010 | Album artwork. | Not started
+H10-003 | Digital clock. | Implemented
+H10-004 | Analog clock. | Implemented
+H10-005 | Date. | Implemented
+H10-006 | Calendar agenda. | Implemented
+H10-007 | Weather. | Implemented
+H10-008 | Weather forecast. | Implemented
+H10-009 | Now Playing. | Implemented
+H10-010 | Album artwork. | Implemented
 H10-011 | Music controls. | Not started
-H10-012 | Recently used applications. | Not started
-H10-013 | Favorite applications. | Not started
-H10-014 | Application folders. | Not started
-H10-015 | Application shortcuts. | Not started
-H10-016 | Continue Watching. | Not started
-H10-017 | Recently added Jellyfin content. | Not started
-H10-018 | Network status. | Not started
+H10-012 | Recently used applications. | Implemented
+H10-013 | Favorite applications. | Implemented
+H10-014 | Application folders. | Implemented
+H10-015 | Application shortcuts. | Implemented
+H10-016 | Continue Watching. | Implemented
+H10-017 | Recently added Jellyfin content. | Implemented
+H10-018 | Network status. | Implemented
 H10-019 | IP address. | Not started
-H10-020 | Storage usage. | Not started
-H10-021 | RAM usage. | Not started
+H10-020 | Storage usage. | Implemented
+H10-021 | RAM usage. | Implemented
 H10-022 | CPU information where available. | Not started
 H10-023 | Temperature where available. | Not started
 H10-024 | Server status. | Not started
-H10-025 | Countdown. | Not started
-H10-026 | Custom text. | Not started
+H10-025 | Countdown. | Implemented
+H10-026 | Custom text. | Implemented
 H10-027 | Photo slideshow. | Not started
 H10-028 | Smart Home shortcuts. | Not started
 H10-029 | Space switcher. | Not started
 H10-030 | Routine shortcuts. | Not started
 H10-031 | Quick settings. | Not started
 H10-032 | Implement: | Not started
-H10-033 | Multiple widget sizes. | Not started
+H10-033 | Multiple widget sizes. | Implemented
 H10-034 | Individual appearance settings. | Not started
 H10-035 | Custom colors. | Not started
 H10-036 | Refresh intervals. | Not started
-H10-037 | Interactive widgets. | Not started
+H10-037 | Interactive widgets. | Implemented
 H10-038 | Widget stacks. | Host tested
 H10-039 | Stack switching. | Implemented
-H10-040 | Preview thumbnails. | Not started
-H10-041 | Categorized widget gallery. | Not started
+H10-040 | Preview thumbnails. | Implemented
+H10-041 | Categorized widget gallery. | Implemented
 H10-042 | Searchable widget gallery. | Not started
 H10-043 | Per-widget transparency. | Not started
 H10-044 | Configurable titles. | Implemented
-H10-045 | Profile and Space compatibility. | Not started
+H10-045 | Profile and Space compatibility. | Implemented
 H10-046 | Graceful unavailable-data states. | Not started
 H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Not started
 
@@ -411,13 +411,13 @@ ID | Requirement | Implementation
 H11-001 | Implement: | Not started
 H11-002 | Nested folders. | Not started
 H11-003 | Smart folders. | Not started
-H11-004 | Custom folder icons. | Not started
-H11-005 | Folder cover images. | Not started
+H11-004 | Custom folder icons. | Implemented
+H11-005 | Folder cover images. | Implemented
 H11-006 | Folder colors. | Not started
 H11-007 | Folder appearance presets. | Not started
-H11-008 | Application aliases. | Not started
-H11-009 | Custom banners. | Not started
-H11-010 | Application hiding. | Not started
+H11-008 | Application aliases. | Implemented
+H11-009 | Custom banners. | Implemented
+H11-010 | Application hiding. | Implemented
 H11-011 | Application sorting. | Not started
 H11-012 | Recently installed applications. | Not started
 H11-013 | Frequently used applications. | Not started
@@ -439,7 +439,7 @@ H12-001 | Implement: | Not started
 H12-002 | Local wallpaper library. | Not started
 H12-003 | Wallpaper collections. | Not started
 H12-004 | Personal photo collections. | Not started
-H12-005 | Wallpaper rotation. | Not started
+H12-005 | Wallpaper rotation. | Implemented
 H12-006 | Scheduled wallpapers. | Not started
 H12-007 | Image cropping. | Not started
 H12-008 | Position and scaling. | Not started
@@ -454,8 +454,8 @@ H12-016 | Vignette. | Not started
 H12-017 | Live previews. | Not started
 H12-018 | Wallpaper favorites. | Not started
 H12-019 | Import and export. | Not started
-H12-020 | Per-profile wallpapers. | Not started
-H12-021 | Per-Space wallpapers. | Not started
+H12-020 | Per-profile wallpapers. | Implemented
+H12-021 | Per-Space wallpapers. | Implemented
 H12-022 | Album-art wallpapers. | Not started
 H12-023 | Photo slideshow. | Not started
 H12-024 | Animated wallpapers. | Not started
@@ -539,48 +539,48 @@ H14-020 | Ambient mode must not turn off the television or change system power b
 ID | Requirement | Implementation
 ---|---|---
 H15-001 | Complete the Phone Companion and connected ecosystem. | Not started
-H15-002 | The companion must communicate directly with the TV over the local network without requiring a continuously running PC or paid cloud service. | Not started
+H15-002 | The companion must communicate directly with the TV over the local network without requiring a continuously running PC or paid cloud service. | Implemented
 H15-003 | Improve the existing companion rather than starting over unnecessarily. | Not started
 H15-004 | Implement: | Not started
-H15-005 | Secure QR pairing. | Not started
-H15-006 | Explicit TV approval. | Not started
-H15-007 | Remembered devices. | Not started
-H15-008 | Trusted-device management. | Not started
-H15-009 | Device revocation. | Not started
-H15-010 | Reconnection. | Not started
+H15-005 | Secure QR pairing. | Implemented
+H15-006 | Explicit TV approval. | Implemented
+H15-007 | Remembered devices. | Implemented
+H15-008 | Trusted-device management. | Implemented
+H15-009 | Device revocation. | Implemented
+H15-010 | Reconnection. | Implemented
 H15-011 | Local network discovery. | Not started
 H15-012 | Address-change handling. | Not started
-H15-013 | Clear connection states. | Not started
-H15-014 | Session expiration. | Not started
+H15-013 | Clear connection states. | Implemented
+H15-014 | Session expiration. | Implemented
 H15-015 | Connection recovery. | Not started
-H15-016 | Responsive mobile interface. | Not started
+H15-016 | Responsive mobile interface. | Implemented
 H15-017 | Hebrew and English. | Host tested
 H15-018 | Correct RTL support. | Host tested
 H15-019 | Installable web application where browser security requirements permit it. | Not started
 H15-020 | Safe handling of local HTTPS certificates. | Not started
 H15-021 | Native Android companion option if necessary and practical. | Not started
 H15-022 | Companion features: | Not started
-H15-023 | Remote navigation. | Not started
-H15-024 | D-pad controls. | Not started
+H15-023 | Remote navigation. | Implemented
+H15-024 | D-pad controls. | Implemented
 H15-025 | Gestures. | Not started
-H15-026 | Launcher search. | Not started
+H15-026 | Launcher search. | Implemented
 H15-027 | Application launching. | Not started
-H15-028 | Home editing. | Not started
-H15-029 | Widget dragging. | Not started
-H15-030 | Widget resizing. | Not started
-H15-031 | Dock editing. | Not started
-H15-032 | Folder editing. | Not started
-H15-033 | Application renaming. | Not started
+H15-028 | Home editing. | Implemented
+H15-029 | Widget dragging. | Implemented
+H15-030 | Widget resizing. | Implemented
+H15-031 | Dock editing. | Implemented
+H15-032 | Folder editing. | Implemented
+H15-033 | Application renaming. | Implemented
 H15-034 | Application artwork uploads. | Not started
-H15-035 | Wallpaper uploads. | Not started
-H15-036 | Theme editing. | Not started
+H15-035 | Wallpaper uploads. | Implemented
+H15-036 | Theme editing. | Implemented
 H15-037 | Space management. | Implemented
-H15-038 | Profile management. | Not started
+H15-038 | Profile management. | Implemented
 H15-039 | Routine management. | Not started
-H15-040 | Control Center editing. | Not started
-H15-041 | Music controls. | Not started
+H15-040 | Control Center editing. | Implemented
+H15-041 | Music controls. | Implemented
 H15-042 | Backup and restore. | Not started
-H15-043 | Live launcher preview. | Not started
+H15-043 | Live launcher preview. | Implemented
 H15-044 | Device diagnostics. | Not started
 H15-045 | Do not bypass Android security restrictions to control other applications. | Not started
 H15-046 | Clearly distinguish launcher-only remote control from system-wide capabilities. | Not started
@@ -588,7 +588,7 @@ H15-047 | Do not weaken authentication or TLS security simply to make pairing ea
 H15-048 | If physical phone interaction is required, complete everything else first and provide a concise verification checklist. | Not started
 H15-049 | Home server integrations | Not started
 H15-050 | Add optional integrations for: | Not started
-H15-051 | Jellyfin. | Not started
+H15-051 | Jellyfin. | Implemented
 H15-052 | Home Assistant. | Not started
 H15-053 | Local server status. | Implemented
 H15-054 | Configurable HTTP/HTTPS health endpoints. | Implemented
@@ -667,22 +667,22 @@ H18-003 | Inspect these repositories to understand their playback, lyrics, synch
 H18-004 | Implement: | Not started
 H18-005 | Expanded system-wide Now Playing. | Not started
 H18-006 | Full-screen music player. | Implemented
-H18-007 | Compact music player. | Not started
-H18-008 | Home music widget. | Not started
+H18-007 | Compact music player. | Implemented
+H18-008 | Home music widget. | Implemented
 H18-009 | Album artwork. | Implemented
 H18-010 | Dynamic album-derived colors. | Implemented
-H18-011 | Album-art backgrounds. | Not started
+H18-011 | Album-art backgrounds. | Implemented
 H18-012 | Smooth artwork transitions. | Implemented
 H18-013 | Playback progress interpolation. | Host tested
-H18-014 | Play and pause. | Not started
-H18-015 | Previous and next. | Not started
-H18-016 | Seeking. | Not started
+H18-014 | Play and pause. | Implemented
+H18-015 | Previous and next. | Implemented
+H18-016 | Seeking. | Implemented
 H18-017 | Media session switching. | Host tested
 H18-018 | Source application identification. | Implemented
-H18-019 | Music-focused Ambient mode. | Not started
-H18-020 | Music Space. | Not started
-H18-021 | Phone Companion playback controls. | Not started
-H18-022 | Dynamic music indicators. | Not started
+H18-019 | Music-focused Ambient mode. | Implemented
+H18-020 | Music Space. | Implemented
+H18-021 | Phone Companion playback controls. | Implemented
+H18-022 | Dynamic music indicators. | Implemented
 H18-023 | Graceful handling of missing metadata. | Not started
 H18-024 | Correct behavior during track changes. | Not started
 H18-025 | Spotv integration | Not started
@@ -760,7 +760,7 @@ H20-015 | Selective restore. | Host tested
 H20-016 | Schema migration. | Not started
 H20-017 | Integrity validation. | Host tested
 H20-018 | Corrupt backup handling. | Host tested
-H20-019 | Previous-known-good configuration. | Not started
+H20-019 | Previous-known-good configuration. | Implemented
 H20-020 | Safe mode. | Not started
 H20-021 | Recovery Center. | Implemented
 H20-022 | Reset individual modules. | Not started
@@ -791,13 +791,13 @@ H21-013 | Uninstallation. | Host tested
 H21-014 | Local extension management. | Host tested
 H21-015 | Extension settings. | Not started
 H21-016 | Extension error isolation. | Not started
-H21-017 | Extension recovery. | Not started
+H21-017 | Extension recovery. | Implemented
 H21-018 | Developer diagnostics. | Host tested
 H21-019 | Extension documentation. | Host tested
 H21-020 | Example extensions. | Host tested
 H21-021 | Local package import. | Host tested
 H21-022 | Optional catalog support. | Not started
-H21-023 | Manual update checking. | Not started
+H21-023 | Manual update checking. | Implemented
 H21-024 | Supported extension types should include: | Not started
 H21-025 | Widgets. | Host tested
 H21-026 | Themes. | Host tested
@@ -1184,3 +1184,16 @@ Scope | Owner | Change | Host | TV | Limits and next action
 ---|---|---|---|---|---
 H17-014/015/017 | Coordinator | 334b76a | 6 new matching checks | Hebrew results for widget and setting, opened exact setting, Back | Exercise a saved routine and widget draft on a disposable profile
 H25-019/021 | Coordinator | 334b76a | Certificate unchanged | 33 → 34 installed and hash verified | All versions 31–34 remain evaluation builds. Stable release gates open
+
+## Build 35 · 79819c4
+
+Source review corrected stale implementation labels. Implemented indicates code exists. Only explicit device evidence establishes verification. Cross-language, failure paths and complete feature scope remain separate gates.
+
+Scope | Change | Host | TV | Limits
+---|---|---|---|---
+H8-018/027/038 | 79819c4 | 103 routine checks | Manual one-step dispatch on isolated data | Scenes 1–4 actions, preflight, priority, partial history, return from launcher-started app. Foreground Home only. Test actual app return and partial execution
+H9, H11-009, H12-020/021 | af5fddd | 174 Space checks | Creation, rename, switching, archive, restore, title and stack persistence | Legacy banners read through until overridden. Device image import pending
+H20-009/015/018/019 | 79819c4 | 67 recovery checks | Manual checkpoint, appearance and disabled rule restoration | No disk failure injection. Asset archive and profile export open
+H21-017/018/023/050 | b399daa | 112 extension checks | Twilight install, activation, application, upgrade, rollback, disable and remove | Local included update only. Test visual management and recovery
+H18 timing contract | 5a685f8 | 28 checks | No compatible provider | Authorized session metadata, real line/word/character timing only. Spotv producer unavailable
+H24 isolated workflows | 79819c4 | Build and signer verified | English and Hebrew test package, 29 checks each | Lab D-pad inconclusive. No production profile writes from lab

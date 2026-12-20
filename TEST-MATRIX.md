@@ -33,3 +33,9 @@ Clean archive d48dcc0 passed 50 folder, 89 Companion/profile/recovery, 165 Space
 ## Build 34 · 334b76a
 
 526 counted Java checks, integration fixtures and 12 Node tests passed. Search cases cover Hebrew marks, hyphens, accent folding, category terms and negative matches. APK signature verified against installed 28. In-place update from 33 matched after pull. Home resolution, fallback package and first install preserved. The Hebrew palette returned distinct widget and setting groups for Google. D-pad selection opened the Google Calendar row directly. Back restored Home. No matching entries in the last 600 crash-buffer lines. No calendar access granted or edited.
+
+## Build 35 · 79819c4
+
+661 Java checks (50 folders, 95 Companion, 174 Spaces, 112 extensions, 103 routines, 32 endpoints, 67 recovery and 28 lyrics), integration fixtures and 12 Node tests passed. Installed over 34, matching signature and APK digest, first install unchanged, Home and fallback verified. Hebrew Quick controls focus verified. No matching crash-buffer lines sampled.
+
+Build.ps1 -DeviceLab produces a separate test-only package without a Home filter. On the physical TV the English and Hebrew trials passed 29 assertions each, including isolated profile selection, preset creation and rename, archiving and restoring a widget stack, extension update and rollback, manual routine execution and recovery. These are instrumented production storage APIs with a test action callback. They do not prove every dialog. The first lab attempt expected an analog widget instead of the Minimal preset’s date widget. A later attempt exposed non-durable profile selection on process exit. Fixed the fixture and committed profile selection synchronously. Inspected both capsule layouts. Lab key input did not conclusively move focus.

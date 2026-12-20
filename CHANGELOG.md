@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 3 · build 35 · 79819c4
+
+Scene editor, app returns, scoped banners, update rollback, validated prior configurations, and optional timed session lyrics. APK SHA-256 63CAC0B50EF3DBF15C14DB6B1BDF46C60367D8FDAF0D2BDBCBE293BA785E124E. The developer lab is a separate test-only package.
+
 ## Horizon developer preview 2 · build 34 · 334b76a
 
 Unified settings, widgets and routines in the Command Palette. Multi-word matching handles hyphens, accents and Hebrew vowel marks. Signed APK SHA-256 0BE6B59C941345A22EE5531D3870D4306ED3A6E9F698BC0F9C1865D77154BFE7.
