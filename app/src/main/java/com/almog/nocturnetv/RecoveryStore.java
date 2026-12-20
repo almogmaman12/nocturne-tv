@@ -10,6 +10,8 @@ import java.util.zip.CRC32;
 /** Device-local checkpoints. One component per restore, one preferences transaction per component. */
 final class RecoveryStore {
     private static final int KEEP = 5;
+    private static final int MAX_HISTORY_SIZE = 6_000_000;
+    private static final String HISTORY = "history", HISTORY_PREVIOUS = "history_previous";
     private final Context context;
     static final int ROUTINES = 3;
     private final String suffix;
@@ -65,7 +67,7 @@ final class RecoveryStore {
             if (kind == 1) {
                 HomeLayouts.Layout layout = HomeLayouts.Layout.read(item);
                 if (item.getJSONArray("modules").length() != layout.modules.size()) throw new JSONException("Modules");
-                for (String id : layout.modules) if (!layout.cells.get(id).encode().equals(item.getJSONObject("cells").getString(id)))
+                for (String id : layout.modules) if (layout.cells.get(id) == null || !layout.cells.get(id).encode().equals(item.getJSONObject("cells").getString(id)))
                     throw new JSONException("Cell");
             } else LucentThemes.filter(item);
         }
@@ -117,47 +119,145 @@ final class RecoveryStore {
         }
     }
 
-    private JSONArray rows() throws JSONException {
-        String raw = store.getString("history","[]");
-        if (raw.length()>6000000) throw new JSONException("Limit");
-        JSONArray rows = new JSONArray(raw);
-        if (rows.length()>KEEP) throw new JSONException("Count");
-        return rows;
+    static final class Inspection {
+        final List<Entry> checkpoints;
+        final Entry previous;
+        final boolean damagedHistory, readOnlyHistory, readOnlySettings, automatic, readOnlyAutomatic;
+
+        Inspection(List<Entry> checkpoints, Entry previous, boolean damagedHistory, boolean readOnlyHistory,
+                   boolean readOnlySettings, boolean automatic, boolean readOnlyAutomatic) {
+            this.checkpoints = checkpoints;
+            this.previous = previous;
+            this.damagedHistory = damagedHistory;
+            this.readOnlyHistory = readOnlyHistory;
+            this.readOnlySettings = readOnlySettings;
+            this.automatic = automatic;
+            this.readOnlyAutomatic = readOnlyAutomatic;
+        }
     }
 
-    List<Entry> list() throws JSONException {
+    private static JSONArray rows(Object stored) throws JSONException {
+        if (stored == null) return new JSONArray();
+        if (!(stored instanceof String) || ((String) stored).length() > MAX_HISTORY_SIZE)
+            throw new JSONException("Invalid recovery history");
+        try {
+            JSONTokener parser = new JSONTokener((String) stored);
+            Object value = parser.nextValue();
+            if (!(value instanceof JSONArray) || parser.nextClean() != 0 || ((JSONArray) value).length() > KEEP)
+                throw new JSONException("Invalid recovery history");
+            return (JSONArray) value;
+        } catch (StackOverflowError tooDeep) { throw new JSONException("History nesting"); }
+    }
+
+    private List<Entry> decode(JSONArray all) {
         List<Entry> result = new ArrayList<>();
-        JSONArray all = rows();
-        for (int i=0;i<all.length();i++) {
+        for (int i = 0; i < all.length(); i++) {
             try { result.add(new Entry(all.getJSONObject(i), suffix, profileSuffix)); }
-            catch (JSONException invalid) { result.add(null); }
+            catch (JSONException | StackOverflowError invalid) { result.add(null); }
         }
         return result;
     }
 
-    boolean automatic() { return store.getBoolean("daily",false); }
-    void automatic(boolean on) { if (inScope()) store.edit().putBoolean("daily",on).apply(); }
+    private JSONObject backupBody(long time, String reason) throws JSONException {
+        return new JSONObject().put("schema",1).put("time",time).put("reason",reason).put("scope",suffix);
+    }
+
+    private static JSONObject wrap(JSONObject data) throws JSONException {
+        String raw = data.toString();
+        return new JSONObject().put("body",raw).put("crc",checksum(raw));
+    }
+
+    private JSONArray previousHistory(Map<String, ?> stored) {
+        try { return rows(stored.get(HISTORY_PREVIOUS)); }
+        catch (JSONException invalid) { return new JSONArray(); }
+    }
+
+    private Entry previousComponents() throws JSONException {
+        JSONObject data = backupBody(0L,"previous");
+        for (int kind = 0; kind < KEYS.length; kind++) {
+            String old = validatedData(kind, previousKey(kind));
+            if (old != null && !old.equals(validatedData(kind, DATA_KEYS[kind]))) data.put(KEYS[kind],old);
+        }
+        return data.length() == 4 ? null : new Entry(wrap(data), suffix, profileSuffix);
+    }
+
+    Inspection inspect() throws JSONException {
+        synchronized (store) {
+            if (!inScope()) throw new JSONException("Inactive Space");
+            Map<String, ?> stored = store.getAll();
+            Object rawHistory = stored.get(HISTORY);
+            JSONArray history;
+            boolean damaged = false, protectedHistory = false;
+            try { history = rows(rawHistory); }
+            catch (JSONException invalid) {
+                damaged = true;
+                history = previousHistory(stored);
+                protectedHistory = !Profile.preserveUnreadable(store.edit(), stored, "history_unreadable", rawHistory);
+            }
+
+            Map<String, ?> settings = component(0).getAll();
+            Object primary = settings.get(DATA_KEYS[0]);
+            boolean protectedSettings = primary != null && !"".equals(primary)
+                    && validatedData(0, DATA_KEYS[0]) == null
+                    && (validatedData(0, previousKey(0)) == null || !Profile.preserveUnreadable(
+                            component(0).edit(), settings, "unreadable", primary));
+            Object daily = stored.get("daily"), lastDaily = stored.get("lastDaily");
+            return new Inspection(decode(history), previousComponents(), damaged, protectedHistory,
+                    protectedSettings, Boolean.TRUE.equals(daily),
+                    (daily != null && !(daily instanceof Boolean)) || (lastDaily != null && !(lastDaily instanceof Long)));
+        }
+    }
+
+    List<Entry> list() throws JSONException { return inspect().checkpoints; }
+
+    boolean automatic() { return Boolean.TRUE.equals(store.getAll().get("daily")); }
+
+    boolean automatic(boolean on) {
+        synchronized (store) {
+            if (!inScope()) return false;
+            Map<String, ?> stored = store.getAll();
+            Object daily = stored.get("daily"), lastDaily = stored.get("lastDaily");
+            if ((daily != null && !(daily instanceof Boolean)) || (lastDaily != null && !(lastDaily instanceof Long)))
+                return false;
+            store.edit().putBoolean("daily",on).apply();
+            return true;
+        }
+    }
 
     boolean save(String reason) throws JSONException {
-        synchronized(store) {
+        synchronized (store) {
             if (!inScope()) return false;
             long now = System.currentTimeMillis();
-            if ("daily".equals(reason) && (!automatic() || now - store.getLong("lastDaily",0) < 86400000L)) return false;
-            JSONObject data = new JSONObject().put("schema",1).put("time",now).put("reason",reason).put("scope",suffix);
-            for (int i=0;i<KEYS.length;i++) {
+            Map<String, ?> stored = store.getAll();
+            boolean daily = "daily".equals(reason);
+            if (daily) {
+                Object last = stored.get("lastDaily");
+                if (!Boolean.TRUE.equals(stored.get("daily")) || (last != null && !(last instanceof Long))
+                        || (last != null && now - (Long) last < 86400000L)) return false;
+            }
+            JSONObject data = backupBody(now, reason);
+            for (int i = 0; i < KEYS.length; i++) {
                 String raw = validatedData(i, DATA_KEYS[i]);
                 if (raw == null) raw = validatedData(i, previousKey(i));
                 if (raw != null) data.put(KEYS[i],raw);
             }
-            if (data.length()==4) return "before".equals(reason);
-            String raw = data.toString();
-            JSONArray previous = rows();
-            JSONArray next = new JSONArray().put(new JSONObject().put("body",raw).put("crc",checksum(raw)));
-            for (int i=0;i<Math.min(previous.length(),KEEP-1);i++) next.put(previous.get(i));
+            if (data.length() == 4) return "before".equals(reason);
+
+            SharedPreferences.Editor edit = store.edit();
+            Object old = stored.get(HISTORY);
+            JSONArray previous;
+            try { previous = rows(old); }
+            catch (JSONException damaged) {
+                if (daily || !Profile.preserveUnreadable(edit, stored, "history_unreadable", old)) return false;
+                previous = previousHistory(stored);
+            }
+            JSONObject row = wrap(data);
+            JSONArray next = new JSONArray().put(row);
+            for (int i = 0; i < Math.min(previous.length(),KEEP-1); i++) next.put(previous.get(i));
             String encoded = next.toString();
-            if (encoded.length()>6000000) return false;
-            SharedPreferences.Editor edit = store.edit().putString("history",encoded);
-            if ("daily".equals(reason)) edit.putLong("lastDaily",now);
+            if (encoded.length() > MAX_HISTORY_SIZE || !inScope()) return false;
+            edit.putString(HISTORY, encoded).putString(HISTORY_PREVIOUS, new JSONArray().put(row).toString());
+            if (daily) edit.putLong("lastDaily",now);
             return edit.commit();
         }
     }
@@ -166,7 +266,7 @@ final class RecoveryStore {
         try {
             String raw = component(kind).getString(key,"");
             return raw.isEmpty() ? null : validate(kind,raw).toString();
-        } catch (JSONException | ClassCastException invalid) { return null; }
+        } catch (JSONException | ClassCastException | StackOverflowError invalid) { return null; }
     }
 
     boolean restore(Entry entry,int kind) throws JSONException {
@@ -175,31 +275,21 @@ final class RecoveryStore {
                     || !suffix.equals(entry.suffix) || !profileSuffix.equals(entry.profileSuffix)) return false;
             String raw = entry.data.getString(KEYS[kind]);
             raw = kind == ROUTINES ? RoutineEngine.checkpoint(raw,true).toString() : validate(kind,raw).toString();
-            if (!save("before") || !inScope()) return false;
             SharedPreferences target = component(kind);
-            String old;
-            try { old = target.getString(DATA_KEYS[kind],""); }
-            catch (ClassCastException invalid) { return false; }
-            SharedPreferences.Editor edit = target.edit();
-            if (!old.isEmpty()) {
-                try {
-                    validate(kind,old);
-                    edit.putString(previousKey(kind),old);
-                } catch (JSONException invalid) {
-                    boolean preserved = false;
-                    for (int i = 0; i < 4; i++) {
-                        String key = i == 0 ? "unreadable" : "unreadable_" + i;
-                        if (!target.contains(key)) {
-                            edit.putString(key,old);
-                            preserved = true;
-                            break;
-                        }
-                        if (old.equals(target.getAll().get(key))) { preserved = true; break; }
-                    }
-                    if (!preserved) return false;
+            synchronized (target) {
+                Map<String, ?> values = target.getAll();
+                String key = DATA_KEYS[kind];
+                Object old = values.get(key);
+                SharedPreferences.Editor edit = target.edit();
+                if (old != null && !"".equals(old)) {
+                    String readable = validatedData(kind, key);
+                    if (readable == null) {
+                        if (!Profile.preserveUnreadable(edit, values, "unreadable", old)) return false;
+                    } else edit.putString(previousKey(kind), (String) old);
                 }
+                if (!save("before") || !inScope()) return false;
+                return edit.putString(key,raw).commit();
             }
-            return inScope() && edit.putString(DATA_KEYS[kind],raw).commit();
         }
     }
 }

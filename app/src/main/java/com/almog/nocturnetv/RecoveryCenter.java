@@ -36,35 +36,76 @@ final class RecoveryCenter {
     void show() {
         worker.execute(() -> {
             try {
-                List<RecoveryStore.Entry> entries = store.list();
-                boolean enabled = store.automatic();
-                activity.runOnUiThread(() -> {
-                    if (activity.isDestroyed() || activity.isFinishing()) return;
-                    List<String> labels = new ArrayList<>();
-                    List<Runnable> actions = new ArrayList<>();
-                    labels.add(t("Save checkpoint · last five kept","שמירת נקודת שחזור · חמש האחרונות נשמרות"));
-                    actions.add(() -> change(null,0));
-                    labels.add(t("Daily on launch","גיבוי יומי בפתיחה") + "   ·   " +
-                            (enabled ? t("On","פעיל") : t("Off","כבוי")));
-                    actions.add(() -> {store.automatic(!enabled); show();});
-                    DateFormat fmt = DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT,
-                            he ? Locale.forLanguageTag("he-IL") : Locale.ENGLISH);
-                    int corrupt = 0;
-                    for (RecoveryStore.Entry entry : entries) {
-                        if (entry == null) { corrupt++; continue; }
-                        String source = "before".equals(entry.reason) ? t("Before restore","לפני שחזור")
-                                : "daily".equals(entry.reason) ? t("Automatic","אוטומטי") : t("Manual","ידני");
-                        labels.add(source + "   ·   " + fmt.format(new Date(entry.time)));
-                        actions.add(() -> preview(entry));
-                    }
-                    present(t("Recovery Center","מרכז שחזור") + "  ·  " + new LocalSpaces(activity).current(),labels,actions);
-                    if (corrupt>0) Toast.makeText(activity,t("Damaged checkpoints skipped","נקודות שחזור פגומות הוסתרו"),Toast.LENGTH_LONG).show();
-                });
+                RecoveryStore.Inspection state = store.inspect();
+                activity.runOnUiThread(() -> present(state));
             } catch (Exception failure) { activity.runOnUiThread(() -> report(false)); }
         });
     }
 
-    private void preview(RecoveryStore.Entry entry) {
+    private void present(RecoveryStore.Inspection state) {
+        if (activity.isDestroyed() || activity.isFinishing()) return;
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (!state.readOnlyHistory) {
+            labels.add(t("Save checkpoint · last five kept","שמירת נקודת שחזור · חמש האחרונות נשמרות"));
+            actions.add(() -> change(null, 0));
+        }
+        if (!state.readOnlyAutomatic) {
+            labels.add(t("Daily on launch","גיבוי יומי בפתיחה") + "   ·   " +
+                    (state.automatic ? t("On","פעיל") : t("Off","כבוי")));
+            actions.add(() -> {
+                if (!store.automatic(!state.automatic)) report(false);
+                show();
+            });
+        }
+        if (state.previous != null) {
+            labels.add(t("Previous known-good configuration","תצורה קודמת תקינה"));
+            actions.add(() -> preview(state.previous, state.readOnlyHistory));
+        }
+
+        DateFormat fmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT,
+                he ? Locale.forLanguageTag("he-IL") : Locale.ENGLISH);
+        int corrupt = 0;
+        for (RecoveryStore.Entry entry : state.checkpoints) {
+            if (entry == null) { corrupt++; continue; }
+            String source = state.damagedHistory ? t("Recovered checkpoint","נקודת שחזור שנמצאה בגיבוי")
+                    : "before".equals(entry.reason) ? t("Before restore","לפני שחזור")
+                    : "daily".equals(entry.reason) ? t("Automatic","אוטומטי") : t("Manual","ידני");
+            labels.add(source + "   ·   " + fmt.format(new Date(entry.time)));
+            actions.add(() -> preview(entry, state.readOnlyHistory));
+        }
+        if (state.readOnlySettings) {
+            labels.add(t("Settings are read-only","ההגדרות זמינות לקריאה בלבד"));
+            actions.add(() -> notice(t("Temporary settings","הגדרות זמניות"),
+                    t("The original settings are unreadable and have been kept. Changes may last only for this session. A readable checkpoint can repair the settings if the damaged data can be stored separately.",
+                            "ההגדרות המקוריות אינן ניתנות לקריאה ונשמרו ללא שינוי. ייתכן ששינויים יישמרו רק בהפעלה הנוכחית. אפשר לשחזר מנקודה תקינה אם ניתן לשמור בנפרד את הנתונים הפגומים.")));
+        }
+        if (state.damagedHistory || corrupt > 0) {
+            labels.add(t("Checkpoint history needs attention","בעיה בהיסטוריית נקודות השחזור"));
+            actions.add(() -> notice(t("Damaged checkpoint history","היסטוריית נקודות שחזור פגומה"),
+                    state.readOnlyHistory
+                            ? t("The original history could not be kept separately. Checkpoint previews are available. Restore and Save need a writable history.",
+                                    "לא ניתן לשמור את ההיסטוריה המקורית בנפרד. אפשר לצפות בנקודות שחזור. שמירה ושחזור דורשים היסטוריה שניתנת לכתיבה.")
+                            : t("Only readable checkpoints are shown. Saving a checkpoint keeps unreadable history separately when the index needs repair.",
+                                    "מוצגות רק נקודות שחזור תקינות. אם נדרש תיקון של האינדקס, שמירת נקודת שחזור שומרת בנפרד את ההיסטוריה הפגומה.")));
+        }
+        if (state.readOnlyAutomatic) {
+            labels.add(t("Daily checkpoints paused","גיבוי יומי מושהה"));
+            actions.add(() -> notice(t("Daily checkpoints paused","גיבוי יומי מושהה"),
+                    t("The daily schedule is unreadable. Its original value has been kept.",
+                            "ההגדרה היומית אינה ניתנת לקריאה. הערך המקורי נשמר ללא שינוי.")));
+        }
+        present(t("Recovery Center","מרכז שחזור") + "  ·  " + new LocalSpaces(activity).current(), labels, actions);
+    }
+
+    private void notice(String title, String message) {
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(title).setMessage(message).setNegativeButton(t("Back","חזרה"),(d,k) -> show()).show();
+        dialog.setOnCancelListener(d -> show());
+        style.accept(dialog);
+    }
+
+    private void preview(RecoveryStore.Entry entry, boolean readOnly) {
         String[] kinds = {
                 t("Settings and folders","הגדרות ותיקיות"),
                 t("Layouts and widgets","פריסות ורכיבים"),
@@ -81,15 +122,19 @@ final class RecoveryCenter {
                 details = details(entry, kind);
             } catch (Exception invalid) { report(false); return; }
             actions.add(() -> {
-                AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(kinds[kind])
-                    .setMessage(details)
-                    .setNegativeButton(t("Cancel","ביטול"),null)
-                    .setPositiveButton(t("Restore","שחזור"),(d,k)->change(entry,kind)).show();
+                AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle(kinds[kind])
+                        .setMessage(details)
+                        .setNegativeButton(t("Back","חזרה"), (d,k) -> preview(entry, readOnly));
+                if (!readOnly) builder.setPositiveButton(t("Restore","שחזור"),(d,k) -> change(entry,kind));
+                AlertDialog dialog = builder.show();
+                dialog.setOnCancelListener(d -> preview(entry, readOnly));
                 style.accept(dialog);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
             });
         }
-        present(t("Choose one component to restore","בחרו רכיב לשחזור"),labels,actions);
+        labels.add(t("Back to checkpoints","חזרה לנקודות השחזור"));
+        actions.add(this::show);
+        present(t("Choose one component to review","בחרו רכיב לבדיקה"), labels, actions);
     }
 
     private String details(RecoveryStore.Entry entry, int kind) throws org.json.JSONException {
@@ -126,8 +171,13 @@ final class RecoveryCenter {
             activity.runOnUiThread(() -> {
                 if (activity.isDestroyed() || activity.isFinishing()) return;
                 progress.dismiss();
-                if (entry!=null && ok) activity.recreate();
-                else { report(ok); if (ok) show(); }
+                if (entry != null && ok) {
+                    Toast.makeText(activity, t("Component restored","הרכיב שוחזר"), Toast.LENGTH_SHORT).show();
+                    activity.recreate();
+                } else {
+                    report(ok);
+                    show();
+                }
             });
         });
     }

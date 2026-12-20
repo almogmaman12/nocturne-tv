@@ -74,6 +74,97 @@ public final class RecoveryFixtures {
         check(!store.save("manual"));
         check(!store.restore(entry,3));
         check(!new RecoveryStore(c).restore(entry,3));
+        previousKnownGood();
+        corruptHistory();
+        protectedProfile();
         System.out.println("Recovery checks passed: " + checks);
+    }
+
+    private static void previousKnownGood() throws Exception {
+        Context c = new Context();
+        Profile profile = new Profile(c);
+        profile.set("theme", "mint");
+        profile.set("theme", "amber");
+        profile.set("theme", "amber");
+        HomeLayouts library = new HomeLayouts(c);
+        check(library.save("Original layout", new HomeLayouts.Layout(), false));
+        check(library.save("Next layout", new HomeLayouts.Layout(), false));
+        LucentThemes themes = new LucentThemes(c);
+        check(themes.save("Mint", new JSONObject().put("theme", "mint")));
+        check(themes.save("Amber", new JSONObject().put("theme", "amber")));
+
+        RecoveryStore store = new RecoveryStore(c);
+        RecoveryStore.Entry previous = store.inspect().previous;
+        check(previous != null && previous.has(0) && previous.has(1) && previous.has(2) && !previous.has(3));
+        check(previous.activeLayout().equals("Original layout"));
+        check(previous.names(2).size() == 1 && previous.names(2).contains("Mint"));
+        check(store.restore(previous, 0));
+        check(new Profile(c).get("theme","").equals("mint"));
+        check(new HomeLayouts(c).activeName().equals("Next layout"));
+        check(store.restore(store.list().get(0), 0));
+        check(new Profile(c).get("theme","").equals("amber"));
+    }
+
+    private static void corruptHistory() throws Exception {
+        Context c = new Context();
+        Profile profile = new Profile(c);
+        profile.set("theme", "mint");
+        RecoveryStore store = new RecoveryStore(c);
+        check(store.save("manual"));
+        check(store.automatic(true));
+        SharedPreferences backups = c.getSharedPreferences("nocturne_backups",0);
+        backups.edit().putString("history", "truncated").apply();
+        RecoveryStore.Inspection state = store.inspect();
+        check(state.damagedHistory && !state.readOnlyHistory);
+        check(state.checkpoints.size() == 1 && state.checkpoints.get(0).has(0));
+        check(!store.save("daily"));
+        check(backups.getString("history","").equals("truncated"));
+        profile.set("theme","ice");
+        check(store.restore(state.checkpoints.get(0), 0));
+        check(new Profile(c).get("theme","").equals("mint"));
+        check(backups.getString("history_unreadable","").equals("truncated"));
+        check(!store.inspect().damagedHistory && store.list().size() == 2);
+
+        backups.edit().putInt("history", 42).putInt("daily", 1).apply();
+        state = store.inspect();
+        check(state.damagedHistory && state.readOnlyHistory && state.readOnlyAutomatic);
+        check(state.checkpoints.size() == 1);
+        check(!store.save("manual") && !store.automatic(false));
+        check(!store.restore(state.checkpoints.get(0),0));
+        check(backups.getInt("history",0) == 42 && backups.getInt("daily",0) == 1);
+
+        backups.edit().putString("history","also truncated").putString("history_unreadable_1","older 1")
+                .putString("history_unreadable_2","older 2").putString("history_unreadable_3","older 3").apply();
+        check(store.inspect().readOnlyHistory && !store.save("manual"));
+        check(backups.getString("history","").equals("also truncated"));
+    }
+
+    private static void protectedProfile() throws Exception {
+        Context c = new Context();
+        RecoveryStore store = new RecoveryStore(c);
+        SharedPreferences ui = c.getSharedPreferences("nocturne_ui", 0);
+        ui.edit().putString("profile","broken primary").putString("last_good","broken backup").apply();
+        Profile fallback = new Profile(c);
+        check(fallback.readOnly() && store.inspect().readOnlySettings);
+        fallback.set("theme", "amber");
+        check(fallback.get("theme","").equals("amber"));
+        check(ui.getString("profile","").equals("broken primary"));
+        check(ui.getString("last_good","").equals("broken backup"));
+
+        ui.edit().putString("last_good", new JSONObject().put("version", 2).put("theme","mint").toString())
+                .putString("unreadable","older").putString("unreadable_1","older 1")
+                .putString("unreadable_2","older 2").putString("unreadable_3","older 3").apply();
+        fallback = new Profile(c);
+        check(fallback.readOnly() && fallback.get("theme","").equals("mint"));
+        check(store.inspect().readOnlySettings);
+        RecoveryStore.Entry previous = store.inspect().previous;
+        check(previous != null && previous.has(0) && !store.restore(previous, 0));
+        check(ui.getString("profile","").equals("broken primary"));
+
+        ui.edit().remove("unreadable_2").apply();
+        check(store.restore(previous, 0));
+        check(ui.getString("unreadable_2","").equals("broken primary"));
+        check(!new Profile(c).readOnly());
+        check(new Profile(c).get("theme","").equals("mint"));
     }
 }

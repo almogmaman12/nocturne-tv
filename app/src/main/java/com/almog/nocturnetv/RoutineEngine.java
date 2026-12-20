@@ -6,6 +6,10 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Collections;
 import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -14,13 +18,30 @@ import org.json.JSONObject;
 /** Profile-local rule definitions and bounded execution history. Call on the UI thread. */
 final class RoutineEngine {
     static final int MAX_RULES = 16;
+    static final int MAX_STEPS = 4;
+    static final int MAX_PRIORITY = 2;
     static final int EVERY_DAY = 127;
     private static final int MAX_HISTORY = 24;
     private static final int MAX_JSON = 48_000;
     private static final String KEY = "rules_v1";
     enum Action { LAYOUT, THEME, WALLPAPER, SPACE, AMBIENT }
-    enum Result { NONE, APPLIED, FAILED, BLOCKED, INTERRUPTED }
+    enum Result { NONE, APPLIED, FAILED, BLOCKED, INTERRUPTED, PARTIAL, CONFLICT }
     interface Applier { boolean apply(Action action, String value); }
+
+    static final class Step {
+        final Action action;
+        final String value;
+
+        Step(Action action, String value) {
+            this.action = action;
+            this.value = value;
+        }
+
+        boolean valid() {
+            return action != null && text(value,100)
+                    && (action != Action.SPACE || value.matches("0|[1-9][0-9]{0,5}"));
+        }
+    }
 
     static final class Snapshot {
         final ZonedDateTime now;
@@ -52,7 +73,35 @@ final class RoutineEngine {
         int playback, network; // 0 is any, 1 is required, 2 is excluded.
         Action action = Action.LAYOUT;
         String value = "";
+        final List<Step> additionalSteps = new ArrayList<>();
+        int priority;
+        String returnedFrom = "";
         private LocalDate lastRun;
+
+        List<Step> steps() {
+            List<Step> all = new ArrayList<>(1 + additionalSteps.size());
+            all.add(new Step(action,value));
+            all.addAll(additionalSteps);
+            return all;
+        }
+
+        void setSteps(List<Step> steps) {
+            Step first = steps.get(0);
+            action = first.action;
+            value = first.value;
+            additionalSteps.clear();
+            additionalSteps.addAll(steps.subList(1,steps.size()));
+        }
+
+        private EnumSet<Action> destinations() {
+            EnumSet<Action> writes = EnumSet.noneOf(Action.class);
+            for (Step step : steps()) {
+                if (step.action == Action.SPACE) return EnumSet.allOf(Action.class);
+                writes.add(step.action);
+                if (step.action == Action.THEME) writes.addAll(EnumSet.of(Action.WALLPAPER,Action.AMBIENT));
+            }
+            return writes;
+        }
 
         Rule() { this(UUID.randomUUID().toString()); }
         private Rule(String id) { this.id = id; }
@@ -95,11 +144,18 @@ final class RoutineEngine {
         }
 
         private JSONObject encode() throws JSONException {
-            return new JSONObject().put("id", id).put("name", name).put("enabled", enabled)
+            JSONArray extra = new JSONArray();
+            for (Step step : additionalSteps)
+                extra.put(new JSONObject().put("action",step.action.name()).put("value",step.value));
+            JSONObject encoded = new JSONObject().put("id", id).put("name", name).put("enabled", enabled)
                     .put("manual", manual).put("days", days).put("start", start).put("end", end)
                     .put("space", spaceId).put("playback", playback).put("network", network)
                     .put("action", action.name()).put("value", value)
                     .put("lastRun", lastRun == null ? "" : lastRun.toString());
+            if (extra.length() > 0) encoded.put("additionalSteps",extra);
+            if (priority != 0) encoded.put("priority",priority);
+            if (!returnedFrom.isEmpty()) encoded.put("returnedFrom",returnedFrom);
+            return encoded;
         }
 
         private static Rule decode(JSONObject json) throws JSONException {
@@ -115,6 +171,16 @@ final class RoutineEngine {
             rule.network = json.getInt("network");
             rule.action = Action.valueOf(json.getString("action"));
             rule.value = json.getString("value");
+            if (json.has("priority")) rule.priority = json.getInt("priority");
+            if (json.has("returnedFrom")) rule.returnedFrom = json.getString("returnedFrom");
+            if (json.has("additionalSteps")) {
+                JSONArray extra = json.getJSONArray("additionalSteps");
+                if (extra.length() >= MAX_STEPS) throw new JSONException("Too many scene actions");
+                for (int i = 0; i < extra.length(); i++) {
+                    JSONObject step = extra.getJSONObject(i);
+                    rule.additionalSteps.add(new Step(Action.valueOf(step.getString("action")),step.getString("value")));
+                }
+            }
             String date = json.getString("lastRun");
             if (!date.isEmpty()) rule.lastRun = LocalDate.parse(date);
             if (!rule.valid()) throw new JSONException("Invalid routine");
@@ -122,10 +188,17 @@ final class RoutineEngine {
         }
 
         private boolean valid() {
-            if (!id.matches("[0-9a-f-]{36}") || !text(name, 42) || !text(value, 100)
+            if (!id.matches("[0-9a-f-]{36}") || !text(name, 42)
                     || days < 1 || days > EVERY_DAY || spaceId < -1 || spaceId > 1_000_000
-                    || playback < 0 || playback > 2 || network < 0 || network > 2 || action == null
-                    || (action == Action.SPACE && !value.matches("0|[1-9][0-9]{0,5}"))) return false;
+                    || playback < 0 || playback > 2 || network < 0 || network > 2
+                    || priority < 0 || priority > MAX_PRIORITY || additionalSteps.size() >= MAX_STEPS
+                    || returnedFrom == null || (!returnedFrom.isEmpty()
+                        && (manual || !returnedFrom.matches("[A-Za-z0-9_.]{1,255}")))) return false;
+            EnumSet<Action> actions = EnumSet.noneOf(Action.class);
+            for (Step step : steps()) {
+                if (step == null || !step.valid() || !actions.add(step.action)) return false;
+            }
+            if (actions.size() > 1 && actions.contains(Action.SPACE)) return false;
             return (start == -1 && end == -1)
                     || (start >= 0 && end >= 0 && start < 1440 && end < 1440 && start != end);
         }
@@ -137,6 +210,7 @@ final class RoutineEngine {
         final ZonedDateTime time;
         final boolean manual;
         Result result;
+        int total = 1, applied;
 
         Event(String name, Action action, ZonedDateTime time, boolean manual, Result result) {
             this.name = name;
@@ -148,15 +222,20 @@ final class RoutineEngine {
 
         private JSONObject encode() throws JSONException {
             return new JSONObject().put("name", name).put("action", action.name())
-                    .put("time", time.toString()).put("manual", manual).put("result", result.name());
+                    .put("time", time.toString()).put("manual", manual).put("result", result.name()).put("total",total).put("applied",applied);
         }
 
         private static Event decode(JSONObject json) throws JSONException {
             String name = json.getString("name");
             if (!text(name, 42)) throw new JSONException("Invalid history");
-            return new Event(name, Action.valueOf(json.getString("action")),
+            Event event = new Event(name, Action.valueOf(json.getString("action")),
                     ZonedDateTime.parse(json.getString("time")), json.getBoolean("manual"),
                     Result.valueOf(json.getString("result")));
+            event.total = json.has("total") ? json.getInt("total") : 1;
+            event.applied = json.has("applied") ? json.getInt("applied") : event.result == Result.APPLIED ? 1 : 0;
+            if (event.total < 1 || event.total > MAX_STEPS || event.applied < 0 || event.applied > event.total)
+                throw new JSONException("Invalid history count");
+            return event;
         }
     }
 
@@ -176,7 +255,8 @@ final class RoutineEngine {
             if (saved.isEmpty()) return;
             if (saved.length() > MAX_JSON) throw new JSONException("Routine data exceeds limit");
             JSONObject root = new JSONObject(saved);
-            if (root.getInt("schema") != 1) throw new JSONException("Unsupported routine version");
+            int schema = root.getInt("schema");
+            if (schema != 1 && schema != 2) throw new JSONException("Unsupported routine version");
             JSONArray savedRules = root.getJSONArray("rules"), events = root.getJSONArray("history");
             if (savedRules.length() > MAX_RULES || events.length() > MAX_HISTORY) throw new JSONException("Limit");
             for (int i = 0; i < savedRules.length(); i++) {
@@ -197,7 +277,8 @@ final class RoutineEngine {
         try {
             JSONObject root = new JSONObject(raw);
             JSONArray saved = root.getJSONArray("rules");
-            if (root.getInt("schema") != 1 || saved.length() > MAX_RULES
+            int schema = root.getInt("schema");
+            if ((schema != 1 && schema != 2) || saved.length() > MAX_RULES
                     || root.getJSONArray("history").length() > MAX_HISTORY) throw new JSONException("Invalid routine store");
             java.util.Set<String> ids = new java.util.HashSet<>();
             JSONArray clean = new JSONArray();
@@ -210,7 +291,7 @@ final class RoutineEngine {
                 }
                 clean.put(rule.encode());
             }
-            JSONObject snapshot = new JSONObject().put("schema",1).put("rules",clean).put("history",new JSONArray());
+            JSONObject snapshot = new JSONObject().put("schema",2).put("rules",clean).put("history",new JSONArray());
             if (snapshot.toString().length() > MAX_JSON) throw new JSONException("Routine checkpoint exceeds limit");
             return snapshot;
         } catch (RuntimeException invalid) { throw new JSONException("Unreadable routine"); }
@@ -240,7 +321,7 @@ final class RoutineEngine {
         Rule old = index < 0 ? null : rules.get(index);
         rule.lastRun = old == null ? null : old.lastRun;
         if (old == null) rules.add(rule); else rules.set(index, rule);
-        if (persist()) return true;
+        if (persist(true)) return true;
         if (old == null) rules.remove(rules.size() - 1); else rules.set(index, old);
         return false;
     }
@@ -250,7 +331,7 @@ final class RoutineEngine {
         int i = index(id);
         if (i < 0) return false;
         Rule old = rules.remove(i);
-        if (persist()) return true;
+        if (persist(true)) return true;
         rules.add(i, old);
         return false;
     }
@@ -265,49 +346,115 @@ final class RoutineEngine {
     }
 
     Result evaluate(Snapshot snapshot, Applier applier) {
-        if (!available() || running) return Result.BLOCKED;
-        for (Rule rule : rules) {
-            if (rule.manual || !rule.enabled) continue;
-            LocalDate matched = rule.matchingDate(snapshot);
-            if (matched != null && (rule.lastRun == null || matched.isAfter(rule.lastRun))) {
-                return execute(rule, snapshot, matched, false, applier);
-            }
+        return evaluate(snapshot,applier,(action,value) -> true);
+    }
+
+    Result evaluate(Snapshot snapshot, Applier applier, Applier canApply) {
+        return evaluateTrigger("",snapshot,applier,canApply);
+    }
+
+    Result evaluateReturn(String appId, Snapshot snapshot, Applier applier, Applier canApply) {
+        if (appId == null || appId.isEmpty()) return Result.NONE;
+        Result latest = Result.NONE;
+        for (int i = 0; i < MAX_RULES; i++) {
+            Result next = evaluateTrigger(appId,snapshot,applier,canApply);
+            if (next == Result.NONE || next == Result.BLOCKED) return latest == Result.NONE ? next : latest;
+            latest = next;
         }
-        return Result.NONE;
+        return latest;
+    }
+
+    private Result evaluateTrigger(String appId, Snapshot snapshot, Applier applier, Applier canApply) {
+        if (!available() || running) return Result.BLOCKED;
+        Map<Rule,LocalDate> ready = new LinkedHashMap<>();
+        Rule selected = null;
+        for (Rule rule : rules) {
+            if (rule.manual || !rule.enabled || !rule.returnedFrom.equals(appId)) continue;
+            LocalDate matched = rule.matchingDate(snapshot);
+            if (matched == null || (rule.lastRun != null && !matched.isAfter(rule.lastRun))) continue;
+            ready.put(rule,matched);
+            if (selected == null || rule.priority > selected.priority) selected = rule;
+        }
+        if (selected == null) return Result.NONE;
+        return execute(selected,snapshot,ready.get(selected),false,applier,canApply,ready);
     }
 
     Result run(String id, Snapshot snapshot, Applier applier) {
+        return run(id,snapshot,applier,(action,value) -> true);
+    }
+
+    Result run(String id, Snapshot snapshot, Applier applier, Applier canApply) {
         if (!available() || running) return Result.BLOCKED;
         int i = index(id);
         if (i < 0) return Result.BLOCKED;
         Rule rule = rules.get(i);
         if (!rule.enabled || !rule.matchesContext(snapshot)) return Result.BLOCKED;
-        return execute(rule, snapshot, null, true, applier);
+        return execute(rule,snapshot,null,true,applier,canApply,Collections.emptyMap());
     }
 
-    private Result execute(Rule rule, Snapshot snapshot, LocalDate matched, boolean manual, Applier applier) {
-        LocalDate previousDate = rule.lastRun;
-        if (!manual) rule.lastRun = matched;
-        Event event = new Event(rule.name, rule.action, snapshot.now, manual, Result.INTERRUPTED);
-        history.add(0, event);
-        Event oldest = history.size() > MAX_HISTORY ? history.remove(MAX_HISTORY) : null;
-        // Persist consumption before calling the host. Relaunching after a Space switch cannot double-run.
-        if (!persist()) {
-            rule.lastRun = previousDate;
-            history.remove(0);
-            if (oldest != null) history.add(oldest);
-            return Result.BLOCKED;
-        }
+    private Result execute(Rule rule, Snapshot snapshot, LocalDate matched, boolean manual,
+                           Applier applier, Applier canApply, Map<Rule,LocalDate> eligible) {
         running = true;
         try {
-            event.result = applier.apply(rule.action, rule.value) ? Result.APPLIED : Result.FAILED;
-        } catch (RuntimeException failed) {
-            event.result = Result.FAILED;
+            List<Step> steps = rule.steps();
+            boolean accessible = preflight(steps,canApply);
+            Map<Rule,LocalDate> previousDates = new LinkedHashMap<>();
+            List<Event> previousHistory = new ArrayList<>(history);
+            if (!manual) consume(rule,matched,previousDates);
+            if (accessible && !manual) {
+                EnumSet<Action> destinations = rule.destinations();
+                for (Map.Entry<Rule,LocalDate> candidate : eligible.entrySet()) {
+                    Rule other = candidate.getKey();
+                    if (other == rule || Collections.disjoint(destinations,other.destinations())) continue;
+                    consume(other,candidate.getValue(),previousDates);
+                    addEvent(other,snapshot,false,Result.CONFLICT);
+                }
+            }
+            Event event = addEvent(rule,snapshot,manual,accessible ? Result.INTERRUPTED : Result.FAILED);
+            // Persist decisions before calling the host so recreation cannot double-run a scene.
+            if (!persist()) {
+                for (Map.Entry<Rule,LocalDate> previous : previousDates.entrySet()) {
+                    previous.getKey().lastRun = previous.getValue();
+                }
+                history.clear();
+                history.addAll(previousHistory);
+                return Result.BLOCKED;
+            }
+            if (!accessible) return event.result;
+            for (Step step : steps) {
+                try {
+                    if (!available() || !applier.apply(step.action,step.value)) break;
+                    event.applied++;
+                    if (event.applied < event.total && !persist()) break;
+                } catch (RuntimeException failed) { break; }
+            }
+            event.result = event.applied == event.total ? Result.APPLIED
+                    : event.applied > 0 ? Result.PARTIAL : Result.FAILED;
+            persist();
+            return event.result;
         } finally {
             running = false;
         }
-        persist();
-        return event.result;
+    }
+
+    private static boolean preflight(List<Step> steps, Applier canApply) {
+        try {
+            for (Step step : steps) if (!canApply.apply(step.action,step.value)) return false;
+            return true;
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
+    private static void consume(Rule rule, LocalDate date, Map<Rule,LocalDate> oldDates) {
+        oldDates.put(rule,rule.lastRun);
+        rule.lastRun = date;
+    }
+
+    private Event addEvent(Rule rule, Snapshot snapshot, boolean manual, Result result) {
+        Event event = new Event(rule.name,rule.action,snapshot.now,manual,result);
+        event.total = rule.steps().size();
+        history.add(0,event);
+        if (history.size() > MAX_HISTORY) history.remove(MAX_HISTORY);
+        return event;
     }
 
     private int index(String id) {
@@ -315,13 +462,21 @@ final class RoutineEngine {
         return -1;
     }
 
-    private boolean persist() {
+    private boolean persist() { return persist(false); }
+
+    private boolean persist(boolean editing) {
         try {
             JSONArray encoded = new JSONArray(), events = new JSONArray();
             for (Rule rule : rules) encoded.put(rule.encode());
             for (Event event : history) events.put(event.encode());
-            String json = new JSONObject().put("schema", 1).put("rules", encoded).put("history", events).toString();
-            return json.length() <= MAX_JSON && prefs.edit().putString(KEY, json).commit();
+            String json = new JSONObject().put("schema", 2).put("rules", encoded).put("history", events).toString();
+            if (json.length() > MAX_JSON) return false;
+            SharedPreferences.Editor editor = prefs.edit().putString(KEY,json);
+            if (editing && prefs.contains(KEY)) {
+                String previous = checkpoint(prefs.getString(KEY,""),false).toString();
+                editor.putString("previous",previous);
+            }
+            return editor.commit();
         } catch (JSONException | RuntimeException failure) { return false; }
     }
 

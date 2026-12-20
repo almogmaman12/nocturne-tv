@@ -15,7 +15,87 @@ public final class RoutineFixtures {
         return new RoutineEngine.Snapshot(ZonedDateTime.parse(date + "+02:00"), space, playing, network);
     }
 
-    public static void main(String[] args) {
+    private static RoutineEngine.Rule rule(String name, RoutineEngine.Action action, String target) {
+        RoutineEngine.Rule rule = new RoutineEngine.Rule();
+        rule.name = name;
+        rule.enabled = true;
+        rule.action = action;
+        rule.value = target;
+        return rule;
+    }
+
+    private static void scenes() throws Exception {
+        Context c = new Context();
+        RoutineEngine engine = new RoutineEngine(c);
+        RoutineEngine.Rule schedule = rule("Dusk",RoutineEngine.Action.WALLPAPER,"dusk");
+        schedule.manual = false;
+        check(engine.save(schedule));
+        RoutineEngine.Rule scene = rule("Cinema",RoutineEngine.Action.THEME,"Indigo");
+        scene.additionalSteps.add(new RoutineEngine.Step(RoutineEngine.Action.WALLPAPER,"tideline"));
+        scene.additionalSteps.add(new RoutineEngine.Step(RoutineEngine.Action.AMBIENT,"black"));
+        scene.priority = 2;
+        scene.manual = false;
+        check(engine.save(scene));
+        RoutineEngine.Snapshot state = at("2026-12-20T20:00",0,false,true);
+        java.util.List<String> applied = new java.util.ArrayList<>();
+        RoutineEngine.Applier collect = (a,v) -> applied.add(v);
+        check(engine.evaluate(state,collect,(a,v) -> true) == RoutineEngine.Result.APPLIED);
+        check(applied.equals(java.util.Arrays.asList("Indigo","tideline","black")));
+        check(engine.history().get(1).result == RoutineEngine.Result.CONFLICT);
+        String raw = c.getSharedPreferences("lucent_routines",0).getString("rules_v1","");
+        check(new org.json.JSONObject(raw).getInt("schema") == 2);
+        check(!RoutineEngine.checkpoint(raw,true).getJSONArray("rules").getJSONObject(1).getBoolean("enabled"));
+        check(RoutineEngine.checkpoint(raw,true).getJSONArray("rules").getJSONObject(1).getJSONArray("additionalSteps").length() == 2);
+        engine = new RoutineEngine(c);
+        check(engine.evaluate(state,collect) == RoutineEngine.Result.NONE);
+        check(engine.rules().get(1).priority == 2);
+        check(engine.history().get(0).applied == 3);
+        applied.clear();
+        check(engine.run(scene.id,state,collect,(a,v) -> a != RoutineEngine.Action.AMBIENT) == RoutineEngine.Result.FAILED);
+        check(applied.isEmpty());
+        check(engine.run(scene.id,state,(a,v) -> a == RoutineEngine.Action.THEME) == RoutineEngine.Result.PARTIAL);
+        check(engine.history().get(0).applied == 1 && engine.history().get(0).total == 3);
+        scene.additionalSteps.add(new RoutineEngine.Step(RoutineEngine.Action.SPACE,"2"));
+        check(!engine.save(scene));
+        scene.additionalSteps.set(2,new RoutineEngine.Step(RoutineEngine.Action.THEME,"Other"));
+        check(!engine.save(scene));
+
+        Context old = new Context();
+        org.json.JSONObject legacy = new org.json.JSONObject(raw).put("schema",1);
+        legacy.getJSONArray("rules").getJSONObject(1).remove("additionalSteps");
+        legacy.getJSONArray("rules").getJSONObject(1).remove("priority");
+        org.json.JSONObject legacyEvent = legacy.getJSONArray("history").getJSONObject(0);
+        legacyEvent.remove("total");
+        legacyEvent.remove("applied");
+        legacy.getJSONArray("history").remove(1);
+        old.getSharedPreferences("lucent_routines",0).edit().putString("rules_v1",legacy.toString()).commit();
+        RoutineEngine migrated = new RoutineEngine(old);
+        check(migrated.available() && migrated.rules().get(1).steps().size() == 1);
+        check(migrated.history().get(0).total == 1 && migrated.history().get(0).applied == 1);
+
+        Context triggerContext = new Context();
+        RoutineEngine events = new RoutineEngine(triggerContext);
+        RoutineEngine.Rule onReturn = rule("On return",RoutineEngine.Action.AMBIENT,"glass");
+        onReturn.manual = false;
+        onReturn.returnedFrom = "com.example.player";
+        check(events.save(onReturn));
+        RoutineEngine.Rule other = rule("Layout on return",RoutineEngine.Action.LAYOUT,"Evening");
+        other.manual = false;
+        other.returnedFrom = onReturn.returnedFrom;
+        check(events.save(other));
+        check(events.hasAutomaticRules());
+        check(events.evaluate(state,collect) == RoutineEngine.Result.NONE);
+        check(events.evaluateReturn("com.example.other",state,collect,collect) == RoutineEngine.Result.NONE);
+        applied.clear();
+        check(events.evaluateReturn(onReturn.returnedFrom,state,collect,(a,v) -> true) == RoutineEngine.Result.APPLIED);
+        check(applied.equals(java.util.Arrays.asList("glass","Evening")));
+        check(new RoutineEngine(triggerContext).evaluateReturn(onReturn.returnedFrom,state,collect,collect) == RoutineEngine.Result.NONE);
+        onReturn.returnedFrom = "../unsupported";
+        check(!events.save(onReturn));
+    }
+
+    public static void main(String[] args) throws Exception {
+        scenes();
         Context context = new Context();
         RoutineEngine engine = new RoutineEngine(context);
         check(!engine.hasAutomaticRules());

@@ -8,6 +8,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 final class Profile {
     static final int VERSION = 2;
@@ -19,32 +20,50 @@ final class Profile {
 
     Profile(Context context) {
         store = context.getSharedPreferences("nocturne_ui" + LocalSpaces.suffix(context), Context.MODE_PRIVATE);
-        Object saved = store.getAll().get("profile");
-        String primary = saved == null ? "" : saved instanceof String ? (String)saved : "!";
-        if (primary.isEmpty()) {
-            data = defaults();
-            return;
-        }
-        try {
-            data = validate(primary);
-        } catch (JSONException badPrimary) {
-            recovered = true;
-            try {
-                data = validate(store.getString("last_good", ""));
-            } catch (JSONException | ClassCastException badBackup) {
+        synchronized (store) {
+            Map<String, ?> values = store.getAll();
+            Object primary = values.get("profile");
+            if (primary == null || "".equals(primary)) {
                 data = defaults();
+                return;
             }
+            data = readable(primary);
+            if (data != null) return;
+
+            recovered = true;
             protectedPrimary = true;
-            if (saved instanceof String) {
-                for (int i = 0; i < 4; i++) {
-                    String key = i == 0 ? "unreadable" : "unreadable_" + i;
-                    if (store.contains(key) && !saved.equals(store.getAll().get(key))) continue;
-                    store.edit().putString(key, primary).putString("profile", data.toString()).apply();
-                    protectedPrimary = false;
-                    break;
-                }
+            data = readable(values.get("last_good"));
+            if (data == null) {
+                data = defaults();
+                return;
+            }
+            SharedPreferences.Editor editor = store.edit();
+            if (preserveUnreadable(editor, values, "unreadable", primary)) {
+                editor.putString("profile", data.toString()).apply();
+                protectedPrimary = false;
             }
         }
+    }
+
+    private static JSONObject readable(Object value) {
+        if (!(value instanceof String)) return null;
+        try { return validate((String) value); }
+        catch (JSONException | StackOverflowError invalid) { return null; }
+    }
+
+    /** Retain the original bytes before a repair. A full quarantine leaves storage read-only. */
+    static boolean preserveUnreadable(SharedPreferences.Editor editor, Map<String, ?> values,
+                                      String prefix, Object original) {
+        if (!(original instanceof String)) return false;
+        for (int i = 0; i < 4; i++) {
+            String key = i == 0 ? prefix : prefix + "_" + i;
+            if (original.equals(values.get(key))) return true;
+            if (!values.containsKey(key)) {
+                editor.putString(key, (String) original);
+                return true;
+            }
+        }
+        return false;
     }
 
     private static JSONObject defaults() {
@@ -134,7 +153,11 @@ final class Profile {
     boolean enabled(String key, boolean fallback) {
         return appearancePreview != null && appearancePreview.has(key) ? appearancePreview.optBoolean(key,fallback) : data.optBoolean(key, fallback);
     }
-    boolean safeMode() { return store.getBoolean("safe_mode", false); }
+    boolean safeMode() {
+        try { return store.getBoolean("safe_mode", false); }
+        catch (ClassCastException invalid) { return false; }
+    }
+    boolean readOnly() { return protectedPrimary; }
     boolean recovered() { return recovered; }
     void setSafeMode(boolean value) { store.edit().putBoolean("safe_mode", value).apply(); }
     String json() { return data.toString(); }
@@ -148,7 +171,21 @@ final class Profile {
 
     private void persist(String previous) {
         if (protectedPrimary) return;
-        store.edit().putString("last_good", previous).putString("profile", data.toString()).apply();
+        synchronized (store) {
+            Map<String, ?> values = store.getAll();
+            Object saved = values.get("profile");
+            JSONObject knownGood = readable(saved);
+            if (saved != null && !"".equals(saved) && knownGood == null) {
+                protectedPrimary = true;
+                return;
+            }
+            SharedPreferences.Editor editor = store.edit();
+            String next = data.toString();
+            if (next.equals(saved)) return;
+            if (knownGood == null) knownGood = readable(previous);
+            if (knownGood != null) editor.putString("last_good", knownGood.toString());
+            editor.putString("profile", next).apply();
+        }
     }
 
     void set(String key, Object value) {

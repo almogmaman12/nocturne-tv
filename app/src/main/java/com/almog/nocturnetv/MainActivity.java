@@ -266,7 +266,9 @@ public final class MainActivity extends Activity {
         render("home", homeFocus);
         scanApps();
         handleUpdateIntent(getIntent());
-        if (profile.recovered()) {
+        if (profile.readOnly()) {
+            toast(t("Settings are read-only. See Recovery Center.", "ההגדרות זמינות לקריאה בלבד. לפרטים, פתחו את מרכז השחזור."));
+        } else if (profile.recovered()) {
             event("Restored settings from the last readable backup");
             toast(t("Settings recovered", "ההגדרות שוחזרו"));
         }
@@ -300,6 +302,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (returnedPackage != null) returnDeadline = SystemClock.elapsedRealtime() + 8000;
         updates.resume();
         if (refreshRecents && "home".equals(page)) {
             refreshRecents = false;
@@ -317,6 +320,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        returnedPackage = SystemClock.elapsedRealtime() - launchedAt < 10000 ? launchedPackage : null;
+        launchedPackage = null;
         handler.removeCallbacks(routineCheck);
         if (phone != null) phone.close();
         sounds.release();
@@ -3772,10 +3777,28 @@ public final class MainActivity extends Activity {
         });
     }
 
+    // Only a successful launcher handoff followed by a pause can produce an app-return trigger.
+    private String launchedPackage, returnedPackage;
+    private long launchedAt, returnDeadline;
+    private String launchScope;
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && resumed && returnedPackage != null) {
+            handler.removeCallbacks(routineCheck);
+            handler.postDelayed(routineCheck,350);
+        }
+    }
+
     private void launchApp(App app) {
         Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(app.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (!start(intent)) return;
+        if (isLucent() && !safe() && routines != null && routines.hasAutomaticRules()) {
+            launchedPackage = app.id;
+            launchScope = LocalSpaces.suffix(this);
+            launchedAt = SystemClock.elapsedRealtime();
+        }
         if (suggestionsEnabled()) recommendations.record(app.id);
         if (!safe()) {
             List<String> recent = profile.list("recents");
@@ -6246,6 +6269,7 @@ public final class MainActivity extends Activity {
         panel.addView(text(app.label, 24, WHITE, true));
         ImageView preview = new ImageView(this);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        panel.addView(text(t("Changes apply to this Space only","השינויים חלים על המרחב הזה בלבד"), 14, SUBTLE, false));
         Drawable current = app.banner == null ? app.icon : app.banner;
         preview.setImageDrawable(current == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(current));
         panel.addView(preview, new LinearLayout.LayoutParams(-1, dp(155)));
@@ -6258,7 +6282,10 @@ public final class MainActivity extends Activity {
                     openDocument(pick, IMPORT_APP_ART);
                 });
         if (LocalArtwork.hasCustomApp(this, app.id)) options.setNeutralButton(t("Restore original", "שחזור מקורי"), (dialog, which) -> {
-            LocalArtwork.restoreApp(this, app.id);
+            if (!LocalArtwork.restoreApp(this, app.id)) {
+                toast(t("Cannot restore banner","לא ניתן לשחזר את הכרזה"));
+                return;
+            }
             scanApps();
         });
         styleLucentDialog(options.show());
@@ -6629,8 +6656,21 @@ public final class MainActivity extends Activity {
             return result;
         }
 
+        public Map<String,String> apps() {
+            Map<String,String> labels = new LinkedHashMap<>();
+            for (App app : visibleApps()) labels.put(app.id,app.label);
+            return labels;
+        }
+
+        public boolean canApply(RoutineEngine.Action action, String value) {
+            if (safe() || profile.readOnly() || !resumed || editingHome || phone != null
+                    || !options(action).containsKey(value)) return false;
+            return action != RoutineEngine.Action.WALLPAPER || (!profile.enabled("lucentNightWallpaper",false)
+                    && "off".equals(profile.get("lucentRotation","off")));
+        }
+
         public boolean apply(RoutineEngine.Action action, String value) {
-            if (safe() || !resumed || editingHome || phone != null || !options(action).containsKey(value)) return false;
+            if (!canApply(action,value)) return false;
             try {
                 switch (action) {
                     case SPACE:
@@ -6643,8 +6683,6 @@ public final class MainActivity extends Activity {
                     case LAYOUT: activateComposition(value); return true;
                     case THEME: profile.applyAppearance(themes.get(value)); break;
                     case WALLPAPER:
-                        if (profile.enabled("lucentNightWallpaper",false) || !"off".equals(profile.get("lucentRotation","off")))
-                            return false;
                         profile.set("wallpaper", value);
                         break;
                     case AMBIENT: profile.set("lucentAmbientStyle",value); break;
@@ -6661,10 +6699,19 @@ public final class MainActivity extends Activity {
     }
 
     private final Runnable routineCheck = () -> {
+        if (returnedPackage != null && (SystemClock.elapsedRealtime() > returnDeadline
+                || !LocalSpaces.suffix(this).equals(launchScope))) returnedPackage = null;
         if (!phoneClosing && resumed && hasWindowFocus() && "home".equals(page) && isLucent() && !safe()
                 && !editingHome && phone == null && layoutPreview == null && previewPreset == null
                 && !lucentExpanded && routines != null && routines.hasAutomaticRules()) {
-            routines.evaluate(routineHost.snapshot(),routineHost::apply);
+            String event = returnedPackage;
+            returnedPackage = null;
+            if (event != null && routineHost.apps().containsKey(event)) {
+                RoutineEngine.Result result = routines.evaluateReturn(event,routineHost.snapshot(),
+                        routineHost::apply,routineHost::canApply);
+                if (result != RoutineEngine.Result.NONE && !LocalSpaces.suffix(this).equals(launchScope)) return;
+            }
+            routines.evaluate(routineHost.snapshot(),routineHost::apply,routineHost::canApply);
         }
     };
 

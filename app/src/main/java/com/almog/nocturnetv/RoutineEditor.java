@@ -22,6 +22,10 @@ final class RoutineEditor {
     interface Host {
         RoutineEngine.Snapshot snapshot();
         boolean apply(RoutineEngine.Action action, String value);
+        default boolean canApply(RoutineEngine.Action action, String value) {
+            return options(action).containsKey(value);
+        }
+        default Map<String,String> apps() { return java.util.Collections.emptyMap(); }
         void style(AlertDialog dialog);
         Map<String, String> options(RoutineEngine.Action action);
         Map<String, String> spaces();
@@ -78,7 +82,7 @@ final class RoutineEditor {
             });
         }
         for (RoutineEngine.Rule rule : rules) {
-            menu.add(rule.name + " · " + onOff(rule.enabled) + " · " + actionLabel(rule.action),
+            menu.add(rule.name + " · " + onOff(rule.enabled) + " · " + sceneLabel(rule),
                     () -> actions(rule));
         }
         menu.add(t("Run history", "היסטוריית הפעלות"), this::history);
@@ -87,7 +91,7 @@ final class RoutineEditor {
 
     private void actions(RoutineEngine.Rule rule) {
         Menu menu = new Menu();
-        menu.add(t("Edit conditions and action", "עריכת תנאים ופעולה"), () -> edit(rule, true));
+        menu.add(t("Edit conditions and actions", "עריכת תנאים ופעולות"), () -> edit(rule, true));
         menu.add(rule.enabled ? t("Disable", "השבתה") : t("Enable", "הפעלה"), () -> {
             rule.enabled = !rule.enabled;
             if (!engine.save(rule)) failure();
@@ -95,9 +99,9 @@ final class RoutineEditor {
         });
         if (rule.enabled) {
             menu.add(t("Run now · skip the schedule", "הפעלה עכשיו · ללא לוח זמנים"), () -> {
-                RoutineEngine.Result result = engine.run(rule.id, host.snapshot(), host::apply);
+                RoutineEngine.Result result = engine.run(rule.id, host.snapshot(), host::apply, host::canApply);
                 message(resultLabel(result));
-                if (result != RoutineEngine.Result.APPLIED) actions(rule);
+                if (result != RoutineEngine.Result.APPLIED && result != RoutineEngine.Result.PARTIAL) actions(rule);
             });
         }
         menu.add(t("Delete routine", "מחיקת שגרה"), () -> confirm(t("Delete this routine?", "למחוק את השגרה?"),
@@ -108,15 +112,20 @@ final class RoutineEditor {
 
     private void edit(RoutineEngine.Rule rule, boolean existing) {
         Runnable redraw = () -> edit(rule, existing);
-        Runnable cancel = () -> { if (existing) actions(find(rule.id)); else browse(); };
+        Runnable cancel = () -> {
+            if (existing) openRule(activity,hebrew,engine,host,rule.id);
+            else browse();
+        };
         Menu menu = new Menu();
         menu.add(t("Name", "שם") + " · " + rule.name, () -> name(rule, redraw));
         menu.add(t("Enabled", "פעילה") + " · " + onOff(rule.enabled),
                 () -> { rule.enabled = !rule.enabled; redraw.run(); });
-        menu.add(t("Trigger", "סוג הפעלה") + " · "
-                + (rule.manual ? t("Manual", "ידנית") : t("Automatic, once per day", "אוטומטית, פעם ביום")),
-                () -> { rule.manual = !rule.manual; redraw.run(); });
+        menu.add(t("Trigger", "סוג הפעלה") + " · " + triggerLabel(rule), () -> trigger(rule,redraw));
         if (!rule.manual) {
+            menu.add(t("Priority","עדיפות") + " · " + priorityLabel(rule.priority), () -> {
+                rule.priority = (rule.priority + 1) % (RoutineEngine.MAX_PRIORITY + 1);
+                redraw.run();
+            });
             menu.add(t("Days", "ימים") + " · " + daysLabel(rule.days), () -> days(rule, redraw));
             menu.add(t("Time window", "חלון זמן") + " · " + windowLabel(rule), () -> window(rule, redraw));
             menu.add(t("Schedule preview", "תצוגה מקדימה של לוח הזמנים"), () -> preview(rule, redraw));
@@ -134,35 +143,107 @@ final class RoutineEditor {
                 () -> { rule.playback = (rule.playback + 1) % 3; redraw.run(); });
         menu.add(t("Network", "רשת") + " · " + networkLabel(rule.network),
                 () -> { rule.network = (rule.network + 1) % 3; redraw.run(); });
-        menu.add(t("Action", "פעולה") + " · " + actionLabel(rule.action), () -> {
-            Map<String, String> actions = new LinkedHashMap<>();
-            for (RoutineEngine.Action candidate : RoutineEngine.Action.values()) {
-                if (!host.options(candidate).isEmpty()) actions.put(candidate.name(), actionLabel(candidate));
-            }
-            choose(t("Action", "פעולה"), actions, value -> {
-                RoutineEngine.Action next = RoutineEngine.Action.valueOf(value);
-                choose(t("Action target", "יעד הפעולה"), host.options(next), target -> {
-                    rule.action = next; rule.value = target; redraw.run();
-                }, redraw);
-            }, redraw);
-        });
-        Map<String, String> targets = host.options(rule.action);
-        menu.add(t("Action target", "יעד הפעולה") + " · "
-                + targets.getOrDefault(rule.value, t("Unavailable", "לא זמין")),
-                () -> choose(t("Action target", "יעד הפעולה"), targets, value -> {
-                    rule.value = value; redraw.run();
-                }, redraw));
+        menu.add(t("Actions","פעולות") + " · " + sceneLabel(rule), () -> steps(rule,redraw));
         menu.add(t("Save routine", "שמירת שגרה"), () -> {
-            if (targets.containsKey(rule.value) && engine.save(rule)) browse();
+            for (RoutineEngine.Step step : rule.steps()) {
+                if (!host.options(step.action).containsKey(step.value)) { failure(); redraw.run(); return; }
+            }
+            if (!rule.returnedFrom.isEmpty() && !host.apps().containsKey(rule.returnedFrom)) {
+                failure(); redraw.run(); return;
+            }
+            if (engine.save(rule)) browse();
             else { failure(); redraw.run(); }
         });
         menu.add(t("Discard changes", "ביטול השינויים"), cancel);
         menu.show(existing ? t("Edit routine", "עריכת שגרה") : t("Create routine", "יצירת שגרה"), cancel);
     }
 
-    private RoutineEngine.Rule find(String id) {
-        for (RoutineEngine.Rule rule : engine.rules()) if (rule.id.equals(id)) return rule;
-        throw new IllegalStateException("Routine was removed");
+    private String sceneLabel(RoutineEngine.Rule rule) {
+        return rule.additionalSteps.isEmpty() ? actionLabel(rule.action)
+                : t("Scene","סצנה") + " · " + rule.steps().size();
+    }
+
+    private String triggerLabel(RoutineEngine.Rule rule) {
+        if (rule.manual) return t("Manual","ידנית");
+        if (rule.returnedFrom.isEmpty()) return t("Home schedule","לוח זמנים במסך הבית");
+        return t("Return from app","חזרה מאפליקציה") + " · "
+                + host.apps().getOrDefault(rule.returnedFrom,t("Unavailable","לא זמין"));
+    }
+
+    private String priorityLabel(int priority) {
+        if (priority == 2) return t("High","גבוהה");
+        if (priority == 1) return t("Elevated","מוגברת");
+        return t("Normal","רגילה");
+    }
+
+    private void trigger(RoutineEngine.Rule rule, Runnable back) {
+        Menu menu = new Menu();
+        menu.add(t("Manual","ידנית"), () -> {
+            rule.manual = true; rule.returnedFrom = ""; back.run();
+        });
+        menu.add(t("Home schedule","לוח זמנים במסך הבית"), () -> {
+            rule.manual = false; rule.returnedFrom = ""; back.run();
+        });
+        Map<String,String> apps = host.apps();
+        if (!apps.isEmpty()) menu.add(t("Return from app","חזרה מאפליקציה"), () ->
+                choose(t("After returning to Home from this app","לאחר חזרה למסך הבית מהאפליקציה"),apps,id -> {
+                    rule.manual = false; rule.returnedFrom = id; back.run();
+                },back));
+        menu.show(t("Trigger","סוג הפעלה"),back);
+    }
+
+    private void steps(RoutineEngine.Rule rule, Runnable back) {
+        List<RoutineEngine.Step> steps = rule.steps();
+        Runnable redraw = () -> steps(rule,back);
+        Menu menu = new Menu();
+        for (int i = 0; i < steps.size(); i++) {
+            int index = i;
+            RoutineEngine.Step step = steps.get(i);
+            String title = (i + 1) + ". " + actionLabel(step.action) + " · "
+                    + host.options(step.action).getOrDefault(step.value,t("Unavailable","לא זמין"));
+            menu.add(title, () -> editStep(rule,index,title,redraw));
+        }
+        if (steps.size() < RoutineEngine.MAX_STEPS && rule.action != RoutineEngine.Action.SPACE)
+            menu.add(t("Add action","הוספת פעולה"), () -> pickStep(rule,steps.size(),redraw));
+        menu.add(t("Back","חזרה"),back);
+        menu.show(t("Scene actions in execution order","פעולות הסצנה לפי סדר הביצוע"),back);
+    }
+
+    private void editStep(RoutineEngine.Rule rule, int index, String title, Runnable back) {
+        List<RoutineEngine.Step> list = rule.steps();
+        Menu menu = new Menu();
+        menu.add(t("Change action or target","שינוי פעולה או יעד"), () -> pickStep(rule,index,back));
+        if (index > 0) menu.add(t("Move earlier","הקדמה"), () -> {
+            java.util.Collections.swap(list,index,index - 1); rule.setSteps(list); back.run();
+        });
+        if (index + 1 < list.size()) menu.add(t("Move later","העברה לאחור"), () -> {
+            java.util.Collections.swap(list,index,index + 1); rule.setSteps(list); back.run();
+        });
+        if (list.size() > 1) menu.add(t("Remove action","הסרת פעולה"), () -> {
+            list.remove(index); rule.setSteps(list); back.run();
+        });
+        menu.add(t("Back","חזרה"),back);
+        menu.show(title,back);
+    }
+
+    private void pickStep(RoutineEngine.Rule rule, int index, Runnable back) {
+        List<RoutineEngine.Step> list = rule.steps();
+        Map<String,String> choices = new LinkedHashMap<>();
+        for (RoutineEngine.Action action : RoutineEngine.Action.values()) {
+            if (action == RoutineEngine.Action.SPACE && (list.size() > 1 || index == list.size())) continue;
+            boolean inList = false;
+            for (int i = 0; i < list.size(); i++) if (i != index && list.get(i).action == action) inList = true;
+            if (!inList && !host.options(action).isEmpty()) choices.put(action.name(),actionLabel(action));
+        }
+        choose(t("Action","פעולה"),choices,value -> {
+            RoutineEngine.Action next = RoutineEngine.Action.valueOf(value);
+            choose(t("Action target","יעד הפעולה"),host.options(next),target -> {
+                RoutineEngine.Step step = new RoutineEngine.Step(next,target);
+                if (index == list.size()) list.add(step); else list.set(index,step);
+                rule.setSteps(list);
+                back.run();
+            },back);
+        },back);
     }
 
     private void name(RoutineEngine.Rule rule, Runnable done) {
@@ -227,6 +308,10 @@ final class RoutineEditor {
                 + (next == null ? t("Unavailable", "לא זמין") : dates.format(next)) + "\n\n"
                 + t("Automatic routines run once per selected day when all conditions match and Nocturne is on Home. For an overnight window, the selected day is the start day.",
                     "שגרה אוטומטית מופעלת פעם אחת ביום שנבחר, כאשר כל התנאים מתקיימים ומסך הבית של Nocturne פתוח. בחלון שחוצה חצות, היום שנבחר הוא יום ההתחלה.");
+        text += "\n\n" + t("If routines compete for a setting, higher priority wins. Ties use creation order.",
+                "כששגרות מתחרות על אותה הגדרה, העדיפות הגבוהה קובעת. בעדיפות זהה קובע סדר היצירה.");
+        if (!rule.returnedFrom.isEmpty()) text += "\n\n" + t("Returning to Home from the selected app is also required.",
+                "נדרשת גם חזרה למסך הבית מהאפליקציה שנבחרה.");
         if (rule.playback != 0 && !current.mediaKnown) text += "\n\n" + t("Playback cannot be checked without Android notification access.", "בדיקת ניגון דורשת גישה להתראות Android.");
         if (!rule.enabled) text += "\n\n" + t("This routine is disabled.", "השגרה הזו מושבתת.");
         show(new AlertDialog.Builder(activity).setTitle(t("Schedule preview", "תצוגה מקדימה של לוח הזמנים"))
@@ -242,7 +327,8 @@ final class RoutineEditor {
                     () -> show(new AlertDialog.Builder(activity).setTitle(event.name)
                         .setMessage(actionLabel(event.action) + " · "
                                 + (event.manual ? t("Manual", "ידנית") : t("Automatic", "אוטומטית"))
-                                + "\n" + resultLabel(event.result))
+                                + "\n" + resultLabel(event.result) + "\n"
+                                + t("Actions applied","פעולות שהוחלו") + " · " + event.applied + "/" + event.total)
                         .setPositiveButton(t("Back", "חזרה"), (d, w) -> history())
                         .setOnCancelListener(d -> history())));
         }
@@ -310,6 +396,8 @@ final class RoutineEditor {
             case FAILED: return t("Action unavailable or could not apply", "הפעולה אינה זמינה או שלא ניתן היה להחיל אותה");
             case BLOCKED: return t("Routine disabled, conditions unmet, or storage unavailable",
                     "השגרה מושבתת, התנאים אינם מתקיימים או שהאחסון אינו זמין");
+            case PARTIAL: return t("Some actions applied. Remaining actions stopped.", "חלק מהפעולות הוחלו. שאר הפעולות נעצרו.");
+            case CONFLICT: return t("Skipped because another routine had precedence", "דולגה כי לשגרה אחרת הייתה עדיפות");
             case INTERRUPTED: return t("Interrupted before confirmation", "הפעולה נקטעה לפני אישור");
             default: return t("No action", "לא בוצעה פעולה");
         }

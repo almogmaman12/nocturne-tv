@@ -4,6 +4,7 @@ param(
     [string]$SigningDirectory = (Join-Path $PSScriptRoot '..\..\work\nocturne-signing'),
     [int]$VersionCode = 0,
     [string]$VersionName = '',
+    [switch]$DeviceLab,
     [switch]$InitializeSigning
 )
 $ErrorActionPreference = 'Stop'
@@ -52,11 +53,15 @@ $raw = Join-Path $build 'raw.apk'
 $aligned = Join-Path $build 'aligned.apk'
 $aapt = Join-Path $tools 'aapt2.exe'
 Invoke-BuildTool $aapt @('compile','--dir',(Join-Path $source 'res'),'-o',$flat)
-$link = @('link','-I',$platform,'--manifest',(Join-Path $source 'AndroidManifest.xml'),'--java',$build,'-o',$raw,$flat)
+$manifest = Join-Path $source 'AndroidManifest.xml'
+if ($DeviceLab) { $manifest = Join-Path $PSScriptRoot 'tests/device/AndroidManifest.xml' }
+$link = @('link','-I',$platform,'--manifest',$manifest,'--java',$build,'-o',$raw,$flat)
+if ($DeviceLab) { $link += @('--rename-manifest-package','com.almog.nocturnetv.lab') }
 if ($VersionCode -gt 0) { $link += @('--version-code',[string]$VersionCode) }
 if ($VersionName) { $link += @('--version-name',$VersionName) }
 Invoke-BuildTool $aapt $link
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $source 'java'),(Join-Path $build 'com') -Filter '*.java' -Recurse | ForEach-Object FullName)
+if ($DeviceLab) { $sources += Join-Path $PSScriptRoot 'tests/device/DeviceLab.java' }
 Invoke-BuildTool 'javac.exe' (@('--release','8','-encoding','UTF-8','-classpath',"$platform;$zxing",'-d',$classes) + $sources)
 $classesJar = Join-Path $build 'classes.jar'
 Invoke-BuildTool 'jar.exe' @('cf',$classesJar,'-C',$classes,'.')
@@ -81,6 +86,7 @@ try {
 }
 Invoke-BuildTool (Join-Path $tools 'apksigner.bat') @('verify','--verbose','--print-certs',$signed)
 $published = Join-Path $dist 'NocturneTV.apk'
+if ($DeviceLab) { $published = Join-Path $dist 'NocturneLab.apk' }
 Copy-Item -LiteralPath $signed -Destination $published -Force
 Get-FileHash -LiteralPath $published -Algorithm SHA256
 
