@@ -51,3 +51,16 @@ A wallpaper collection contains one or more distinct built-in wallpaper IDs from
 A Control Center preset replaces the current Space’s tile arrangement on Apply. The tiles array is in display order. Allowed IDs are wifi, bluetooth, display, audio, network, installed and ambient. The optional wide array can contain any subset of the listed tiles. Unsupported tiles on the current TV are skipped. Packages cannot invoke the tiles or include system-wide Settings, dream, or power actions.
 
 The format cannot declare code, URLs, external assets, credentials or Android permissions. The client handles declared capabilities only after confirmation. Compatibility, version, type, size, placement and allowed values are checked on ingest and storage load. Coverage includes tests/ExtensionFixtures.java. Remote catalogs, screenshots, arbitrary custom widgets, formal publisher identity and additional adapter types remain outside schema 1.
+
+## Offline developer toolkit
+
+Run from a source checkout in PowerShell with Android SDK platform 34, Android Studio JBR and a host org.json JAR. The script looks for adb on PATH to locate the SDK and uses the local Gradle cache for org.json. Override with -Sdk, -Java and -JsonJar. No TV connection or download is needed.
+
+~~~powershell
+./sdk/Horizon.ps1 -Arguments @('new','examples/twilight.horizon.json','studio.night','night.horizon.json')
+./sdk/Horizon.ps1 -Arguments @('check','night.horizon.json')
+./sdk/Horizon.ps1 -Arguments (@('check') + (Get-ChildItem examples/*.json).FullName)
+./sdk/Horizon.ps1 -Arguments @('upgrade','night.horizon.json','night-v2.horizon.json')
+~~~
+
+Choose a template for your adapter. The new command creates version 1 and refuses to overwrite a file. Replace both localized names and descriptions and edit the payload before import. The batch checker rejects repeated IDs. For an update, save a second file with a higher integer version. The upgrade command checks both files and compares their types, IDs and versions. The host reuses ExtensionRegistry with host org.json. Check on Android too, since JSON parsers and available tiles can differ. Use a disposable profile for installation, enable, apply, update, disable and removal. Run tests/Test-HorizonSdk.ps1 for positive and negative tests.
