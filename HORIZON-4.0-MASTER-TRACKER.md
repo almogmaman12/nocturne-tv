@@ -1197,3 +1197,11 @@ H20-009/015/018/019 | 79819c4 | 67 recovery checks | Manual checkpoint, appearan
 H21-017/018/023/050 | b399daa | 112 extension checks | Twilight install, activation, application, upgrade, rollback, disable and remove | Local included update only. Test visual management and recovery
 H18 timing contract | 5a685f8 | 28 checks | No compatible provider | Authorized session metadata, real line/word/character timing only. Spotv producer unavailable
 H24 isolated workflows | 79819c4 | Build and signer verified | English and Hebrew test package, 29 checks each | Lab D-pad inconclusive. No production profile writes from lab
+
+## Build 36 · 2f85037
+
+H9 visual previews, H10-034/035/043, H15-028/036, H19 accessibility · coordinator after agent allowance limits
+
+Read-only Space gallery, per-widget color and opacity, Companion lighting, text, contrast and capsule settings. Gallery represents saved layouts and base wallpaper. Scheduled and animated states are excluded.
+
+701 Java checks, integration fixtures and 14 Node tests passed. Lab instrumentation verified 31 checks per language including two-step execution via test callback and restored scene definitions. English and Hebrew gallery focus changed without selection. Adjusted panel opacity and RTL spacing after screenshots, then aligned the heading. Companion physical browser pending. Installed over 35, signer, pulled APK hash, Home resolution, fallback and first-install timestamp verified.

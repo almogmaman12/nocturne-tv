@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 4 · build 36 · 2f85037
+
+Read-only Space gallery, per-widget color and opacity, Companion lighting, text, contrast and capsule settings. Gallery represents saved layouts and base wallpaper. Scheduled and animated states are excluded. APK SHA-256 CC1EC28C04570654939CCA930AFC538E9ABAE4B8059EAC3077F09CCBE02790C3.
+
 ## Horizon developer preview 3 · build 35 · 79819c4
 
 Scene editor, app returns, scoped banners, update rollback, validated prior configurations, and optional timed session lyrics. APK SHA-256 63CAC0B50EF3DBF15C14DB6B1BDF46C60367D8FDAF0D2BDBCBE293BA785E124E. The developer lab is a separate test-only package.
