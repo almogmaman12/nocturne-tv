@@ -1125,12 +1125,8 @@ public final class MainActivity extends Activity {
                 menu(t("Restore to Spaces", "שחזור לרשימת המרחבים"),archive,restore);
             });
         }
-        AlertDialog picker = new AlertDialog.Builder(this)
-                .setTitle(t("Spaces", "מרחבים") + "  ·  " + LocalProfiles.current(this))
-                .setItems(labels.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
-                .setNegativeButton(t("Close", "סגירה"), null).show();
-        styleLucentDialog(picker);
-        picker.getListView().setSelection(names.indexOf(current));
+        new SpaceGallery(this,rtl(),lucentLight,worker,spaces,this::personalWidgetLabel,
+                key -> lucentWallpaperArt(key,false),this::styleLucentDialog).show(names,current,labels,actions);
     }
 
     private void createSpace(LocalSpaces spaces, SpacePreset preset) {
@@ -2145,7 +2141,20 @@ public final class MainActivity extends Activity {
         }
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[]{android.R.attr.state_focused}, lucentActionStyle());
-        background.addState(new int[]{}, lucentGlass(card, 17, true));
+        String tone = active.colors.get(baseKey), opacity = active.opacity.get(baseKey);
+        Drawable surface = lucentGlass(card,17,true);
+        if (tone != null || opacity != null) {
+            int index = HomeLayouts.Layout.COLORS.indexOf(tone);
+            int[] colors = lucentLight ? new int[]{0xd9ebf7,0xceeee3,0xe5daf6,0xf8e5c6}
+                    : new int[]{0x223e58,0x16473e,0x3e3156,0x503d24};
+            int rgb = index<0 ? (lucentLight?0xe2e6ea:0x1a2738) : colors[index];
+            int alpha = TypographyStudio.highContrast(profile) || "solid".equals(opacity) ? 255
+                    : "soft".equals(opacity) ? 142 : 207;
+            GradientDrawable glass = shape((alpha<<24)|rgb,17);
+            glass.setStroke(Math.max(1,dp(1)),lucentLight?0x52869bac:0x52ffffff);
+            surface = glass;
+        }
+        background.addState(new int[]{}, surface);
         card.setBackground(background);
         return card;
     }
@@ -2270,6 +2279,7 @@ public final class MainActivity extends Activity {
                 () -> changeHomeDraft(() -> {
                     homeDraft.modules.remove(key); homeDraft.cells.remove(key);
                     homeDraft.stacks.remove(key); homeDraft.titles.remove(key);
+                    homeDraft.colors.remove(key); homeDraft.opacity.remove(key);
                     homeDraft.wide.remove(key); homeDraft.bottomModules.remove(key);
                 }, "edit:widgets")));
         if ("text".equals(key)) {
@@ -2288,6 +2298,10 @@ public final class MainActivity extends Activity {
                 }
             }));
         }
+        labels.add(t("Card color","צבע הכרטיס"));
+        actions.add(() -> widgetSurface(key,true));
+        labels.add(t("Card opacity","אטימות הכרטיס"));
+        actions.add(() -> widgetSurface(key,false));
         labels.add(t("Widget stack", "ערימת רכיבים"));
         actions.add(() -> chooseStack(key));
         labels.add(t("Custom title", "כותרת מותאמת"));
@@ -2299,6 +2313,23 @@ public final class MainActivity extends Activity {
                 }, focus)));
         widgetOptions(key, labels, actions);
         menu(personalWidgetLabel(key), labels, actions);
+    }
+
+    private void widgetSurface(String key, boolean color) {
+        Map<String,String> values=color?homeDraft.colors:homeDraft.opacity;
+        List<String> options=new ArrayList<>(color?HomeLayouts.Layout.COLORS:HomeLayouts.Layout.OPACITY);
+        options.add(0,"");
+        String[] labels=color?new String[]{t("Default","ברירת מחדל"),t("Ice","קרח"),t("Mint","מנטה"),
+                t("Violet","סגול"),t("Amber","ענבר")}:new String[]{t("Default","ברירת מחדל"),
+                t("Sheer","שקוף למחצה"),t("Balanced","מאוזן"),t("Solid","אטום")};
+        AlertDialog picker=new AlertDialog.Builder(this).setTitle(personalWidgetLabel(key))
+                .setSingleChoiceItems(labels,options.indexOf(values.getOrDefault(key,"")),(d,i)->{
+                    d.dismiss();
+                    changeHomeDraft(()->{
+                        if (i==0) values.remove(key); else values.put(key,options.get(i));
+                    },"widget:"+key);
+                }).setNegativeButton(t("Cancel","ביטול"),null).show();
+        styleLucentDialog(picker);
     }
 
     private void showPersonalModules(HomeLayouts.Layout active) {

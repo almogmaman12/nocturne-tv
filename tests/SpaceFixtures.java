@@ -116,6 +116,10 @@ public final class SpaceFixtures {
                 check(HomeGrid.fits(selected.cells,key,selected.cells.get(key)));
             check(new Profile(fresh).get("lucentMorningLayout","").isEmpty());
             check(presets.select("Home"));
+            LocalSpaces.Preview preview = presets.preview(preset.hebrew);
+            check(preview != null && preview.theme.equals(preset.theme) && preview.wallpaper.equals(preset.wallpaper));
+            check(preview.layout.modules.equals(selected.modules) && presets.currentId() == 0);
+            check(presets.preview("Absent") == null);
             check(new Profile(fresh).get("lucentMorningLayout","").equals("old"));
         }
 
@@ -178,6 +182,8 @@ public final class SpaceFixtures {
         Profile portableSource = new Profile(source);
         portableSource.set("wallpaper", "phone");
         portableSource.set("theme", "violet");
+        portableSource.set("lucentTextWeight","medium");
+        portableSource.set("liveLight","moonlight");
         portableSource.set("unrelated", "secretFixture");
         HomeLayouts.Layout authored = new HomeLayouts.Layout();
         authored.apps.add("tv.player");
@@ -185,6 +191,8 @@ public final class SpaceFixtures {
         authored.modules.add("analog");
         authored.cells.put("analog", new HomeGrid.Cell(0, 0, 6, 3));
         authored.titles.put("analog", "Private Title");
+        authored.colors.put("analog","mint");
+        authored.opacity.put("analog","solid");
         authored.stacks.put("analog", Arrays.asList("date", "system", "bad", "date", "text", "countdown", "shortcut"));
         authored.note = "Private note";
         authored.countdown = "2040-01-01";
@@ -213,12 +221,19 @@ public final class SpaceFixtures {
         Profile imported = new Profile(destination);
         check(imported.enabled("reduceMotion", false));
         check(imported.get("theme", "").equals("violet"));
+        check(imported.get("lucentTextWeight","").equals("medium"));
+        check(imported.get("liveLight","").equals("moonlight"));
         check(imported.get("wallpaper", "").equals("stillwater"));
         check(imported.get("lucentMorningLayout", "").isEmpty());
         check(imported.get("unrelated", "").isEmpty());
         HomeLayouts.Layout importedLayout = new HomeLayouts(destination).active();
         check(importedLayout.apps.equals(Collections.singletonList("tv.player")));
         check(importedLayout.titles.isEmpty());
+        check("mint".equals(importedLayout.colors.get("analog")));
+        check("solid".equals(importedLayout.opacity.get("analog")));
+        JSONObject malformed=importedLayout.json();
+        malformed.getJSONObject("colors").put("analog","invalid");
+        check(HomeLayouts.Layout.read(malformed).colors.isEmpty());
         check(importedLayout.stacks.get("analog").equals(Arrays.asList("date", "system")));
         check(importedLayout.cells.get("analog").encode().equals("0,0,6,3"));
         check(targetSpaces.select(0));

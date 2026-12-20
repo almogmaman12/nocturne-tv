@@ -9,21 +9,55 @@ import java.util.Arrays;
 /** Runs in the test package's UID. No Android Home component or production preferences. */
 public final class DeviceLab extends Instrumentation {
     private int count;
-    private String language;
+    private String language, screen;
     @Override public void onCreate(Bundle args) {
         language = args == null ? "en" : args.getString("lang","en");
+        screen = args == null ? "" : args.getString("screen","");
         start();
     }
     private void check(boolean ok, String step) {
         if (!ok) throw new AssertionError(step);
         count++;
     }
+    private void showGallery(Context c) throws Exception {
+        boolean found = false;
+        java.util.List<String> profiles = LocalProfiles.names(c);
+        for (int i=profiles.size()-1;i>0;i--) {
+            if (!LocalProfiles.select(c,profiles.get(i),false)) continue;
+            LocalSpaces spaces=new LocalSpaces(c);
+            if (spaces.select(0) && language.equals(new Profile(c).get("language",""))
+                    && spaces.names().contains("Library")) { found = true; break; }
+        }
+        check(found,"run the matching profile test first");
+        android.content.Intent intent = new android.content.Intent(c,MainActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        MainActivity activity=(MainActivity)startActivitySync(intent);
+        waitForIdleSync();
+        java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("spacePicker");
+        open.setAccessible(true);
+        runOnMainSync(() -> {
+            try { open.invoke(activity); } catch (Exception invalid) { throw new AssertionError(invalid); }
+        });
+        waitForIdleSync();
+        android.os.SystemClock.sleep(500);
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+        android.os.SystemClock.sleep(6500);
+        check(new LocalSpaces(c).currentId()==0,"focus must not select");
+        runOnMainSync(activity::finish);
+    }
+
     @Override public void onStart() {
         Bundle report = new Bundle();
         try {
             Context c = getTargetContext();
             check("com.almog.nocturnetv.lab".equals(c.getPackageName()),"test package only");
             check("en".equals(language) || "he".equals(language),"language");
+            if ("gallery".equals(screen)) {
+                showGallery(c);
+                report.putString("stream","PASS gallery " + language);
+                finish(-1,report);
+                return;
+            }
             // Earlier interrupted runs can leave isolated Space files behind. Avoid an occupied slot.
             while (LocalProfiles.names(c).size() < 8 && c.getSharedPreferences("lucent_spaces_p"
                     + LocalProfiles.names(c).size(),0).contains("spaces")) {
@@ -77,18 +111,21 @@ public final class DeviceLab extends Instrumentation {
             rule.enabled = true;
             rule.action = RoutineEngine.Action.WALLPAPER;
             rule.value = "tideline";
+            rule.additionalSteps.add(new RoutineEngine.Step(RoutineEngine.Action.AMBIENT,"glass"));
             check(engine.save(rule),"save routine");
             RecoveryStore backups = new RecoveryStore(c);
             check(backups.save("manual"),"checkpoint");
             RecoveryStore.Entry entry = backups.list().get(0);
             check(engine.run(rule.id,new RoutineEngine.Snapshot(ZonedDateTime.now(),0,false,true),
-                    (action,value) -> { profile.set("wallpaper",value); return true; }) == RoutineEngine.Result.APPLIED,"routine");
+                    (action,value) -> { profile.set(action==RoutineEngine.Action.AMBIENT?"lucentAmbientStyle":"wallpaper",value); return true; }) == RoutineEngine.Result.APPLIED,"routine");
             check("tideline".equals(new Profile(c).get("wallpaper","")) && new RoutineEngine(c).history().size()==1,"action persisted");
+            check("glass".equals(new Profile(c).get("lucentAmbientStyle","")),"scene second step");
             check(backups.restore(entry,0) && "dusk".equals(new Profile(c).get("wallpaper","")),"restore appearance");
             check(engine.remove(rule.id) && backups.inspect().previous.has(3),"previous rule");
             check(backups.restore(entry,3),"restore rules");
             RoutineEngine reload = new RoutineEngine(c);
             check(!reload.rules().get(0).enabled && reload.history().isEmpty(),"safe restore");
+            check(reload.rules().get(0).steps().size()==2,"restore scene");
             report.putString("stream","PASS " + count + " device checks " + language);
             finish(-1,report);
         } catch (Throwable failure) {

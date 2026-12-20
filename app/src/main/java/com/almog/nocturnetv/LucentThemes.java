@@ -11,7 +11,7 @@ import java.util.List;
 final class LucentThemes {
     static final String[] KEYS = {"lucentAppearance", "lucentReflection", "lucentQuality", "lucentDockWidth",
             "lucentClockFrame", "lucentBrand", "lucentDepth", "dimmingLevel", "theme", "wallpaper",
-            "focus", "motion", "appShape", "glassOpacity", "lucentCorners", "lucentType", "lucentShadow"};
+            "focus", "motion", "appShape", "glassOpacity", "lucentCorners", "lucentType", "lucentShadow","lucentTextScale","lucentTextWeight","liveLight"};
     private final SharedPreferences store;
 
     LucentThemes(Context context) {

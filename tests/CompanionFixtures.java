@@ -100,6 +100,23 @@ public final class CompanionFixtures {
         JSONObject payload=new JSONObject().put("settings",settings).put("layout",layout.json()).put("name","Test");
         Set<String> allowed=Collections.singleton("tv.player");
         PhoneDraft changes=new PhoneDraft(payload,original,library,allowed,themes);
+        JSONObject studio = new JSONObject(payload.toString());
+        JSONObject appearance = studio.getJSONObject("settings");
+        check(appearance.getString("lucentTextScale").equals("100"));
+        appearance.put("lucentTextScale","120").put("liveLight","moonlight").put("lucentHighContrast",true)
+                .put("reduceMotion",true).put("lucentIsland",true).put("lucentIslandPrivacy",true);
+        PhoneDraft custom = new PhoneDraft(studio,original,library,allowed,themes);
+        check(custom.settings.getBoolean("reduceMotion") && custom.settings.getBoolean("lucentIslandPrivacy"));
+        check(custom.settings.getString("liveLight").equals("moonlight"));
+        check(custom.settings.getString("lucentTextScale").equals("120"));
+        check(original.json().equals(data));
+        for (String key : Arrays.asList("liveLight","lucentTextScale","lucentTextWeight","lucentRotation","reduceMotion","lucentIsland")) {
+            Object before = appearance.get(key);
+            appearance.put(key,"unsupported");
+            try { new PhoneDraft(studio,original,library,allowed,themes); check(false); }
+            catch (JSONException expected) {check(true);}
+            appearance.put(key,before);
+        }
         JSONObject edit=new JSONObject(payload.toString());
         edit.getJSONObject("settings").put("names",new JSONObject().put("tv.player","Cinema")).put("stars",new JSONArray());
         PhoneDraft named=new PhoneDraft(edit,original,library,allowed,themes);

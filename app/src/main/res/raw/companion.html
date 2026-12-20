@@ -81,6 +81,24 @@ const hebrew={
   "Glass transparency": "שקיפות הזכוכית",
   "Corners": "פינות",
   "Type": "טיפוגרפיה",
+  "Accessibility": "נגישות",
+  "Text size (%)": "גודל טקסט (%)",
+  "Text weight": "משקל הגופן",
+  "High contrast": "ניגודיות גבוהה",
+  "Reduce motion": "הפחתת תנועה",
+  "Home capsule": "מדיה והתראות בראש מסך הבית",
+  "Hide capsule details": "הסתרת פרטים בראש המסך",
+  "Live lighting": "תאורה חיה",
+  "Wallpaper rotation": "החלפת טפטים",
+  "default": "ברירת מחדל",
+  "medium": "בינוני",
+  "bold": "מודגש",
+  "off": "כבוי",
+  "hour": "כל שעה",
+  "day": "כל יום",
+  "dawn": "שחר",
+  "moonlight": "אור ירח",
+  "drift": "זרימה",
   "Shadows": "צלליות",
   "Show clock": "הצגת שעון",
   "Glass clock": "מסגרת זכוכית לשעון",
@@ -311,6 +329,12 @@ function drawScreen(){
  view.dir=base.rtl?'rtl':'ltr';let n=rows();board.style.aspectRatio=21/n;board.style.setProperty('--step',100/n+'%');
  for(let k of d.modules){
   let [x,y,w,h]=cell(k),b=btn(board,stackPreviewLabel(k),()=>{selection=k;tab='Home';draw()},'cell'+(k===selection?' chosen':''));b.dataset.key=k;
+  const tone=draft.layout.colors?.[k],density=draft.layout.opacity?.[k];
+  if(tone||density){
+   const rgb=({ice:'34,62,88',mint:'22,71,62',violet:'62,49,86',amber:'80,61,36'})[tone]||'26,39,56';
+   b.style.background='rgba('+rgb+','+(density==='solid'?1:density==='soft'?.56:.81)+')';
+   b.style.color='#fff';
+  }
   function position(a,c){b.style.left='calc('+(base.rtl?20-a-w:a)*5+'% + 2px)';b.style.top='calc('+c*100/n+'% + 2px)';b.style.width='calc('+w*5+'% - 4px)';b.style.height='calc('+h*100/n+'% - 4px)'}position(x,y);
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);let rect=board.getBoundingClientRect(),p=[x,y,w,h];b.style.zIndex=2;
    b.onpointermove=f=>{let a=x+Math.round((f.clientX-e.clientX)*20/rect.width)*(base.rtl?-1:1),c=y+Math.round((f.clientY-e.clientY)*n/rect.height);p=[a,c,w,h];position(a,c);b.classList.toggle('bad',!fits(k,p))};
@@ -336,6 +360,14 @@ function stackPreviewLabel(key){
 }
 function widgetStackEditor(panel,key){
  const layout=draft.layout;
+ function cardStyle(field,label,options){
+  select(panel,label,options,layout[field]?.[key]||'auto',value=>change(()=>{
+   if(value==='auto')delete layout[field]?.[key];
+   else (layout[field]??={})[key]=value;
+  }));
+ }
+ cardStyle('colors',bilingual('Card color','צבע הכרטיס'),{auto:tr('Default'),ice:tr('ice'),mint:tr('mint'),violet:tr('violet'),amber:tr('amber')});
+ cardStyle('opacity',bilingual('Card opacity','אטימות הכרטיס'),{auto:tr('Default'),soft:bilingual('Sheer','שקוף למחצה'),medium:bilingual('Balanced','מאוזן'),solid:bilingual('Solid','אטום')});
  field(panel,bilingual('Custom title','כותרת מותאמת'),layout.titles?.[key]||'',value=>{
   if(value.length>24||/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)){
    draw();
@@ -465,7 +497,7 @@ function draw(){
   if(k==='shortcut')select(p,tr('App'),base.apps,d.shortcut,v=>change(()=>d.shortcut=v));
   widgetStackEditor(p,k);
   btn(p,tr('Remove widget'),()=>change(()=>{
-   delete grid()[k];delete d.stacks?.[k];delete d.titles?.[k];stackPreview.delete(k);
+   delete grid()[k];delete d.stacks?.[k];delete d.titles?.[k];delete d.colors?.[k];delete d.opacity?.[k];stackPreview.delete(k);
    d.modules=d.modules.filter(i=>i!==k);selection=d.modules[0];
   }),'danger')}
   p=box(tr('Add widgets'));let r=el('div',null,'row');for(let k in base.widgets)if(!d.modules.includes(k))btn(r,'＋ '+base.widgets[k],()=>locate(k,4,2),'tile');p.append(r);
@@ -500,8 +532,17 @@ function draw(){
   p=box(tr('Materials'));choices(p,tr('Appearance'),s,'lucentAppearance',['auto','light','dark']);choices(p,tr('Accent'),s,'theme',['ice','violet','mint','amber']);choices(p,tr('Reflections'),s,'lucentReflection',['normal','soft']);choices(p,tr('Glass quality'),s,'lucentQuality',['efficient','balanced','ultra']);choices(p,tr('Motion'),s,'motion',['fast','standard','slow']);choices(p,tr('Glass transparency'),s,'glassOpacity',['standard','clear','airy']);choices(p,tr('Corners'),s,'lucentCorners',['round','soft','crisp']);choices(p,tr('Type'),s,'lucentType',['system','compact','serif']);choices(p,tr('Shadows'),s,'lucentShadow',['none','soft']);
   for(let [k,v] of Object.entries({clock:'Show clock',lucentClockFrame:'Glass clock',lucentBrand:'Nocturne mark',lucentGreeting:'Greeting instead of logo',lucentDepth:'Depth effect'}))toggle(p,tr(v),s,k);
   field(p,tr('Also save as a new theme'),draft.themeName,v=>change(()=>draft.themeName=v));p.append(el('small',bilingual('Saved themes','ערכות נושא שמורות')+' · '+(base.themes.join(', ')||tr('None'))))
+  toggle(p,tr('Home capsule'),s,'lucentIsland');
+  if(s.lucentIsland)toggle(p,tr('Hide capsule details'),s,'lucentIslandPrivacy');
+  p=box(tr('Accessibility'));
+  choices(p,tr('Text size (%)'),s,'lucentTextScale',['90','100','110','120']);
+  choices(p,tr('Text weight'),s,'lucentTextWeight',['default','medium','bold']);
+  toggle(p,tr('High contrast'),s,'lucentHighContrast');
+  toggle(p,tr('Reduce motion'),s,'reduceMotion');
  }else if(tab==='Wallpaper'){
   p=box(tr('Wallpaper'));choices(p,tr('Collection'),s,'wallpaper',['stillwater','tideline','obsidian','porcelain','dusk','solid',...['local','aurora','phone'].filter(x=>x===base.settings.wallpaper||x==='phone'&&draft.jpeg)]);toggle(p,tr('Obsidian overnight'),s,'lucentNightWallpaper');
+  choices(p,tr('Wallpaper rotation'),s,'lucentRotation',['off','hour','day']);
+  choices(p,tr('Live lighting'),s,'liveLight',['off','drift','dawn','moonlight']);
   p.append(el('small',tr('Upload replaces the phone wallpaper only. Local originals stay on TV.')));
   let f=el('input');f.type='file';f.accept='image/jpeg,image/png,image/webp';f.setAttribute('aria-label',tr('Wallpaper image'));p.append(f);
   f.onchange=async()=>{try{let file=f.files[0];if(file.size>16000000)throw Error();let image=await createImageBitmap(file),c=el('canvas'),scale=Math.min(1,1920/image.width,1080/image.height);c.width=image.width*scale;c.height=image.height*scale;c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close();let jpeg=c.toDataURL('image/jpeg',.82).split(',')[1];if(jpeg.length>1450000)throw Error();change(()=>{draft.jpeg=jpeg;s.wallpaper='phone'})}catch{notify('Choose a smaller JPEG, PNG or WebP.')}};

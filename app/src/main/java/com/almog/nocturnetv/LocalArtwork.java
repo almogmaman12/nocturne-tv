@@ -126,7 +126,7 @@ final class LocalArtwork {
         return directory == null ? null : load(new File(directory, name), maxDimension);
     }
 
-    private static Bitmap load(File file, int maxDimension) {
+    static Bitmap load(File file, int maxDimension) {
         file = stableFile(file);
         if (!file.isFile() || file.length() == 0 || file.length() > 16_000_000) return null;
         BitmapFactory.Options options = new BitmapFactory.Options();

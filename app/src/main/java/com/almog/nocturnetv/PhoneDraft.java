@@ -14,6 +14,12 @@ final class PhoneDraft {
         {"lucentCorners","round","soft","crisp"}, {"lucentType","system","compact","serif"}, {"lucentShadow","none","soft"}
     };
     static final String[] toggles = {"clock","lucentClockFrame","lucentBrand","lucentGreeting","lucentDepth","lucentNightWallpaper"};
+    // Optional keys keep already paired browsers compatible after an in-place upgrade.
+    static final String[][] studio = {
+        {"lucentTextScale","100","90","110","120"}, {"lucentTextWeight","default","medium","bold"},
+        {"liveLight","off","drift","dawn","moonlight"}, {"lucentRotation","off","hour","day"}
+    };
+    private static final String[] studioFlags = {"lucentHighContrast","reduceMotion","lucentIsland","lucentIslandPrivacy"};
     static final String[] tuning = {"exposure","contrast","saturation","zoom","panX","panY","tint","shade","vignette","blur","gradient"};
     final JSONObject settings;
     final HomeLayouts.Layout layout;
@@ -25,6 +31,8 @@ final class PhoneDraft {
             String value = profile.get(rule[0],rule[1]);
             obj.put(rule[0], Arrays.asList(rule).subList(1,rule.length).contains(value) ? value : rule[1]);
         }
+        for (String[] rule : studio) obj.put(rule[0],readOption(profile,rule));
+        for (String flag : studioFlags) obj.put(flag,profile.enabled(flag,false));
         for (String flag : toggles) obj.put(flag,profile.enabled(flag,"clock".equals(flag)));
         for (String key : tuning) {
             String raw = profile.get("wallTuning."+obj.getString("wallpaper")+"."+key,"50");
@@ -95,6 +103,17 @@ final class PhoneDraft {
             require(Arrays.asList(rule).subList(1,rule.length).contains(value));
             if (!value.equals(readOption(profile,rule))) settings.put(rule[0],value);
         }
+        for (String[] rule : studio) {
+            if (!input.has(rule[0])) continue;
+            Object value = input.get(rule[0]);
+            require(value instanceof String && Arrays.asList(rule).subList(1,rule.length).contains(value));
+            if (!value.equals(readOption(profile,rule))) settings.put(rule[0],value);
+        }
+        for (String flag : studioFlags) {
+            if (!input.has(flag)) continue;
+            require(input.get(flag) instanceof Boolean);
+            if (input.getBoolean(flag) != profile.enabled(flag,false)) settings.put(flag,input.getBoolean(flag));
+        }
         for (String flag : toggles) settings.put(flag,input.getBoolean(flag));
         for (String key : tuning) {
             int v = input.getInt(key);
@@ -105,14 +124,17 @@ final class PhoneDraft {
         JSONObject raw=request.getJSONObject("layout");
         require(raw.toString().length()<=24000);
         layout=HomeLayouts.Layout.read(raw);
-        for (String field : new String[]{"titles","stacks"}) {
+        for (String field : new String[]{"titles","stacks","colors","opacity"}) {
             if (!raw.has(field)) continue;
             JSONObject map = raw.getJSONObject(field);
             require(map.length() <= HomeLayouts.MODULES.size());
             for (Iterator<String> keys = map.keys(); keys.hasNext();) {
                 String key = keys.next();
                 require(layout.modules.contains(key));
-                if (field.equals("titles")) {
+                if (field.equals("colors") || field.equals("opacity")) {
+                    Map<String,String> selected = field.equals("colors") ? layout.colors : layout.opacity;
+                    require(map.get(key) instanceof String && map.getString(key).equals(selected.get(key)));
+                } else if (field.equals("titles")) {
                     require(map.get(key) instanceof String && map.getString(key).equals(layout.titles.get(key)));
                 } else {
                     JSONArray layers = map.getJSONArray(key);

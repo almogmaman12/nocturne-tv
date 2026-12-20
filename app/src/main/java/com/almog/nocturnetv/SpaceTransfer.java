@@ -116,6 +116,12 @@ final class SpaceTransfer {
             if ("wallpaper".equals(key) && ("local".equals(value) || "phone".equals(value))) continue;
             if (Arrays.asList(rule).subList(1, rule.length).contains(value)) result.put(key, value);
         }
+        for (String[] rule : PhoneDraft.studio) {
+            if ("lucentRotation".equals(rule[0])) continue;
+            Object value = input.opt(rule[0]);
+            if (value instanceof String && Arrays.asList(rule).subList(1,rule.length).contains(value))
+                result.put(rule[0],value);
+        }
         for (String key : FLAGS) {
             Object value = input.opt(key);
             if (value instanceof Boolean) result.put(key, value);

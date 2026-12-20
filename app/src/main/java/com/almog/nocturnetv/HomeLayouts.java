@@ -35,6 +35,9 @@ final class HomeLayouts {
         final Set<String> bottomModules = new LinkedHashSet<>();
         final Map<String,HomeGrid.Cell> cells = new LinkedHashMap<>();
         final Map<String, List<String>> stacks = new LinkedHashMap<>();
+        static final List<String> COLORS = Arrays.asList("ice","mint","violet","amber");
+        static final List<String> OPACITY = Arrays.asList("soft","medium","solid");
+        final Map<String,String> colors = new LinkedHashMap<>(), opacity = new LinkedHashMap<>();
         final Map<String, String> titles = new LinkedHashMap<>();
         String shortcut = "";
         int dockScale = 100;
@@ -55,6 +58,8 @@ final class HomeLayouts {
             snapshot.cells.putAll(cells);
             for (Map.Entry<String,List<String>> entry : stacks.entrySet())
                 snapshot.stacks.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+            snapshot.colors.putAll(colors);
+            snapshot.opacity.putAll(opacity);
             snapshot.titles.putAll(titles);
             snapshot.shortcut = shortcut;
             snapshot.dockScale = dockScale;
@@ -71,12 +76,15 @@ final class HomeLayouts {
         JSONObject json() throws JSONException {
             JSONObject positions = new JSONObject();
             for (String key : modules) if (cells.containsKey(key)) positions.put(key, cells.get(key).encode());
+            JSONObject tones = new JSONObject(), glass = new JSONObject();
             JSONObject layers = new JSONObject(), captions = new JSONObject();
             for (String key : modules) {
+                if (COLORS.contains(colors.get(key))) tones.put(key,colors.get(key));
+                if (OPACITY.contains(opacity.get(key))) glass.put(key,opacity.get(key));
                 if (stacks.containsKey(key)) layers.put(key, new JSONArray(stacks.get(key)));
                 if (titles.containsKey(key)) captions.put(key, titles.get(key));
             }
-            return new JSONObject().put("stacks", layers).put("titles", captions).put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
+            return new JSONObject().put("colors",tones).put("opacity",glass).put("stacks", layers).put("titles", captions).put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
                     .put("wide", new JSONArray(wide)).put("bottom", new JSONArray(bottomModules))
                     .put("customDock", customDock).put("dockTop", dockTop).put("clockStart", clockStart).put("navigationBottom", navigationBottom)
                     .put("dockStyle", dockStyle).put("note", note).put("countdown", countdown);
@@ -87,8 +95,11 @@ final class HomeLayouts {
             strings(json.optJSONArray("apps"), layout.apps, 60);
             strings(json.optJSONArray("modules"), layout.modules, MODULES.size());
             layout.modules.retainAll(MODULES);
+            JSONObject tones = json.optJSONObject("colors"), glass = json.optJSONObject("opacity");
             JSONObject layers = json.optJSONObject("stacks"), captions = json.optJSONObject("titles");
             for (String key : layout.modules) {
+                if (tones != null && COLORS.contains(tones.opt(key))) layout.colors.put(key,tones.optString(key));
+                if (glass != null && OPACITY.contains(glass.opt(key))) layout.opacity.put(key,glass.optString(key));
                 if (layers != null) {
                     List<String> extras = new ArrayList<>();
                     strings(layers.optJSONArray(key), extras, 4);
@@ -140,7 +151,11 @@ final class HomeLayouts {
     }
 
     HomeLayouts(Context context) {
-        store = context.getSharedPreferences("nocturne_layouts" + LocalSpaces.suffix(context), Context.MODE_PRIVATE);
+        this(context.getSharedPreferences("nocturne_layouts" + LocalSpaces.suffix(context), Context.MODE_PRIVATE));
+    }
+
+    HomeLayouts(SharedPreferences source) {
+        store = source;
         if(!readLibrary("layouts")) readLibrary("previous");
     }
 

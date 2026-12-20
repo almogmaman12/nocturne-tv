@@ -216,3 +216,33 @@ test('Space export downloads the saved file and archive includes the active name
   assert.deepEqual(app.requests[1],{name:'Cinema',op:'space-archive',revision:'revision-31'});
   assert.equal(app.run('draft'),null);
 });
+
+test('Companion Studio localizes lighting and accessibility without changing the TV draft language', () => {
+  const app = load('he-IL');
+  app.run("reset({name:'New',rtl:false,widgets:{},apps:{},layout:{cells:{},modules:[],apps:[]},settings:{wallpaper:'solid',theme:'ice',lucentIsland:true,liveLight:'moonlight',lucentTextScale:'110'},themes:[]})");
+  app.get('nav').children.find(node => node.dataset.tab === 'Style').onclick();
+  const option = value => find(app.get('content'), node => node.tag === 'option' && node.value === value);
+  assert.equal(option('bold').textContent,'מודגש');
+  assert.equal(option('110').textContent,'110');
+  app.get('nav').children.find(node => node.dataset.tab === 'Wallpaper').onclick();
+  assert.equal(option('moonlight').textContent,'אור ירח');
+  app.get('language').onclick();
+  assert.equal(app.run('draft.settings.liveLight'),'moonlight');
+  assert.equal(app.run('draft.settings.lucentTextScale'),'110');
+  assert.equal(app.requests.length,0);
+});
+
+test('per-widget color and opacity are independent and undoable', () => {
+  const app=load('en');
+  app.run('reset('+JSON.stringify(stacked)+')');
+  for (const value of ['mint','solid']) {
+    const control=find(app.get('content'),n=>n.tag==='select' && n.children.some(c=>c.value===value));
+    control.value=value;
+    control.onchange();
+  }
+  assert.equal(app.run('draft.layout.colors.date'),'mint');
+  assert.equal(app.run('draft.layout.opacity.date'),'solid');
+  app.get('undo').onclick();
+  assert.equal(app.run('draft.layout.opacity?.date'),undefined);
+  assert.equal(app.run('draft.layout.colors.date'),'mint');
+});

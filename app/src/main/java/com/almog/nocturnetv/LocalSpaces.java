@@ -42,6 +42,30 @@ final class LocalSpaces {
         return id == 0 ? profileSuffix : profileSuffix + "_s" + id;
     }
 
+    static final class Preview {
+        final String suffix, layoutName, wallpaper, theme;
+        final HomeLayouts.Layout layout;
+        Preview(String scope, HomeLayouts layouts, JSONObject settings) {
+            suffix = scope;
+            layoutName = layouts.activeName();
+            layout = layouts.active();
+            wallpaper = settings.optString("wallpaper","aurora");
+            theme = settings.optString("theme","ice");
+        }
+    }
+
+    Preview preview(String name) {
+        State state = read();
+        int id = find(state,name);
+        if (!state.valid || !sameProfile() || (id != 0 && !state.order.contains(id))) return null;
+        String scope = storageSuffix(id);
+        try {
+            String raw = preferences("nocturne_ui",scope).getString("profile","");
+            JSONObject settings = raw.isEmpty() ? new JSONObject() : Profile.validate(raw);
+            return new Preview(scope,new HomeLayouts(preferences("nocturne_layouts",scope)),settings);
+        } catch (JSONException | ClassCastException invalid) { return null; }
+    }
+
     List<String> names() {
         State state = read();
         List<String> names = new ArrayList<>();
