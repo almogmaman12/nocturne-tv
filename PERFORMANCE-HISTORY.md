@@ -11,3 +11,7 @@ Build | Median ms | Short jank | Short p95 ms | Extended jank | Extended p95 ms 
 Build 29 was 7 ms slower at the median with 2937 KiB more PSS in this sample. The extended p95 was unchanged. The first post-install launch took 791 ms and is excluded from the matched runs on both versions. These short runs cannot establish sustained frame rate, long-term memory stability or statistical significance. See reports/lucent-navigation.md and LUCENT-3-PROGRESS.md for older runs.
 
 Build 30 had a 629 ms first post-install start outside the three measured launches. Versus 28 the matched median rose 17 ms, post-extended PSS rose 3304 KiB, graphics fell 32 KiB and extended jank rose from 0.15% to 0.30%. Both had 25 ms extended p95, mode 1 at 59.94 Hz and thermal status 0. Repeat interleaved trials before attributing the difference to Spaces. Inspect the extra preferences file opened during startup. The script restarts Nocturne only. No power or connectivity tests were used.
+
+## Horizon preview through build 34
+
+Single device PSS observations in KiB were 94,573 after build 31, 103,525 after build 33 and 111,409 after build 34. These came from different sessions and UI paths. No comparable benchmark or leak conclusion. Prioritize visible lag, sustained growth and crashes. Check repeated palette open and dismissal in the next soak test.

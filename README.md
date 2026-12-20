@@ -1,5 +1,7 @@
 # Nocturne TV
 
+**Current evaluation build 34 · Horizon developer preview 2.** Read [the guide](USER-GUIDE.md), [extension SDK](EXTENSIONS.md), [test matrix](TEST-MATRIX.md) and [open work](NEXT-STEPS.md) for the current scope. Earlier version sections describe the original milestones.
+
 Nocturne TV is a native Android TV launcher for the SkyworthDigital GO710FR. It uses the Android framework and Java, with no native ABI-specific code. Preview 3 adds the Apache-2.0 licensed ZXing Core library for QR encoding.
 
 ## Lucent 3.0 RC 1 · build 28

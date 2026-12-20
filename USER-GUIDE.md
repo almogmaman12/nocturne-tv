@@ -20,3 +20,7 @@ Open Quick controls → Command palette to find a Space, app or studio. Long-pre
 Open Routines to choose conditions and an action. Automatic evaluation runs while Home is active. Review history before changing a schedule. Use Recovery Center to create a local checkpoint or turn on daily checkpoints. The newest five are retained per Space. Review the names before replacing one component. Restoring routines affects the entire active profile across its Spaces and clears their run history. Re-enable reviewed rules individually.
 
 Quick controls → Extensions offers six examples. Review the capability and required build before installing. Applying a controls pack replaces the tile list after confirmation. Wallpaper packs offer a choice and turn off rotation on selection. Space packs start the new Space flow.
+
+## Search shortcuts
+
+Type part of a name or category in Quick controls → Command palette (בקרה מהירה ← לוח פקודות). Words can appear in either order. Settings appear when you type or pin one. Opening a setting focuses its row. Opening a routine offers actions. A widget enters a Home draft where you can add it or change its options before saving. Close the phone session first to edit widgets on TV.

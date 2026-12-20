@@ -8,3 +8,7 @@
 - No deliberate power, sleep or network disruption. No credential, raw log, screenshot, APK or signing material belongs in Git.
 
 Build 30 keeps pairing trust at profile scope. Spaces provide customization, not access control. Duplicating a Space copies local launcher settings including recent activity and both private wallpaper files within that same profile. Deletion and orphan cleanup remain unavailable. The selector blocks switching during a phone session. The existing phone profile switch is a separate path and needs a race-condition review around delayed disconnect.
+
+## Horizon preview through build 34
+
+No new exported components. Extension payloads select built-in behavior from bounded lists. Local package IDs do not authenticate publishers. Check source and capability before applying an update. CRC detects accidental damage only. Restored rules start disabled. A malformed primary profile has four quarantine slots. If full or the primary has the wrong type, fallback changes are session-only until storage is repaired. Quarantined strings do not guarantee preservation of separate artwork. No general credential backup. The capsule is off by default. Shared rooms should hide its details. Local endpoint tests are manual and unauthenticated. No automated discovery or account login.

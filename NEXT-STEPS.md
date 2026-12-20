@@ -1,9 +1,10 @@
-# Continuation
+# Continue from Horizon developer preview 2
 
-Installed build 30 (3.0.0-lucent-rc.3) matches source 1711dfb. Check CHANGELOG.md for the binary digest. Start with disposable-profile Space verification on a test device. Implement safe removal with undo before creating test Spaces on the owner TV. Add recovery for interrupted writes including AtomicFile sidecars. Keep app banners explicitly shared until migration has coverage. Repeat performance trials before stable release.
+Build 34 (4.0.0-horizon-dev.2) installed from 334b76a. Check CHANGELOG.md for SHA-256. Verify local main, upstream main and TV state before editing. Use the original signing key, keep Android Home and Projectivy unchanged, and preserve live profiles. No TV power, reboot, standby or connection disruption. Keep APKs, screenshots, credentials and private logs local.
 
-Read HORIZON-4.0-MASTER-TRACKER.md and TEST-MATRIX.md first. Work on main. Recheck origin and installed build before editing. Preserve Android Home, fallback launcher, signing identity and user data. Exclude power and forced connectivity tests.
-
-1. Close Lucent RC gates with disposable fixtures, screen-by-screen bilingual focus traversal and a physical phone. Verify certificate, matching code, remembered reconnection, revocation and expiry, uploads, stale drafts and preview cancellation.
-2. Verify reduced motion with animations enabled and disabled, recommendation reset in separate profiles, multiple media sessions and hidden notification sources. Avoid live-profile changes.
-3. Finish recovery and Space isolation before routines and declarative extensions. Validate new schemas against malformed data and prior settings. Keep all public release tasks pending until device evidence is recorded.
+1. Read HORIZON-4.0-MASTER-TRACKER.md and TEST-MATRIX.md. Keep all unmet earlier milestones open. Use build 35 next. Test the routine palette route, widget draft cancellation, capsule privacy, clock alignment, pinning and English navigation on a disposable profile. Confirm repeated palette opening releases views.
+2. Extend automations with app events and reviewed multi-action scenes. Test time windows, missing targets, conflicting rules, scheduling and user overrides. Keep irreversible changes behind review. Address read-only recovery state visibly and cover interrupted AtomicFile writes. Add selective asset and profile recovery with disposable data.
+3. Validate Companion pairing, reconnect, revocation, uploads and Space transfers on a physical phone. Exercise stacks, archive capacity and restoration in isolation. Finish per-Space artwork isolation, banner ownership, nested organization, Ambient personalization and wallpaper options.
+4. Run tests/Test-HorizonSdk.ps1 and extend capability adapters, diagnostics, recovery and publisher workflows. Test package apply and update on disposable data. Keep Home Assistant optional. No credentials or external services required for Home.
+5. Spotv exposes no supported lyrics provider in the inspected manifest. Follow SPOTV-CONTRACT.md when an authorized interface exists. Do not change Spotv or SpotifyTablet. Never manufacture lyric timing.
+6. Run tests/Test-Folders.ps1, tests/Test-Integrations.ps1, node --test tests/*.test.cjs and Build.ps1. Verify signer and installed hash. Exercise real D-pad paths when Home is idle. Investigate substantial regressions only. Update evidence and push verified changes to main. No public release.

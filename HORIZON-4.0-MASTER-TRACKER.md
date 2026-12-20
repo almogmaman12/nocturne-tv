@@ -645,10 +645,10 @@ H17-010 | Dynamic Island-style launcher overlay. | In development
 H17-011 | Media and notification status indicators. | Implemented
 H17-012 | Universal local search. | Not started
 H17-013 | Command Palette. | Implemented
-H17-014 | Searchable settings. | Not started
-H17-015 | Searchable widgets. | Not started
+H17-014 | Searchable settings. | Implemented
+H17-015 | Searchable widgets. | Implemented
 H17-016 | Searchable Spaces. | Implemented
-H17-017 | Searchable routines. | Not started
+H17-017 | Searchable routines. | Implemented
 H17-018 | Recent search history. | Not started
 H17-019 | Application aliases. | Not started
 H17-020 | Improved App Switcher. | Not started
@@ -1177,3 +1177,10 @@ H17-010/011 | csr_builder | ec355b9 | Compiled | Pending opt-in | Home only. Ver
 H21-027/029/031 | csr_builder and coordinator | ec355b9 | 83 extension checks | Six samples listed and controls preview inspected | Test Apply and update in isolated profile
 H15-053/054 | Coordinator | ec355b9 | Endpoint checks passed | Pending controlled endpoint | Dedicated executor and deadline, no credentials
 H21-018/052 | Coordinator | 9165664 | SDK tests passed | Host tool | Six templates, typed validation and upgrade checks. More adapters and publisher workflow remain
+
+## Horizon developer preview 2 · build 34
+
+Scope | Owner | Change | Host | TV | Limits and next action
+---|---|---|---|---|---
+H17-014/015/017 | Coordinator | 334b76a | 6 new matching checks | Hebrew results for widget and setting, opened exact setting, Back | Exercise a saved routine and widget draft on a disposable profile
+H25-019/021 | Coordinator | 334b76a | Certificate unchanged | 33 → 34 installed and hash verified | All versions 31–34 remain evaluation builds. Stable release gates open

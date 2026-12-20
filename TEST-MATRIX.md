@@ -29,3 +29,7 @@ Clean archive d48dcc0 passed 50 folder, 89 Companion/profile/recovery, 165 Space
 ## Build 33 · ec355b9
 
 520 Java checks (50 folders, 89 Companion/profile, 165 Spaces, 83 extensions, 75 routines, 32 endpoints, 26 recovery), integrations and 12 Node tests passed. SDK 9165664 accepted six examples and a version increase. Rejected overwrite, duplicate IDs, downgrade and malformed UTF-8. The certificate matches build 28. Installed over 32 with unchanged first-install timestamp. Pulled APK hash matched. Default Home and fallback package verified. Hebrew Quick controls → Extensions → examples → controls review → Back. No package installed from the gallery. No Nocturne matches in the sampled crash buffer. Physical phone, capsule opt-in, restore and extension application remain open.
+
+## Build 34 · 334b76a
+
+526 counted Java checks, integration fixtures and 12 Node tests passed. Search cases cover Hebrew marks, hyphens, accent folding, category terms and negative matches. APK signature verified against installed 28. In-place update from 33 matched after pull. Home resolution, fallback package and first install preserved. The Hebrew palette returned distinct widget and setting groups for Google. D-pad selection opened the Google Calendar row directly. Back restored Home. No matching entries in the last 600 crash-buffer lines. No calendar access granted or edited.

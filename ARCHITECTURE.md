@@ -13,3 +13,7 @@ Android API 28–34 Java launcher built with Build.ps1. The manifest exposes Hom
 LocalSpaces reads a schema 1 index per LocalProfiles identity. ID 0 is always the original unmodified suffix. Other IDs are stable across rename and reorder. At most seven custom entries are selectable. Copies use an unoccupied slot, write photo files and preferences first, then commit the index. Corrupt indexes fall back to Home. Unreferenced slot data is retained. Never clear or reuse it without validated recovery.
 
 Settings, layout and theme libraries, local backup, safe mode and private wallpaper paths follow the Space. Recommendations and phone trust are profile-wide. App artwork is shared. Folder cover tokens are checked against readable profiles, Spaces and backups before file removal. SpacePreset creates a new layout library only in the new Space. MainActivity grew to 6,780 lines. Extract the selector and dialog routing before expanding the editor.
+
+## Horizon preview through build 34
+
+LocalSpaces isolates layout and theme libraries. SpaceTransfer validates portable JSON. RoutineEngine and ExtensionRegistry use profile storage. RecoveryStore keeps five Space checkpoints with per-component validation, including profile-wide routine definitions. CommandPalette indexes labels locally via CommandSearch and shares the existing setting routes. MusicStage and LucentIsland bind to media only while visible. ServerHealth uses a dedicated worker. The offline SDK compiles ExtensionRegistry from the same sources as Android.
