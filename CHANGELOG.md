@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 1 · build 33 · ec355b9
+
+Six local extension types, opt-in private Home capsule, dedicated local endpoint worker, recovery previews and profile-wide routine snapshots. Signed APK SHA-256 3B7D7CC5881ED5691ED6538562912BC78174F155074FF731549333982ECDF77F. Offline SDK delivered separately in 9165664.
+
 ## Resonance preview · build 32 · d48dcc0
 
 Added full-screen media sessions, a pinnable command palette, Typography Studio, Sound Studio, animated wallpaper lighting, manual server checks and Companion Space and stack tools. Signed APK SHA-256 7B9BDE622D5D5EF4C1C2C132B36D32120AFC7CC876B196F6DB234BF67D65B753.

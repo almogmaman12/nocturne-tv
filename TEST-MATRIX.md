@@ -25,3 +25,7 @@ A clean git archive of 7db382e passed 50 folder, 86 Companion/profile/recovery, 
 ## Build 32
 
 Clean archive d48dcc0 passed 50 folder, 89 Companion/profile/recovery, 165 Space, 52 extension, 75 routine, 32 endpoint checks (463 combined), integration fixtures and 12 Node checks. Verified signature, installed hash, unchanged first install time, Home and fallback. Navigated Hebrew Quick controls → full-screen player, saw current Spotify artwork and track details, moved focus to forward seek without sending a playback action, returned by Back, opened the palette and Typography Studio and cancelled. No volume, user preference, playback or external service changes were needed.
+
+## Build 33 · ec355b9
+
+520 Java checks (50 folders, 89 Companion/profile, 165 Spaces, 83 extensions, 75 routines, 32 endpoints, 26 recovery), integrations and 12 Node tests passed. SDK 9165664 accepted six examples and a version increase. Rejected overwrite, duplicate IDs, downgrade and malformed UTF-8. The certificate matches build 28. Installed over 32 with unchanged first-install timestamp. Pulled APK hash matched. Default Home and fallback package verified. Hebrew Quick controls → Extensions → examples → controls review → Back. No package installed from the gallery. No Nocturne matches in the sampled crash buffer. Physical phone, capsule opt-in, restore and extension application remain open.

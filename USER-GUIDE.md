@@ -1,10 +1,10 @@
-# Lucent RC 3 · evaluation guide
+# Horizon preview · evaluation guide
 
 ## Spaces
 
 Open Quick controls → Spaces or Settings → Home → Spaces. In Hebrew use בקרה מהירה ← מרחבים. Original Home keeps the existing layout. Duplicate this Space copies the current settings, layouts, themes and imported photos. New Space from a preset starts a new layout library with the selected widgets and appearance. Existing app choices carry over. The Smart Home preset surfaces network, favorites and weather. It does not connect to a home automation service.
 
-Choose a Space to switch. Open the selector again to rename or move the current custom Space. Original Home stays first. Each profile can have eight Spaces including Home. **Deletion is unavailable in this build.** Avoid creating disposable Spaces on a real profile. Close the phone connection before switching. Pair again to edit the active Space. App banner files, Android accounts and integrations remain shared.
+Choose a Space to switch. Open the selector again to rename or move the current custom Space. Original Home stays first. Each profile can have eight Spaces including Home. Archive a custom Space to remove it from the active list. Restore it when a slot is free. Up to sixteen archived Spaces are retained. Permanent deletion remains unavailable. Close the phone connection before switching. Pair again to edit the active Space. App banner files, Android accounts and integrations remain shared.
 
 ## Privacy and accessibility
 
@@ -13,3 +13,10 @@ Use Reduce motion under Appearance. Local app suggestions are opt-in. Why these 
 ## Recovery
 
 Return to Original Home through Spaces. Safe mode also offers this route from a custom Space. A local settings backup applies only to the current Space. It is not a full archive of libraries, artwork or integrations. Keep exports private. If Home fails, retain Projectivy as installed and use Android's Home app chooser as needed. Never uninstall Nocturne to update it. Preserve the existing signing identity.
+## Home tools
+
+Open Quick controls → Command palette to find a Space, app or studio. Long-press a result to pin it. The optional Home capsule opens full-screen music and notifications. Hide capsule details for a shared room. Android access and what each player publishes determine what appears. Spotv timed lyrics remain unavailable.
+
+Open Routines to choose conditions and an action. Automatic evaluation runs while Home is active. Review history before changing a schedule. Use Recovery Center to create a local checkpoint or turn on daily checkpoints. The newest five are retained per Space. Review the names before replacing one component. Restoring routines affects the entire active profile across its Spaces and clears their run history. Re-enable reviewed rules individually.
+
+Quick controls → Extensions offers six examples. Review the capability and required build before installing. Applying a controls pack replaces the tile list after confirmation. Wallpaper packs offer a choice and turn off rotation on selection. Space packs start the new Space flow.

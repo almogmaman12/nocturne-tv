@@ -279,7 +279,7 @@ H8-014 | Recently used application intelligence. | Not started
 H8-015 | User-controlled recommendation history. | Host tested
 H8-016 | Explainable recommendations. | Host tested
 H8-017 | Ability to disable every intelligent feature. | Not started
-H8-018 | Build a complete Routine Engine. | Implemented
+H8-018 | Build a complete Routine Engine. | In development
 H8-019 | Supported conditions should include, where technically available: | Not started
 H8-020 | Time of day. | Host tested
 H8-021 | Day of week. | Host tested
@@ -641,8 +641,8 @@ H17-006 | Privacy-sensitive previews. | Not started
 H17-007 | Supported notification actions. | Not started
 H17-008 | Clear history. | Not started
 H17-009 | Notification indicators. | Not started
-H17-010 | Dynamic Island-style launcher overlay. | Not started
-H17-011 | Media and notification status indicators. | Not started
+H17-010 | Dynamic Island-style launcher overlay. | In development
+H17-011 | Media and notification status indicators. | Implemented
 H17-012 | Universal local search. | Not started
 H17-013 | Command Palette. | Implemented
 H17-014 | Searchable settings. | Not started
@@ -742,7 +742,7 @@ H19-026 | Readability from normal television viewing distance. | Not started
 
 ID | Requirement | Implementation
 ---|---|---
-H20-001 | Build a complete local backup and recovery system. | Not started
+H20-001 | Build a complete local backup and recovery system. | In development
 H20-002 | Include: | Not started
 H20-003 | Full launcher configuration backup. | Not started
 H20-004 | Layout backup. | Implemented
@@ -750,7 +750,7 @@ H20-005 | Theme backup. | Implemented
 H20-006 | Space backup. | Not started
 H20-007 | Widget backup. | Implemented
 H20-008 | Folder backup. | Implemented
-H20-009 | Routine backup. | Not started
+H20-009 | Routine backup. | Host tested
 H20-010 | Profile backup. | Not started
 H20-011 | Optional artwork and wallpaper backup. | Not started
 H20-012 | Automatic local backups. | Host tested
@@ -775,9 +775,9 @@ H20-026 | Test recovery using disposable fixtures and profiles rather than destr
 
 ID | Requirement | Implementation
 ---|---|---
-H21-001 | Build a complete modular extension ecosystem. | Implemented
+H21-001 | Build a complete modular extension ecosystem. | In development
 H21-002 | The goal is to make Nocturne extensible without modifying its core for every new feature. | Not started
-H21-003 | Start with a safe declarative extension architecture. | Not started
+H21-003 | Start with a safe declarative extension architecture. | Host tested
 H21-004 | Implement: | Not started
 H21-005 | Versioned extension manifest. | Host tested
 H21-006 | Extension registry. | Host tested
@@ -792,7 +792,7 @@ H21-014 | Local extension management. | Host tested
 H21-015 | Extension settings. | Not started
 H21-016 | Extension error isolation. | Not started
 H21-017 | Extension recovery. | Not started
-H21-018 | Developer diagnostics. | Not started
+H21-018 | Developer diagnostics. | Host tested
 H21-019 | Extension documentation. | Host tested
 H21-020 | Example extensions. | Host tested
 H21-021 | Local package import. | Host tested
@@ -801,11 +801,11 @@ H21-023 | Manual update checking. | Not started
 H21-024 | Supported extension types should include: | Not started
 H21-025 | Widgets. | Host tested
 H21-026 | Themes. | Host tested
-H21-027 | Wallpaper collections. | Not started
+H21-027 | Wallpaper collections. | Host tested
 H21-028 | Icon and banner packs. | Not started
-H21-029 | Control Center tiles. | Not started
+H21-029 | Control Center tiles. | Host tested
 H21-030 | Search providers. | Not started
-H21-031 | Space presets. | Not started
+H21-031 | Space presets. | Host tested
 H21-032 | Ambient presets. | Host tested
 H21-033 | Routine actions. | Not started
 H21-034 | Routine conditions. | Not started
@@ -813,7 +813,7 @@ H21-035 | Supported integration adapters. | Not started
 H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Host tested
 H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Host tested
 H21-038 | If advanced executable extensions are considered, perform a separate security and Android compatibility assessment before implementing them. | Not started
-H21-039 | Create a polished Extension Manager with: | Not started
+H21-039 | Create a polished Extension Manager with: | In development
 H21-040 | Installed extensions. | Implemented
 H21-041 | Browse. | Implemented
 H21-042 | Categories. | Implemented
@@ -1167,3 +1167,13 @@ H17-013/016 | csr_builder | d48dcc0 | Compiled | Palette and D-pad navigation ve
 H18-006/009/010/012/018 | csr_reviewer | d48dcc0 | Compiled | Real source, album, track, progress, controls and seek focus verified | No playback commands sent
 ADD-03 Live wallpaper lighting | csr_builder | d48dcc0 | Compiled | Not started | Three optional presets, no video. Inspect pause and low-memory behavior
 BUG-10 P0 Different stack validation between TV and phone | Coordinator | 72cbe67 | Host tested | Not started | One predicate for all adapters. Retest roundtrip on phone
+
+## Horizon developer preview 1 · build 33
+
+Scope | Owner | Change | Host | TV | Limits and next action
+---|---|---|---|---|---
+H20-009/014/015/018 | Coordinator and csr_reviewer | 835a020 | 26 recovery checks | Pending disposable profile | Profile routines restored disabled, no history. Exercise failure during write
+H17-010/011 | csr_builder | ec355b9 | Compiled | Pending opt-in | Home only. Verify both clock positions, hidden details and ACL changes
+H21-027/029/031 | csr_builder and coordinator | ec355b9 | 83 extension checks | Six samples listed and controls preview inspected | Test Apply and update in isolated profile
+H15-053/054 | Coordinator | ec355b9 | Endpoint checks passed | Pending controlled endpoint | Dedicated executor and deadline, no credentials
+H21-018/052 | Coordinator | 9165664 | SDK tests passed | Host tool | Six templates, typed validation and upgrade checks. More adapters and publisher workflow remain
