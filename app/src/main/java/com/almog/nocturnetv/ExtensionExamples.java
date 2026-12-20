@@ -45,6 +45,19 @@ final class ExtensionExamples {
         return list;
     }
 
+    static ExtensionRegistry.Package updateFor(ExtensionRegistry.Package installed) throws JSONException {
+        if (!"sample.twilight".equals(installed.id) || !"theme".equals(installed.type) || installed.version >= 2) return null;
+        return ExtensionRegistry.parse(new JSONObject().put("schema", 1).put("version", 2)
+                .put("minLauncherBuild", 35).put("id", "sample.twilight")
+                .put("name", "Twilight").put("nameHe", "דמדומים")
+                .put("description", "Violet accents, soft shadows and a darker evening backdrop.")
+                .put("descriptionHe", "גוני סגול, צללים רכים ורקע ערב כהה יותר.")
+                .put("type", "theme").put("capability", "appearance.apply")
+                .put("payload", new JSONObject().put("theme", "violet").put("lucentAppearance", "dark")
+                        .put("wallpaper", "obsidian").put("lucentReflection", "soft")
+                        .put("glassOpacity", "airy").put("lucentShadow", "soft")).toString());
+    }
+
     private static ExtensionRegistry.Package example(String id, String name, String nameHe, String description,
             String descriptionHe, String type, String capability, JSONObject payload) throws JSONException {
         return ExtensionRegistry.parse(new JSONObject().put("schema", 1).put("version", 1).put("minLauncherBuild",

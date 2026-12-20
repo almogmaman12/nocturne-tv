@@ -17,8 +17,8 @@ import org.json.JSONTokener;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    private static final int ADAPTER_BUILD = 33;
-    private static final int MAX_STORE_CHARS = MAX_BYTES * MAX_PACKAGES + 4_096;
+    private static final int ADAPTER_BUILD = 35;
+    private static final int MAX_STORE_CHARS = 2 * MAX_BYTES * MAX_PACKAGES + 4_096;
     private static final String STORE_KEY = "registry";
     private static final String[][] THEME_OPTIONS = {
             {"theme", "ice", "mint", "violet", "amber"},
@@ -35,10 +35,16 @@ final class ExtensionRegistry {
     private static final List<String> LIGHTING = Arrays.asList("off", "drift", "dawn", "moonlight");
     private static final List<String> SAFE_TILES = Arrays.asList(
             "wifi", "bluetooth", "display", "audio", "network", "installed", "ambient");
+    private static final String SNAPSHOT = "previous_registry";
+    private static final String UNREADABLE = "unreadable_registry";
+    private final Context context;
+    private final String scope;
     private final SharedPreferences store;
 
     ExtensionRegistry(Context context) {
-        store = context.getSharedPreferences("horizon_extensions" + LocalProfiles.suffix(context), Context.MODE_PRIVATE);
+        this.context = context;
+        scope = LocalProfiles.suffix(context);
+        store = context.getSharedPreferences("horizon_extensions" + scope, Context.MODE_PRIVATE);
     }
 
     static final class Package {
@@ -47,6 +53,9 @@ final class ExtensionRegistry {
         final boolean enabled;
         final JSONObject payload;
         private final JSONObject manifest;
+        private Package previous;
+
+        int previousVersion() { return previous == null ? 0 : previous.version; }
 
         Package(JSONObject manifest, boolean enabled) throws JSONException {
             this.manifest = manifest;
@@ -256,10 +265,19 @@ final class ExtensionRegistry {
         return new JSONObject().put("modules", new JSONArray(new ArrayList<>(accepted.keySet()))).put("cells", result);
     }
 
-    private LinkedHashMap<String, Package> load() throws JSONException {
-        String raw;
-        try { raw = store.getString(STORE_KEY, "[]"); }
+    private boolean inScope() { return scope.equals(LocalProfiles.suffix(context)); }
+
+    private String read(String key, String fallback) throws JSONException {
+        try { return store.getString(key, fallback); }
         catch (ClassCastException wrongType) { throw new JSONException("Registry storage"); }
+    }
+
+    private LinkedHashMap<String, Package> load() throws JSONException {
+        if (!inScope()) throw new JSONException("Profile changed");
+        return decode(read(STORE_KEY, "[]"));
+    }
+
+    private static LinkedHashMap<String, Package> decode(String raw) throws JSONException {
         if (raw.length() > MAX_STORE_CHARS) throw new JSONException("Registry size");
         boundNesting(raw);
         JSONArray stored = new JSONArray(raw);
@@ -268,6 +286,12 @@ final class ExtensionRegistry {
         for (int i = 0; i < stored.length(); i++) {
             JSONObject row = stored.getJSONObject(i);
             Package item = parseManifest(row.getJSONObject("manifest"), row.getBoolean("enabled"));
+            if (row.has("previous")) {
+                Package previous = parseManifest(row.getJSONObject("previous"), false);
+                if (!previous.id.equals(item.id) || !previous.type.equals(item.type) || previous.version >= item.version)
+                    throw new JSONException("Invalid previous package");
+                item.previous = previous;
+            }
             if (list.put(item.id, item) != null) throw new JSONException("Duplicate package");
         }
         return list;
@@ -277,36 +301,102 @@ final class ExtensionRegistry {
         return Collections.unmodifiableList(new ArrayList<>(load().values()));
     }
 
-    private void save(Map<String, Package> packages) throws JSONException {
+    private static String encode(Map<String, Package> packages) throws JSONException {
         JSONArray encoded = new JSONArray();
-        for (Package item : packages.values())
-            encoded.put(new JSONObject().put("enabled", item.enabled).put("manifest", item.manifest));
-        if (!store.edit().putString(STORE_KEY, encoded.toString()).commit()) throw new JSONException("Registry write");
+        for (Package item : packages.values()) {
+            JSONObject row = new JSONObject().put("enabled", item.enabled).put("manifest", item.manifest);
+            if (item.previous != null) row.put("previous", item.previous.manifest);
+            encoded.put(row);
+        }
+        String value = encoded.toString();
+        if (value.length() > MAX_STORE_CHARS) throw new JSONException("Registry size");
+        return value;
+    }
+
+    private void save(Map<String, Package> packages) throws JSONException {
+        if (!inScope()) throw new JSONException("Profile changed");
+        SharedPreferences.Editor editor = store.edit().putString(STORE_KEY, encode(packages));
+        if (store.contains(STORE_KEY)) editor.putString(SNAPSHOT, read(STORE_KEY, "[]"));
+        if (!editor.commit()) throw new JSONException("Registry write");
     }
 
     boolean install(Package item) throws JSONException {
-        LinkedHashMap<String, Package> packages = load();
-        Package existing = packages.get(item.id);
-        if (existing != null && (existing.version >= item.version || !existing.type.equals(item.type))) return false;
-        if (existing == null && packages.size() >= MAX_PACKAGES) return false;
-        packages.put(item.id, new Package(item.manifest, existing != null && existing.enabled));
-        save(packages);
-        return true;
+        synchronized (store) {
+            LinkedHashMap<String, Package> packages = load();
+            Package existing = packages.get(item.id);
+            if (existing != null && (existing.version >= item.version || !existing.type.equals(item.type))) return false;
+            if (existing == null && packages.size() >= MAX_PACKAGES) return false;
+            Package installed = new Package(item.manifest, existing != null && existing.enabled);
+            installed.previous = existing;
+            packages.put(item.id, installed);
+            save(packages);
+            return true;
+        }
     }
 
     boolean enable(String id, boolean enabled) throws JSONException {
-        LinkedHashMap<String, Package> packages = load();
-        Package current = packages.get(id);
-        if (current == null) return false;
-        packages.put(id, new Package(current.manifest, enabled));
-        save(packages);
-        return true;
+        synchronized (store) {
+            LinkedHashMap<String, Package> packages = load();
+            Package current = packages.get(id);
+            if (current == null) return false;
+            if (current.enabled == enabled) return true;
+            Package updated = new Package(current.manifest, enabled);
+            updated.previous = current.previous;
+            packages.put(id, updated);
+            save(packages);
+            return true;
+        }
     }
 
     boolean remove(String id) throws JSONException {
-        LinkedHashMap<String, Package> packages = load();
-        if (packages.remove(id) == null) return false;
-        save(packages);
-        return true;
+        synchronized (store) {
+            LinkedHashMap<String, Package> packages = load();
+            if (packages.remove(id) == null) return false;
+            save(packages);
+            return true;
+        }
+    }
+
+    boolean rollback(String id, int expectedVersion) throws JSONException {
+        synchronized (store) {
+            LinkedHashMap<String, Package> packages = load();
+            Package current = packages.get(id);
+            if (current == null || current.version != expectedVersion || current.previous == null) return false;
+            packages.put(id, new Package(current.previous.manifest, current.enabled));
+            save(packages);
+            return true;
+        }
+    }
+
+    int recoveryCount() {
+        synchronized (store) {
+            if (!inScope()) return -1;
+            try {
+                String snapshot = read(SNAPSHOT, "");
+                return snapshot.isEmpty() ? -1 : decode(snapshot).size();
+            } catch (JSONException invalid) { return -1; }
+        }
+    }
+
+    boolean recover() throws JSONException {
+        synchronized (store) {
+            if (!inScope()) return false;
+            String snapshot = read(SNAPSHOT, "");
+            if (snapshot.isEmpty()) return false;
+            LinkedHashMap<String, Package> packages = decode(snapshot);
+            String raw = read(STORE_KEY, "[]");
+            try {
+                decode(raw);
+                return false;
+            } catch (JSONException invalid) {
+                // Retain bounded unreadable input so a second failure does not erase the first.
+                if (raw.length() > MAX_STORE_CHARS || storageConflicts(raw)) return false;
+                return store.edit().putString(UNREADABLE, raw).putString(STORE_KEY, encode(packages)).commit();
+            }
+        }
+    }
+
+    private boolean storageConflicts(String raw) throws JSONException {
+        return store.contains(UNREADABLE) && !read(UNREADABLE, "").equals(raw);
     }
 }

@@ -62,7 +62,7 @@ public final class ExtensionFixtures {
 
         String theme = file(filenames[0]).toString();
         rejects(new JSONObject(theme).put("schema", 2).toString());
-        rejects(new JSONObject(theme).put("minLauncherBuild", 34).toString());
+        rejects(new JSONObject(theme).put("minLauncherBuild", 36).toString());
         rejects(new JSONObject(theme).put("version", "2").toString());
         rejects(new JSONObject(theme).put("url", "https://example.invalid").toString());
         rejects(new JSONObject(theme).put("id", "../sample").toString());
@@ -113,6 +113,51 @@ public final class ExtensionFixtures {
         tiles.getJSONObject("payload").remove("wide");
         check(ExtensionRegistry.parse(tiles.toString()).payload.getJSONArray("wide").length() == 0);
         check(ExtensionRegistry.parse(tiles.toString()).payload.getJSONArray("tiles").getString(1).equals("audio"));
+
+        Context maintenance = new Context();
+        ExtensionRegistry maintained = new ExtensionRegistry(maintenance);
+        ExtensionRegistry.Package first = ExtensionRegistry.parse(theme);
+        ExtensionRegistry.Package bundledUpdate = ExtensionExamples.updateFor(first);
+        ExtensionRegistry.Package externalUpdate = ExtensionRegistry.parse(file("updates/twilight-v2.horizon.json").toString());
+        check(bundledUpdate.id.equals(externalUpdate.id) && bundledUpdate.version == externalUpdate.version);
+        check(bundledUpdate.minLauncherBuild == 35 && externalUpdate.minLauncherBuild == 35);
+        check(bundledUpdate.payload.toString().equals(externalUpdate.payload.toString()));
+        check(ExtensionExamples.updateFor(bundledUpdate) == null);
+        check(maintained.recoveryCount() == -1);
+        check(maintained.install(first));
+        check(maintained.enable(first.id, true));
+        check(maintained.install(bundledUpdate));
+        check(maintained.list().get(0).previousVersion() == 1);
+        check(maintained.recoveryCount() == 1);
+        check(!maintained.recover());
+        check(maintained.enable(first.id, false));
+        check(!maintained.rollback(first.id, 1));
+        check(maintained.rollback(first.id, 2));
+        ExtensionRegistry.Package rolledBack = maintained.list().get(0);
+        check(rolledBack.version == 1 && rolledBack.previousVersion() == 0 && !rolledBack.enabled);
+        check(rolledBack.payload.getString("wallpaper").equals("dusk"));
+        check(!maintained.rollback(first.id, 1));
+        check(maintained.install(externalUpdate));
+        check(LocalProfiles.select(maintenance, "Guest", true));
+        check(maintained.recoveryCount() == -1);
+        check(!maintained.recover());
+        try { maintained.remove(first.id); check(false); }
+        catch (JSONException expected) { check(true); }
+        check(LocalProfiles.select(maintenance, "Home", false));
+        android.content.SharedPreferences persisted = maintenance.getSharedPreferences("horizon_extensions", 0);
+        String latest = persisted.getString("registry", "");
+        persisted.edit().putString("registry", "bad original").commit();
+        check(maintained.recoveryCount() == 1 && maintained.recover());
+        check(maintained.list().get(0).version == 1);
+        check(persisted.getString("unreadable_registry", "").equals("bad original"));
+        persisted.edit().putString("registry", "bad again").commit();
+        check(!maintained.recover());
+        check(persisted.getString("registry", "").equals("bad again"));
+        JSONArray tampered = new JSONArray(latest);
+        tampered.getJSONObject(0).getJSONObject("previous").put("id", "sample.other");
+        persisted.edit().putString("registry", tampered.toString()).commit();
+        try { maintained.list(); check(false); }
+        catch (JSONException expected) { check(true); }
 
         Context corrupt = new Context();
         corrupt.getSharedPreferences("horizon_extensions", 0).edit().putString("registry", "bad").commit();

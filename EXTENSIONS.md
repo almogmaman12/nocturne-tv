@@ -11,7 +11,7 @@ Open Settings → System → Horizon extensions. Browse included examples or cho
 | Field | Accepted value |
 |---|---|
 | schema | Integer 1 |
-| minLauncherBuild | Integer 1–33. Space, wallpaper and Control Center packages require 33. |
+| minLauncherBuild | Integer 1–35. Space, wallpaper and Control Center packages require 33. |
 | id | Stable lowercase dotted identifier with two to six components, each beginning with a letter |
 | version | Increasing integer 1–1,000,000 |
 | name / nameHe | English and Hebrew labels, up to 48 UTF-16 code units each |
@@ -64,3 +64,11 @@ Run from a source checkout in PowerShell with Android SDK platform 34, Android S
 ~~~
 
 Choose a template for your adapter. The new command creates version 1 and refuses to overwrite a file. Replace both localized names and descriptions and edit the payload before import. The batch checker rejects repeated IDs. For an update, save a second file with a higher integer version. The upgrade command checks both files and compares their types, IDs and versions. The host reuses ExtensionRegistry with host org.json. Check on Android too, since JSON parsers and available tiles can differ. Use a disposable profile for installation, enable, apply, update, disable and removal. Run tests/Test-HorizonSdk.ps1 for positive and negative tests.
+
+## Updates, rollback and diagnostics
+
+On build 35, install Twilight from the included examples. Open Twilight from the installed list, choose Manage and review its included version 2 update. The portable equivalent lives in examples/updates/twilight-v2.horizon.json. Enabling the package controls whether Apply is available. Installation, updates and rollback never apply settings.
+
+After an update, Manage offers one previous version of that package. Rolling back restores its earlier payload and keeps its current enabled or disabled state. To change Home, review and Apply the restored package. Removing a package also removes its rollback option.
+
+Extension diagnostics shows package usage, enabled packages, included updates, rollback availability and the size of the last readable recovery list. A registry that fails validation opens this screen with a review action when a valid recovery list exists. Restoration preserves a bounded copy of unreadable text and refuses to overwrite a different copy already held. Diagnostics and recovery are scoped to the active profile.

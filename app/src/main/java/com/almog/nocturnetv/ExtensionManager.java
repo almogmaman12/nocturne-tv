@@ -67,9 +67,7 @@ final class ExtensionManager {
                 actions.add(() -> installedDetails(item));
             }
         } catch (JSONException invalid) {
-            message(t("Extension registry unavailable", "מאגר ההרחבות אינו זמין"),
-                    t("The saved data could not be read. Launcher settings remain available.",
-                            "לא ניתן לקרוא את נתוני ההרחבות. הגדרות מסך הבית זמינות."));
+            diagnostics(true);
             return;
         }
         List<String> menu = new ArrayList<>();
@@ -77,6 +75,7 @@ final class ExtensionManager {
         menu.add(t("Import or update from file", "ייבוא או עדכון מקובץ"));
         menu.add(filter.isEmpty() ? t("Search installed extensions", "חיפוש בהרחבות מותקנות")
                 : t("Clear search", "ניקוי החיפוש"));
+        menu.add(t("Extension diagnostics", "אבחון הרחבות"));
         menu.addAll(labels);
         show(new AlertDialog.Builder(activity)
                 .setTitle(t("Horizon extensions", "הרחבות Horizon"))
@@ -85,7 +84,8 @@ final class ExtensionManager {
                         case 0: browse(); break;
                         case 1: importFile.run(); break;
                         case 2: if (filter.isEmpty()) search(); else showInstalled(""); break;
-                        default: actions.get(index - 3).run();
+                        case 3: diagnostics(false); break;
+                        default: actions.get(index - 4).run();
                     }
                 }).setNegativeButton(t("Close", "סגירה"), null));
     }
@@ -144,14 +144,90 @@ final class ExtensionManager {
     }
 
     private void manage(ExtensionRegistry.Package item) {
-        List<String> actions = new ArrayList<>();
-        if (item.enabled) actions.add(t("Disable", "השבתה"));
-        actions.add(t("Remove", "הסרה"));
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (item.enabled) {
+            labels.add(t("Disable", "השבתה"));
+            actions.add(() -> changeEnabled(item, false));
+        }
+        try {
+            ExtensionRegistry.Package update = ExtensionExamples.updateFor(item);
+            if (update != null) {
+                labels.add(t("Review included update · ", "בדיקת עדכון כלול · ") + update.version);
+                actions.add(() -> review(update, () -> showInstalled("")));
+            }
+        } catch (JSONException invalid) { writeError(); return; }
+        if (item.previousVersion() > 0) {
+            labels.add(t("Roll back to version ", "חזרה לגרסה ") + item.previousVersion());
+            actions.add(() -> confirmRollback(item));
+        }
+        labels.add(t("Remove", "הסרה"));
+        actions.add(() -> confirmRemoval(item));
         show(new AlertDialog.Builder(activity).setTitle(item.title(hebrew))
-                .setItems(actions.toArray(new String[0]), (dialog, index) -> {
-                    if (item.enabled && index == 0) changeEnabled(item, false);
-                    else confirmRemoval(item);
-                }).setNegativeButton(t("Back", "חזרה"), (dialog, which) -> installedDetails(item)));
+                .setItems(labels.toArray(new String[0]), (dialog, index) -> actions.get(index).run())
+                .setNegativeButton(t("Back", "חזרה"), (dialog, which) -> installedDetails(item)));
+    }
+
+    private void confirmRollback(ExtensionRegistry.Package item) {
+        AlertDialog confirmation = new AlertDialog.Builder(activity)
+                .setTitle(t("Restore package version ", "לשחזר את גרסת ההרחבה ") + item.previousVersion() + "?")
+                .setMessage(t("This replaces the installed package. Home settings you already applied stay in place.",
+                        "פעולה זו מחליפה את ההרחבה המותקנת. הגדרות שכבר הוחלו במסך הבית נשארות כפי שהן."))
+                .setNegativeButton(t("Cancel", "ביטול"), (dialog, which) -> manage(item))
+                .setPositiveButton(t("Restore", "שחזור"), (dialog, which) -> {
+                    try {
+                        if (registry.rollback(item.id, item.version)) showInstalled("");
+                        else writeError();
+                    } catch (JSONException invalid) { writeError(); }
+                }).show();
+        style.accept(confirmation);
+        confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+    }
+
+    private void diagnostics(boolean unreadable) {
+        int available = registry.recoveryCount();
+        String details;
+        if (unreadable) {
+            details = t("The installed extension list could not be read.", "לא ניתן לקרוא את רשימת ההרחבות המותקנות.");
+        } else {
+            try {
+                List<ExtensionRegistry.Package> installed = registry.list();
+                int enabled = 0, updates = 0, rollbacks = 0;
+                for (ExtensionRegistry.Package item : installed) {
+                    if (item.enabled) enabled++;
+                    if (item.previousVersion() > 0) rollbacks++;
+                    if (ExtensionExamples.updateFor(item) != null) updates++;
+                }
+                details = t("Installed · ", "מותקנות · ") + installed.size() + " / " + ExtensionRegistry.MAX_PACKAGES
+                        + "\n" + t("Enabled · ", "פעילות · ") + enabled
+                        + "\n" + t("Included updates available · ", "עדכונים כלולים זמינים · ") + updates
+                        + "\n" + t("Packages with a previous version · ", "הרחבות עם גרסה קודמת · ") + rollbacks;
+            } catch (JSONException invalid) { diagnostics(true); return; }
+        }
+        details += "\n\n" + (available < 0 ? t("No readable recovery copy", "אין עותק שחזור קריא")
+                : t("Packages in the recovery copy · ", "הרחבות בעותק השחזור · ") + available);
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+                .setTitle(t("Extension diagnostics", "אבחון הרחבות")).setMessage(details)
+                .setNegativeButton(t("Back", "חזרה"), unreadable ? null : (dialog, which) -> showInstalled(""));
+        if (unreadable && available >= 0) builder.setPositiveButton(t("Review restore", "בדיקת שחזור"),
+                (dialog, which) -> confirmRecovery(available));
+        show(builder);
+    }
+
+    private void confirmRecovery(int count) {
+        AlertDialog confirmation = new AlertDialog.Builder(activity)
+                .setTitle(t("Restore the extension list?", "לשחזר את רשימת ההרחבות?"))
+                .setMessage(t("Recover packages from the last readable list. Existing Home settings stay in place. Packages to restore · ",
+                        "ההרחבות ישוחזרו מהרשימה הקריאה האחרונה. הגדרות מסך הבית נשארות כפי שהן. הרחבות לשחזור · ") + count)
+                .setNegativeButton(t("Cancel", "ביטול"), (dialog, which) -> diagnostics(true))
+                .setPositiveButton(t("Restore", "שחזור"), (dialog, which) -> {
+                    try {
+                        if (registry.recover()) showInstalled("");
+                        else writeError();
+                    } catch (JSONException invalid) { writeError(); }
+                }).show();
+        style.accept(confirmation);
+        confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
     private void changeEnabled(ExtensionRegistry.Package item, boolean enabled) {
