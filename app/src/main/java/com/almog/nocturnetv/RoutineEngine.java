@@ -192,6 +192,30 @@ final class RoutineEngine {
         }
     }
 
+    static JSONObject checkpoint(String raw, boolean disable) throws JSONException {
+        if (raw == null || raw.length() > MAX_JSON) throw new JSONException("Routine data exceeds limit");
+        try {
+            JSONObject root = new JSONObject(raw);
+            JSONArray saved = root.getJSONArray("rules");
+            if (root.getInt("schema") != 1 || saved.length() > MAX_RULES
+                    || root.getJSONArray("history").length() > MAX_HISTORY) throw new JSONException("Invalid routine store");
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            JSONArray clean = new JSONArray();
+            for (int i=0; i<saved.length(); i++) {
+                Rule rule = Rule.decode(saved.getJSONObject(i));
+                if (!ids.add(rule.id)) throw new JSONException("Duplicate routine");
+                if (disable) {
+                    rule.enabled = false;
+                    rule.lastRun = null;
+                }
+                clean.put(rule.encode());
+            }
+            JSONObject snapshot = new JSONObject().put("schema",1).put("rules",clean).put("history",new JSONArray());
+            if (snapshot.toString().length() > MAX_JSON) throw new JSONException("Routine checkpoint exceeds limit");
+            return snapshot;
+        } catch (RuntimeException invalid) { throw new JSONException("Unreadable routine"); }
+    }
+
     boolean available() { return readable && profileSuffix.equals(LocalProfiles.suffix(context)); }
 
     boolean hasAutomaticRules() {

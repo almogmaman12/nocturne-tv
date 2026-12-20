@@ -65,17 +65,24 @@ final class RecoveryCenter {
     }
 
     private void preview(RecoveryStore.Entry entry) {
-        String[] kinds = {t("Settings and folders","הגדרות ותיקיות"), t("Layouts and widgets","פריסות ורכיבים"), t("Themes","ערכות עיצוב")};
+        String[] kinds = {
+                t("Settings and folders","הגדרות ותיקיות"),
+                t("Layouts and widgets","פריסות ורכיבים"),
+                t("Themes","ערכות עיצוב"),
+                t("Profile routines","שגרות הפרופיל")
+        };
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         for (int i=0;i<kinds.length;i++) if (entry.has(i)) {
             final int kind = i;
-            try { labels.add(kinds[i] + "   ·   " + entry.count(i)); }
-            catch (Exception invalid) { report(false); return; }
+            String details;
+            try {
+                labels.add(kinds[i] + "   ·   " + entry.count(i));
+                details = details(entry, kind);
+            } catch (Exception invalid) { report(false); return; }
             actions.add(() -> {
                 AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(kinds[kind])
-                    .setMessage(t("Replace only this part of the current Space? A checkpoint will be saved first. Photos are not included.",
-                        "להחליף רק חלק זה במרחב הנוכחי? תחילה תישמר נקודת שחזור. התמונות אינן כלולות."))
+                    .setMessage(details)
                     .setNegativeButton(t("Cancel","ביטול"),null)
                     .setPositiveButton(t("Restore","שחזור"),(d,k)->change(entry,kind)).show();
                 style.accept(dialog);
@@ -83,6 +90,28 @@ final class RecoveryCenter {
             });
         }
         present(t("Choose one component to restore","בחרו רכיב לשחזור"),labels,actions);
+    }
+
+    private String details(RecoveryStore.Entry entry, int kind) throws org.json.JSONException {
+        StringBuilder text = new StringBuilder();
+        if (kind == RecoveryStore.ROUTINES) {
+            text.append(t("This replaces the routine definitions for the active profile across its Spaces. Restored routines start disabled and run history starts empty.",
+                    "השחזור מחליף את הגדרות השגרות של הפרופיל הפעיל בכל המרחבים שלו. השגרות המשוחזרות מושבתות והיסטוריית ההפעלות מתחילה מחדש."));
+        } else {
+            text.append(t("This replaces only the selected component in the current Space. Photos are kept separately.",
+                    "השחזור מחליף רק את הרכיב שנבחר במרחב הנוכחי. התמונות נשמרות בנפרד."));
+        }
+        text.append("\n\n").append(t("Readable current data is saved in a checkpoint before replacement.",
+                "הנתונים הנוכחיים שניתנים לקריאה נשמרים בנקודת שחזור לפני ההחלפה."));
+        if (kind == 1 && !entry.activeLayout().isEmpty()) {
+            text.append("\n\n").append(t("Active layout","פריסה פעילה")).append(" · ").append(entry.activeLayout());
+        }
+        List<String> names = entry.names(kind);
+        if (!names.isEmpty()) {
+            text.append("\n");
+            for (String name : names) text.append("\n").append("• ").append(name);
+        }
+        return text.toString();
     }
 
     private void change(RecoveryStore.Entry entry,int kind) {

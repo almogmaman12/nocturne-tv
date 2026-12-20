@@ -15,10 +15,12 @@ final class Profile {
     private final SharedPreferences store;
     private JSONObject data;
     private boolean recovered;
+    private boolean protectedPrimary;
 
     Profile(Context context) {
         store = context.getSharedPreferences("nocturne_ui" + LocalSpaces.suffix(context), Context.MODE_PRIVATE);
-        String primary = store.getString("profile", "");
+        Object saved = store.getAll().get("profile");
+        String primary = saved == null ? "" : saved instanceof String ? (String)saved : "!";
         if (primary.isEmpty()) {
             data = defaults();
             return;
@@ -29,11 +31,19 @@ final class Profile {
             recovered = true;
             try {
                 data = validate(store.getString("last_good", ""));
-            } catch (JSONException badBackup) {
+            } catch (JSONException | ClassCastException badBackup) {
                 data = defaults();
             }
-            store.edit().putString("profile", data.toString())
-                    .putString("last_good", data.toString()).apply();
+            protectedPrimary = true;
+            if (saved instanceof String) {
+                for (int i = 0; i < 4; i++) {
+                    String key = i == 0 ? "unreadable" : "unreadable_" + i;
+                    if (store.contains(key) && !saved.equals(store.getAll().get(key))) continue;
+                    store.edit().putString(key, primary).putString("profile", data.toString()).apply();
+                    protectedPrimary = false;
+                    break;
+                }
+            }
         }
     }
 
@@ -137,6 +147,7 @@ final class Profile {
     }
 
     private void persist(String previous) {
+        if (protectedPrimary) return;
         store.edit().putString("last_good", previous).putString("profile", data.toString()).apply();
     }
 
