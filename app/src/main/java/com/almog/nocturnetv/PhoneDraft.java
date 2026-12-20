@@ -155,6 +155,10 @@ final class PhoneDraft {
         Set<String> tokens = new HashSet<>(allowed);
         for (Iterator<String> it=folders.keys(); it.hasNext();) tokens.add("folder:"+it.next());
         HomeLayouts.Layout old = layouts.snapshot(name);
+        if (old != null) for (String key : layout.modules) {
+            if (!raw.has("colors") && old.colors.containsKey(key)) layout.colors.put(key,old.colors.get(key));
+            if (!raw.has("opacity") && old.opacity.containsKey(key)) layout.opacity.put(key,old.opacity.get(key));
+        }
         ids(raw.getJSONArray("apps"),tokens,old==null ? Collections.emptyList() : old.apps,60);
         require(layout.apps.size()==raw.getJSONArray("apps").length());
     }

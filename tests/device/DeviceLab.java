@@ -19,6 +19,16 @@ public final class DeviceLab extends Instrumentation {
         if (!ok) throw new AssertionError(step);
         count++;
     }
+    private void writePhoto(Context c, java.io.File image, int id) throws Exception {
+        android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+        opts.inScaled=false;
+        opts.inSampleSize=4;
+        android.graphics.Bitmap sample=android.graphics.BitmapFactory.decodeResource(c.getResources(),id,opts);
+        try (java.io.FileOutputStream out=new java.io.FileOutputStream(image)) {
+            check(sample.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,out),"encode");
+        } finally { sample.recycle(); }
+    }
+
     private void showGallery(Context c) throws Exception {
         boolean found = false;
         java.util.List<String> profiles = LocalProfiles.names(c);
@@ -52,6 +62,25 @@ public final class DeviceLab extends Instrumentation {
             Context c = getTargetContext();
             check("com.almog.nocturnetv.lab".equals(c.getPackageName()),"test package only");
             check("en".equals(language) || "he".equals(language),"language");
+            if ("artwork".equals(screen)) {
+                check(!LocalProfiles.suffix(c).isEmpty(),"lab trial required");
+                ArtworkRecovery photos=new ArtworkRecovery(c);
+                java.io.File image=new java.io.File(c.getFilesDir(),"phone-wallpaper"+LocalSpaces.suffix(c)+".jpg");
+                ArtworkRecovery.Decoder decoder=file -> LocalArtwork.load(file,128)!=null;
+                writePhoto(c,image,R.drawable.lucent_stillwater);
+                byte[] first=java.nio.file.Files.readAllBytes(image.toPath());
+                photos.save(decoder);
+                writePhoto(c,image,R.drawable.lucent_porcelain);
+                byte[] second=java.nio.file.Files.readAllBytes(image.toPath());
+                check(!Arrays.equals(first,second),"distinct JPEGs");
+                photos.restore(photos.list(false).get(0),decoder);
+                check(Arrays.equals(first,java.nio.file.Files.readAllBytes(image.toPath())),"image recovery");
+                photos.restore(photos.list(true).get(0),decoder);
+                check(Arrays.equals(second,java.nio.file.Files.readAllBytes(image.toPath())),"image undo");
+                report.putString("stream","PASS private JPEG backup, restore and undo");
+                finish(-1,report);
+                return;
+            }
             if ("gallery".equals(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS gallery " + language);

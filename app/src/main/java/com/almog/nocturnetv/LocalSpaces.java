@@ -254,7 +254,10 @@ final class LocalSpaces {
     }
 
     private boolean occupied(String target) {
-        if (LocalArtwork.appDirectory(context,target).exists()) return true;
+        if (LocalArtwork.appDirectory(context,target).exists()
+                || new File(context.getFilesDir(),"images"+target+".zip").exists()
+                || new File(context.getFilesDir(),"images"+target+"-alternate.zip").exists()
+                || new File(context.getFilesDir(),"images"+target+"-undo.zip").exists()) return true;
         for (String prefix : WALLPAPERS) {
             String base = prefix + target + ".jpg";
             for (String extension : new String[]{"", ".bak", ".new"}) {

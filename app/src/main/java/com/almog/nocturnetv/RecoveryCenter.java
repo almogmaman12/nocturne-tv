@@ -58,6 +58,8 @@ final class RecoveryCenter {
                 show();
             });
         }
+        labels.add(t("Wallpaper and banner backups","גיבוי טפטים וכרזות"));
+        actions.add(this::artwork);
         if (state.previous != null) {
             labels.add(t("Previous known-good configuration","תצורה קודמת תקינה"));
             actions.add(() -> preview(state.previous, state.readOnlyHistory));
@@ -96,6 +98,95 @@ final class RecoveryCenter {
                             "ההגדרה היומית אינה ניתנת לקריאה. הערך המקורי נשמר ללא שינוי.")));
         }
         present(t("Recovery Center","מרכז שחזור") + "  ·  " + new LocalSpaces(activity).current(), labels, actions);
+    }
+
+    private String assetName(String id) {
+        if ("phone".equals(id)) return t("Phone wallpaper","טפט מהטלפון");
+        if ("local".equals(id)) return t("Imported wallpaper","טפט מיובא");
+        return t("Banner","כרזה")+" · "+id.substring(4);
+    }
+
+    private void artwork() {
+        ArtworkRecovery photos = new ArtworkRecovery(activity);
+        worker.execute(() -> {
+            try {
+                int count = photos.images().size();
+                List<ArtworkRecovery.Entry> saved = new ArrayList<>(), undo = new ArrayList<>();
+                int damaged=0;
+                for (int slot=0;slot<3;slot++) {
+                    try { (slot==0?saved:undo).addAll(photos.inspect(slot)); }
+                    catch (java.io.IOException invalid) { damaged++; }
+                }
+                undo.sort((a,b)->Long.compare(b.time,a.time));
+                final boolean incomplete=damaged>0;
+                activity.runOnUiThread(() -> {
+                    if (activity.isDestroyed() || activity.isFinishing()) return;
+                    String title=t("Wallpaper and banner backups","גיבוי טפטים וכרזות");
+                    if (incomplete) {
+                        Toast.makeText(activity,t("An image archive is unreadable. Available copies are shown.",
+                                "גיבוי תמונות אינו קריא. העותקים הזמינים מוצגים."),Toast.LENGTH_LONG).show();
+                    }
+                    if (count==0 && saved.isEmpty() && undo.isEmpty()) {
+                        notice(title,t("Import a wallpaper or app banner in this Space to back it up.",
+                                "ייבאו טפט או כרזת אפליקציה במרחב הזה כדי לגבות אותם."));
+                        return;
+                    }
+                    List<String> names=new ArrayList<>();
+                    List<Runnable> actions=new ArrayList<>();
+                    if (count>0) {
+                        names.add(t("Save local copy","שמירת עותק מקומי")+" · "+count);
+                        actions.add(() -> confirmImage(photos,null));
+                    }
+                    DateFormat fmt=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT,
+                            he?Locale.forLanguageTag("he-IL"):Locale.ENGLISH);
+                    for (ArtworkRecovery.Entry item:undo) {
+                        names.add(t("Before restore","לפני שחזור")+" · "+assetName(item.id)+" · "+fmt.format(new Date(item.time)));
+                        actions.add(() -> confirmImage(photos,item));
+                    }
+                    for (ArtworkRecovery.Entry item:saved) {
+                        names.add(assetName(item.id)+" · "+fmt.format(new Date(item.time)));
+                        actions.add(() -> confirmImage(photos,item));
+                    }
+                    present(title,names,actions);
+                });
+            } catch (Exception unavailable) { activity.runOnUiThread(() -> report(false)); }
+        });
+    }
+
+    private void confirmImage(ArtworkRecovery photos,ArtworkRecovery.Entry item) {
+        boolean saving=item==null;
+        AlertDialog confirm=new AlertDialog.Builder(activity)
+                .setTitle(saving?t("Save image backup?","לשמור גיבוי תמונות?"):assetName(item.id))
+                .setMessage(saving?t("Replaces this Space’s image backup. Custom banners and imported wallpapers stay on this TV. Up to 256 images and 64 MB.",
+                        "הגיבוי יחליף את גיבוי התמונות במרחב הזה. כרזות מותאמות וטפטים מיובאים יישמרו בטלוויזיה בלבד. עד 256 תמונות ו־64 מגה־בייט.")
+                        :t("Replace this image only? Up to two previous files are kept. The wallpaper selection stays unchanged.",
+                        "להחליף רק את התמונה הזאת? יישמרו עד שני קבצים קודמים. בחירת הטפט לא תשתנה."))
+                .setNegativeButton(t("Cancel","ביטול"),(d,w)->artwork())
+                .setPositiveButton(saving?t("Save","שמירה"):t("Restore","שחזור"),(d,w)->{
+                    AlertDialog busy=new AlertDialog.Builder(activity).setCancelable(false)
+                            .setMessage(t("Checking images…","בדיקת תמונות…")).show();
+                    style.accept(busy);
+                    worker.execute(()->{
+                        boolean done=false;
+                        try {
+                            ArtworkRecovery.Decoder decoder = file -> LocalArtwork.load(file,192)!=null;
+                            if (saving) photos.save(decoder); else photos.restore(item,decoder);
+                            done=true;
+                        } catch (Exception failure) { /* Report failure without exposing private paths. */ }
+                        boolean ok=done;
+                        activity.runOnUiThread(()->{
+                            if (activity.isDestroyed() || activity.isFinishing()) return;
+                            busy.dismiss();
+                            if (!ok) report(false);
+                            else if (saving) {
+                                Toast.makeText(activity,t("Image backup saved","גיבוי התמונות נשמר"),Toast.LENGTH_SHORT).show();
+                                artwork();
+                            } else activity.recreate();
+                        });
+                    });
+                }).show();
+        style.accept(confirm);
+        confirm.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
     private void notice(String title, String message) {

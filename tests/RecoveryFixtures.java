@@ -12,6 +12,46 @@ public final class RecoveryFixtures {
         checks++;
     }
 
+    private static void images() throws Exception {
+        Context c=new Context();
+        ArtworkRecovery photos=new ArtworkRecovery(c);
+        java.nio.file.Path root=java.nio.file.Files.createDirectories(c.getFilesDir().toPath());
+        java.nio.file.Path image=root.resolve("phone-wallpaper.jpg");
+        java.nio.file.Path banner=java.nio.file.Files.createDirectories(root.resolve("app-artwork")).resolve("tv.app.jpg");
+        java.nio.file.Files.write(image,new byte[]{1,2});
+        java.nio.file.Files.write(banner,new byte[]{3});
+        photos.save(file -> true);
+        check(photos.list(false).size()==2);
+        ArtworkRecovery.Entry wall=photos.list(false).stream().filter(i->i.id.equals("phone")).findFirst().get();
+        ArtworkRecovery.Entry app=photos.list(false).stream().filter(i->i.id.startsWith("app-")).findFirst().get();
+        java.nio.file.Files.write(image,new byte[]{4});
+        try { photos.restore(wall,file -> false); check(false); } catch (java.io.IOException expected) { checks++; }
+        check(java.nio.file.Files.readAllBytes(image)[0]==4);
+        photos.restore(wall,file -> true);
+        check(java.nio.file.Files.readAllBytes(image)[0]==1);
+        photos.restore(photos.list(true).get(0),file -> true);
+        check(java.nio.file.Files.readAllBytes(image)[0]==4);
+        check(photos.list(true).size()==2);
+        check(photos.list(true).stream().anyMatch(i->i.bytes==1));
+        check(photos.list(true).stream().anyMatch(i->i.bytes==2));
+        java.nio.file.Files.write(banner,new byte[]{7});
+        photos.restore(app,file -> true);
+        check(java.nio.file.Files.readAllBytes(banner)[0]==7);
+        check(java.nio.file.Files.readAllBytes(LocalArtwork.selectedApp(c,"tv.app").toPath())[0]==3);
+        java.nio.file.Files.write(root.resolve("phone-wallpaper.jpg.new"),new byte[]{9});
+        try { photos.restore(wall,file -> true); check(false); } catch (java.io.IOException expected) { checks++; }
+        check(java.nio.file.Files.readAllBytes(image)[0]==4);
+        check(new LocalSpaces(c).duplicate("Another"));
+        try { photos.restore(app,file -> true); check(false); } catch (java.io.IOException expected) { checks++; }
+        Context bad=new Context();
+        java.nio.file.Path path=java.nio.file.Files.createDirectories(bad.getFilesDir().toPath()).resolve("images.zip");
+        try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(path))) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("../outside"));
+            zip.write(1); zip.closeEntry();
+        }
+        try { new ArtworkRecovery(bad).list(false); check(false); } catch(java.io.IOException expected) { checks++; }
+    }
+
     public static void main(String[] args) throws Exception {
         Context c = new Context();
         RecoveryStore store = new RecoveryStore(c);
@@ -77,6 +117,7 @@ public final class RecoveryFixtures {
         previousKnownGood();
         corruptHistory();
         protectedProfile();
+        images();
         System.out.println("Recovery checks passed: " + checks);
     }
 

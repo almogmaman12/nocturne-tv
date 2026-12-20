@@ -89,6 +89,8 @@ public final class CompanionFixtures {
         JSONObject malformed = layout.json();
         malformed.getJSONObject("stacks").put("analog",new JSONArray(Arrays.asList("analog","fake","clock","clock","date","network","storage")));
         check(HomeLayouts.Layout.read(malformed).stacks.get("analog").equals(Arrays.asList("clock","date")));
+        layout.colors.put("analog","ice");
+        layout.opacity.put("analog","soft");
         check(library.save("Evening",layout,false));
         check(PhoneDraft.cleanName("  Cinema  ").equals("Cinema"));
         check(PhoneDraft.cleanName("TV\u202etest").isEmpty());
@@ -100,6 +102,14 @@ public final class CompanionFixtures {
         JSONObject payload=new JSONObject().put("settings",settings).put("layout",layout.json()).put("name","Test");
         Set<String> allowed=Collections.singleton("tv.player");
         PhoneDraft changes=new PhoneDraft(payload,original,library,allowed,themes);
+        JSONObject legacy=new JSONObject(payload.toString()).put("name","Evening").put("replace",true);
+        legacy.getJSONObject("layout").remove("colors");
+        legacy.getJSONObject("layout").remove("opacity");
+        PhoneDraft oldClient=new PhoneDraft(legacy,original,library,allowed,themes);
+        check(oldClient.layout.colors.equals(layout.colors));
+        check(oldClient.layout.opacity.equals(layout.opacity));
+        legacy.getJSONObject("layout").put("opacity",new JSONObject());
+        check(new PhoneDraft(legacy,original,library,allowed,themes).layout.opacity.isEmpty());
         JSONObject studio = new JSONObject(payload.toString());
         JSONObject appearance = studio.getJSONObject("settings");
         check(appearance.getString("lucentTextScale").equals("100"));

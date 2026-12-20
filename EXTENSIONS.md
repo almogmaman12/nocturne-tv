@@ -11,7 +11,7 @@ Open Settings → System → Horizon extensions. Browse included examples or cho
 | Field | Accepted value |
 |---|---|
 | schema | Integer 1 |
-| minLauncherBuild | Integer 1–36. Space, wallpaper and Control Center packages require 33. |
+| minLauncherBuild | Integer 1–37. Space, wallpaper and Control Center packages require 33. |
 | id | Stable lowercase dotted identifier with two to six components, each beginning with a letter |
 | version | Increasing integer 1–1,000,000 |
 | name / nameHe | English and Hebrew labels, up to 48 UTF-16 code units each |

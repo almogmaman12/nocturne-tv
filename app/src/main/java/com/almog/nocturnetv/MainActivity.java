@@ -909,9 +909,9 @@ public final class MainActivity extends Activity {
             if ("phone".equals(setting) && uploadedPhoto != null) photo.setImageBitmap(uploadedPhoto);
             else {
                 photo.setImageResource(lucentWallpaperArt(setting, false));
-                if ("phone".equals(setting) && !loadingPhoto && phoneWallpaperFile().isFile()) {
+                if ("phone".equals(setting) && !loadingPhoto && LocalArtwork.stableFile(phoneWallpaperFile()).isFile()) {
                     loadingPhoto = true;
-                    File source = phoneWallpaperFile();
+                    File source = LocalArtwork.stableFile(phoneWallpaperFile());
                     worker.execute(() -> {
                         android.graphics.Bitmap image = android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath());
                         handler.post(() -> {
