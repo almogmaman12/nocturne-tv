@@ -30,7 +30,8 @@ public final class ExtensionFixtures {
         Context c = new Context();
         ExtensionRegistry registry = new ExtensionRegistry(c);
         check(registry.list().isEmpty());
-        String[] filenames = {"twilight.horizon.json", "quiet-clock.horizon.json", "daily-dashboard.horizon.json"};
+        String[] filenames = {"twilight.horizon.json", "quiet-clock.horizon.json", "daily-dashboard.horizon.json",
+                "cinema-space.horizon.json", "lakeside-light.horizon.json", "everyday-controls.horizon.json"};
         for (int i = 0; i < filenames.length; i++) {
             ExtensionRegistry.Package external = ExtensionRegistry.parse(file(filenames[i]).toString());
             ExtensionRegistry.Package bundled = ExtensionExamples.all().get(i);
@@ -40,7 +41,7 @@ public final class ExtensionFixtures {
             check(registry.install(external));
             check(!registry.install(external));
         }
-        check(registry.list().size() == 3);
+        check(registry.list().size() == filenames.length);
         String id = "sample.twilight";
         check(registry.enable(id, true));
         check(new ExtensionRegistry(c).list().get(0).enabled);
@@ -54,14 +55,14 @@ public final class ExtensionFixtures {
         check(LocalProfiles.select(c, "Guest", true));
         check(new ExtensionRegistry(c).list().isEmpty());
         check(LocalProfiles.select(c, "Home", false));
-        check(new ExtensionRegistry(c).list().size() == 3);
+        check(new ExtensionRegistry(c).list().size() == filenames.length);
         check(registry.remove(id));
-        check(registry.list().size() == 2);
+        check(registry.list().size() == filenames.length - 1);
         check(!registry.remove(id));
 
         String theme = file(filenames[0]).toString();
         rejects(new JSONObject(theme).put("schema", 2).toString());
-        rejects(new JSONObject(theme).put("minLauncherBuild", 32).toString());
+        rejects(new JSONObject(theme).put("minLauncherBuild", 34).toString());
         rejects(new JSONObject(theme).put("version", "2").toString());
         rejects(new JSONObject(theme).put("url", "https://example.invalid").toString());
         rejects(new JSONObject(theme).put("id", "../sample").toString());
@@ -84,6 +85,34 @@ public final class ExtensionFixtures {
         widgets = file(filenames[2]);
         widgets.getJSONObject("payload").getJSONObject("cells").put("system", "19,1,6,4");
         rejects(widgets.toString());
+
+        JSONObject space = file(filenames[3]);
+        rejects(new JSONObject(space.toString()).put("minLauncherBuild", 32).toString());
+        rejects(new JSONObject(space.toString()).put("capability", "appearance.apply").toString());
+        rejects(new JSONObject(space.toString()).put("payload", new JSONObject().put("preset", "unknown")).toString());
+        rejects(new JSONObject(space.toString()).put("payload", new JSONObject().put("preset", "CINEMA")
+                .put("script", "import")).toString());
+        JSONObject walls = file(filenames[4]);
+        rejects(new JSONObject(walls.toString()).put("payload", new JSONObject()
+                .put("wallpapers", new JSONArray().put("phone"))).toString());
+        rejects(new JSONObject(walls.toString()).put("payload", new JSONObject()
+                .put("wallpapers", new JSONArray().put("aurora").put("aurora"))).toString());
+        rejects(new JSONObject(walls.toString()).put("payload", new JSONObject()
+                .put("wallpapers", new JSONArray().put("dusk")).put("light", "https://invalid.example")).toString());
+        walls.getJSONObject("payload").remove("light");
+        check(ExtensionRegistry.parse(walls.toString()).payload.getString("light").equals("off"));
+        JSONObject tiles = file(filenames[5]);
+        for (String invalid : new String[]{"dream", "android", "power", "launch"}) {
+            rejects(new JSONObject(tiles.toString()).put("payload", new JSONObject()
+                    .put("tiles", new JSONArray().put(invalid))).toString());
+        }
+        rejects(new JSONObject(tiles.toString()).put("payload", new JSONObject()
+                .put("tiles", new JSONArray().put("wifi")).put("wide", new JSONArray().put("ambient"))).toString());
+        rejects(new JSONObject(tiles.toString()).put("payload", new JSONObject()
+                .put("tiles", new JSONArray().put("wifi").put("wifi"))).toString());
+        tiles.getJSONObject("payload").remove("wide");
+        check(ExtensionRegistry.parse(tiles.toString()).payload.getJSONArray("wide").length() == 0);
+        check(ExtensionRegistry.parse(tiles.toString()).payload.getJSONArray("tiles").getString(1).equals("audio"));
 
         Context corrupt = new Context();
         corrupt.getSharedPreferences("horizon_extensions", 0).edit().putString("registry", "bad").commit();

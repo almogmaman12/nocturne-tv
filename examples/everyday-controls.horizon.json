@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 33,
+  "id": "sample.quickcontrols",
+  "version": 1,
+  "name": "Everyday Controls",
+  "nameHe": "בקרה יומיומית",
+  "description": "Put Wi-Fi, audio, and Ambient at the top of Control Center.",
+  "descriptionHe": "סידור רשת אלחוטית, שמע ותצוגת אווירה בראש מרכז הבקרה.",
+  "type": "controls",
+  "capability": "controls.layout",
+  "payload": {
+    "tiles": [
+      "wifi",
+      "audio",
+      "ambient"
+    ],
+    "wide": [
+      "wifi"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 33,
+  "id": "sample.cinemaspace",
+  "version": 1,
+  "name": "Cinema Space",
+  "nameHe": "מרחב קולנוע",
+  "description": "Create a cinema Space with an Obsidian backdrop, favorites and recent apps.",
+  "descriptionHe": "יצירת מרחב קולנוע עם רקע אובסידיאן, מועדפים ואפליקציות אחרונות.",
+  "type": "space",
+  "capability": "space.create",
+  "payload": {
+    "preset": "CINEMA"
+  }
+}

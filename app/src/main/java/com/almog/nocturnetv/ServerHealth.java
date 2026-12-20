@@ -133,13 +133,26 @@ final class ServerHealth {
                 .setTitle(t("Checking local endpoint…", "הכתובת המקומית נבדקת…"))
                 .setNegativeButton(t("Close", "סגירה"), null));
         AtomicBoolean dismissed = new AtomicBoolean();
-        pending.setOnDismissListener(dialog -> dismissed.set(true));
+        android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+        java.util.concurrent.atomic.AtomicReference<HttpURLConnection> connection = new java.util.concurrent.atomic.AtomicReference<>();
+        Runnable deadline = () -> {
+            if (!pending.isShowing()) return;
+            pending.dismiss();
+            if (usable()) report(slot,t("Check timed out","תם הזמן לבדיקה"));
+        };
+        pending.setOnDismissListener(dialog -> {
+            dismissed.set(true);
+            timer.removeCallbacks(deadline);
+            HttpURLConnection active = connection.getAndSet(null);
+            if (active != null) new Thread(active::disconnect, "Nocturne health cleanup").start();
+        });
+        timer.postDelayed(deadline,6500);
         try {
             worker.execute(() -> {
                 if (dismissed.get()) return;
                 String status;
                 if (PROBE_ACTIVE.compareAndSet(false, true)) {
-                    try { status = probe(uri); }
+                    try { status = probe(uri,connection,dismissed); }
                     finally { PROBE_ACTIVE.set(false); }
                 } else {
                     status = t("A check is already running. Try again in a moment.",
@@ -157,7 +170,7 @@ final class ServerHealth {
         }
     }
 
-    private String probe(URI uri) {
+    private String probe(URI uri, java.util.concurrent.atomic.AtomicReference<HttpURLConnection> holder, AtomicBoolean dismissed) {
         HttpURLConnection connection = null;
         long start = SystemClock.elapsedRealtime();
         try {
@@ -168,6 +181,8 @@ final class ServerHealth {
             connection.setUseCaches(false);
             connection.setRequestMethod("HEAD");
             connection.setRequestProperty("Connection", "close");
+            holder.set(connection);
+            if (dismissed.get()) return "";
             int status = connection.getResponseCode();
             if (status < 100 || status > 599) return t("The server did not return an HTTP status.", "השרת לא החזיר קוד מצב HTTP.");
             String message = status >= 200 && status < 300 ? t("Healthy", "תקין")
@@ -183,6 +198,7 @@ final class ServerHealth {
         } catch (IOException | SecurityException unavailable) {
             return t("Server unavailable. Check that it is running and reachable.", "השרת אינו זמין. בדקו שהוא פועל ונגיש ברשת המקומית.");
         } finally {
+            holder.set(null);
             if (connection != null) connection.disconnect();
         }
     }

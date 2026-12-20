@@ -17,7 +17,7 @@ import org.json.JSONTokener;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    private static final int ADAPTER_BUILD = 31;
+    private static final int ADAPTER_BUILD = 33;
     private static final int MAX_STORE_CHARS = MAX_BYTES * MAX_PACKAGES + 4_096;
     private static final String STORE_KEY = "registry";
     private static final String[][] THEME_OPTIONS = {
@@ -30,6 +30,11 @@ final class ExtensionRegistry {
             {"lucentShadow", "none", "soft"},
             {"wallpaper", "aurora", "stillwater", "tideline", "obsidian", "porcelain", "dusk", "solid"}
     };
+    private static final List<String> BUILT_IN_WALLPAPERS = Arrays.asList(
+            "aurora", "stillwater", "tideline", "obsidian", "porcelain", "dusk", "solid");
+    private static final List<String> LIGHTING = Arrays.asList("off", "drift", "dawn", "moonlight");
+    private static final List<String> SAFE_TILES = Arrays.asList(
+            "wifi", "bluetooth", "display", "audio", "network", "installed", "ambient");
     private final SharedPreferences store;
 
     ExtensionRegistry(Context context) {
@@ -38,7 +43,7 @@ final class ExtensionRegistry {
 
     static final class Package {
         final String id, name, nameHe, type, description, descriptionHe;
-        final int version;
+        final int version, minLauncherBuild;
         final boolean enabled;
         final JSONObject payload;
         private final JSONObject manifest;
@@ -52,6 +57,7 @@ final class ExtensionRegistry {
             description = manifest.getString("description");
             descriptionHe = manifest.getString("descriptionHe");
             version = manifest.getInt("version");
+            minLauncherBuild = manifest.getInt("minLauncherBuild");
             this.enabled = enabled;
             payload = new JSONObject(manifest.getJSONObject("payload").toString());
         }
@@ -101,7 +107,8 @@ final class ExtensionRegistry {
     private static Package parseManifest(JSONObject input, boolean enabled) throws JSONException {
         allowed(input, "schema", "id", "name", "nameHe", "description", "descriptionHe",
                 "type", "version", "minLauncherBuild", "capability", "payload");
-        if (integer(input, "schema") != 1 || integer(input, "minLauncherBuild") > ADAPTER_BUILD)
+        int minimum = integer(input, "minLauncherBuild");
+        if (integer(input, "schema") != 1 || minimum > ADAPTER_BUILD)
             throw new JSONException("Compatibility");
         int version = integer(input, "version");
         if (version < 1 || version > 1_000_000) throw new JSONException("Version");
@@ -124,10 +131,22 @@ final class ExtensionRegistry {
                 if (!"widgets.layout".equals(capability)) throw new JSONException("Capability");
                 canonical = widgets(payload);
                 break;
+            case "space":
+                if (minimum < 33 || !"space.create".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical = space(payload);
+                break;
+            case "wallpapers":
+                if (minimum < 33 || !"wallpaper.choose".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical = wallpapers(payload);
+                break;
+            case "controls":
+                if (minimum < 33 || !"controls.layout".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical = controls(payload);
+                break;
             default: throw new JSONException("Unsupported type");
         }
         JSONObject manifest = new JSONObject()
-                .put("schema", 1).put("minLauncherBuild", integer(input, "minLauncherBuild"))
+                .put("schema", 1).put("minLauncherBuild", minimum)
                 .put("version", version).put("id", id).put("type", type).put("capability", capability)
                 .put("name", label(input, "name", 48)).put("nameHe", label(input, "nameHe", 48))
                 .put("description", label(input, "description", 220)).put("descriptionHe", label(input, "descriptionHe", 220))
@@ -175,6 +194,44 @@ final class ExtensionRegistry {
         if (!Arrays.asList("landscape", "black", "glass", "playing", "weather", "calendar", "analog").contains(style))
             throw new JSONException("Ambient style");
         return new JSONObject().put("style", style);
+    }
+
+    private static JSONObject space(JSONObject input) throws JSONException {
+        allowed(input, "preset");
+        String key = label(input, "preset", 16);
+        try {
+            return new JSONObject().put("preset", SpacePreset.valueOf(key).name());
+        } catch (IllegalArgumentException invalid) {
+            throw new JSONException("Space template");
+        }
+    }
+
+    private static List<String> choices(JSONArray input, List<String> whitelist) throws JSONException {
+        if (input.length() > whitelist.size()) throw new JSONException("Too many choices");
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < input.length(); i++) {
+            Object option = input.get(i);
+            if (!(option instanceof String) || !whitelist.contains(option) || result.contains(option))
+                throw new JSONException("Invalid or repeated choice");
+            result.add((String) option);
+        }
+        return result;
+    }
+
+    private static JSONObject wallpapers(JSONObject input) throws JSONException {
+        allowed(input, "wallpapers", "light");
+        List<String> images = choices(input.getJSONArray("wallpapers"), BUILT_IN_WALLPAPERS);
+        String light = input.has("light") ? label(input, "light", 16) : "off";
+        if (images.isEmpty() || !LIGHTING.contains(light)) throw new JSONException("Wallpaper collection");
+        return new JSONObject().put("wallpapers", new JSONArray(images)).put("light", light);
+    }
+
+    private static JSONObject controls(JSONObject input) throws JSONException {
+        allowed(input, "tiles", "wide");
+        List<String> tiles = choices(input.getJSONArray("tiles"), SAFE_TILES);
+        if (tiles.isEmpty()) throw new JSONException("Control tiles");
+        List<String> wide = input.has("wide") ? choices(input.getJSONArray("wide"), tiles) : Collections.emptyList();
+        return new JSONObject().put("tiles", new JSONArray(tiles)).put("wide", new JSONArray(wide));
     }
 
     private static JSONObject widgets(JSONObject input) throws JSONException {

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -175,6 +176,9 @@ final class ExtensionManager {
     private String category(String type) {
         if ("theme".equals(type)) return t("Theme", "ערכת עיצוב");
         if ("ambient".equals(type)) return t("Ambient", "תצוגת אווירה");
+        if ("space".equals(type)) return t("Space preset", "תבנית מרחב");
+        if ("wallpapers".equals(type)) return t("Wallpaper collection", "אוסף טפטים");
+        if ("controls".equals(type)) return t("Control Center preset", "תבנית מרכז הבקרה");
         return t("Widget arrangement", "סידור רכיבים");
     }
 
@@ -244,12 +248,65 @@ final class ExtensionManager {
         switch (item.type) {
             case "theme": change = t("Change appearance in the current Space.", "שינוי העיצוב במרחב הנוכחי."); break;
             case "ambient": change = t("Change the Ambient style in the current Space.", "שינוי סגנון תצוגת האווירה במרחב הנוכחי."); break;
+            case "space":
+                SpacePreset preset = SpacePreset.valueOf(item.payload.optString("preset"));
+                change = t("Create a new Space using the ", "יצירת מרחב חדש באמצעות התבנית ")
+                        + t(preset.english, preset.hebrew) + ".";
+                break;
+            case "wallpapers":
+                change = t("Choose a built-in wallpaper for the current Space.", "בחירת טפט מובנה למרחב הנוכחי.")
+                        + "\n" + choices(item.payload.optJSONArray("wallpapers"), false)
+                        + "\n" + t("Lighting · ", "תאורה · ") + wallpaperLabel(item.payload.optString("light"));
+                break;
+            case "controls":
+                change = t("Replace the tile arrangement in the current Space. Only available tiles are applied.",
+                        "החלפת סידור האריחים במרחב הנוכחי. יתווספו רק אריחים זמינים.")
+                        + "\n" + choices(item.payload.optJSONArray("tiles"), true);
+                break;
             default: change = t("Add an arrangement of existing widgets to the layout library.",
                     "הוספת סידור של רכיבים קיימים לספריית הפריסות.");
         }
         return item.description(hebrew) + "\n\n" + category(item.type) + "   ·   "
-                + t("Version ", "גרסה ") + item.version + "\n" + item.id + "\n\n"
+                + t("Version ", "גרסה ") + item.version + "\n" + item.id
+                + "\n" + t("Launcher build required · ", "גרסת משגר נדרשת · ") + item.minLauncherBuild + "\n\n"
                 + t("Capability on Apply", "הרשאה בעת החלה") + "\n" + change;
+    }
+
+    private String choices(JSONArray values, boolean tiles) {
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < values.length(); i++) {
+            String key = values.optString(i);
+            labels.add(tiles ? tileLabel(key) : wallpaperLabel(key));
+        }
+        return android.text.TextUtils.join("  ·  ", labels);
+    }
+
+    private String wallpaperLabel(String key) {
+        switch (key) {
+            case "aurora": case "stillwater": return t("Stillwater", "אגם שקט");
+            case "tideline": return t("Tideline", "קו גאות");
+            case "obsidian": return t("Obsidian", "אובסידיאן");
+            case "porcelain": return t("Porcelain", "חרסינה");
+            case "dusk": return t("Dusk", "דמדומים");
+            case "solid": return t("Solid", "אחיד");
+            case "drift": return t("Drift", "זרימה");
+            case "dawn": return t("Dawn", "שחר");
+            case "moonlight": return t("Moonlight", "אור ירח");
+            default: return t("Off", "כבויה");
+        }
+    }
+
+    private String tileLabel(String key) {
+        switch (key) {
+            case "wifi": return t("Wi-Fi", "רשת אלחוטית");
+            case "bluetooth": return t("Bluetooth", "בלוטות׳");
+            case "display": return t("Display", "תצוגה");
+            case "audio": return t("Audio", "שמע");
+            case "network": return t("Network information", "מידע על הרשת");
+            case "installed": return t("Installed apps", "אפליקציות מותקנות");
+            case "ambient": return t("Ambient", "תצוגת אווירה");
+            default: return key;
+        }
     }
 
     private void writeError() {

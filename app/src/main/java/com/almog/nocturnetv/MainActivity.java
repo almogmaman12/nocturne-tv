@@ -103,6 +103,7 @@ public final class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService healthWorker = Executors.newSingleThreadExecutor();
     private final Map<String, App> apps = new LinkedHashMap<>();
     private final Map<String, View> focusTargets = new LinkedHashMap<>();
     private final Map<String, Jellyfin.Item> focusMedia = new HashMap<>();
@@ -330,6 +331,7 @@ public final class MainActivity extends Activity {
         unregisterReceiver(packageReceiver);
         handler.removeCallbacksAndMessages(null);
         worker.shutdownNow();
+        healthWorker.shutdownNow();
         jellyfin.close();
         updates.close();
         super.onDestroy();
@@ -814,6 +816,16 @@ public final class MainActivity extends Activity {
             } else bar.addView(indicators, new LinearLayout.LayoutParams(dp(147), -2));
         } else if (showStatus) {
             bar.addView(status, new LinearLayout.LayoutParams(dp(122), -2));
+        }
+        if (isLucent() && !safe() && "home".equals(page) && !editingHome
+                && profile.enabled("lucentIsland",false) && phonePreview == null) {
+            HomeLayouts.Layout selected = currentComposition();
+            int index = profile.enabled("clock", true) && selected != null && selected.clockStart
+                    ? bar.getChildCount()-1 : 0;
+            bar.removeViewAt(index);
+            LucentIsland island = new LucentIsland(this,profile,rtl(),lucentLight,accent(),
+                    this::musicStage, () -> render("notifications",null));
+            bar.addView(island,index,new LinearLayout.LayoutParams(dp(152),dp(38)));
         }
         return bar;
     }
@@ -4676,7 +4688,7 @@ public final class MainActivity extends Activity {
     }
 
     private void serverHealth() {
-        ServerHealth.show(this,rtl(),worker,this::styleLucentDialog);
+        ServerHealth.show(this,rtl(),healthWorker,this::styleLucentDialog);
     }
 
     private void commands() {
@@ -5117,6 +5129,9 @@ public final class MainActivity extends Activity {
                 action(t("App folders", "תיקיות אפליקציות"), "settings:categories", () -> render("categories", null));
                 action(t("App switcher", "מעבר בין אפליקציות"), "settings:switcher", this::showAppSwitcher);
                 action(t("Now Playing", "מתנגן עכשיו"), "settings:playing", () -> render("playing", null));
+                toggle("lucent:island", "lucentIsland", t("Home media and notification capsule", "מדיה והתראות בראש מסך הבית"), false);
+                if (profile.enabled("lucentIsland",false))
+                    toggle("lucent:island-privacy","lucentIslandPrivacy",t("Hide capsule details","הסתרת פרטים בראש המסך"),false);
                 action(t("Notifications", "התראות"), "settings:notifications", () -> render("notifications", null));
                 action(t("Control Center tiles","אריחי מרכז הבקרה"), "settings:tiles",this::editControlTiles);
                 action(t("Control Center shortcuts", "קיצורי מרכז הבקרה"), "settings:control-shortcuts", this::chooseControlShortcuts);
@@ -6643,6 +6658,59 @@ public final class MainActivity extends Activity {
         if (!item.enabled || safe() || editingHome || phone != null) return;
         try {
             switch (item.type) {
+                case "space":
+                    createSpace(new LocalSpaces(this),SpacePreset.valueOf(item.payload.getString("preset")));
+                    break;
+                case "wallpapers":
+                    org.json.JSONArray walls = item.payload.getJSONArray("wallpapers");
+                    List<String> names = new ArrayList<>();
+                    List<Runnable> choices = new ArrayList<>();
+                    Map<String,String> labels = routineHost.options(RoutineEngine.Action.WALLPAPER);
+                    for (int i=0; i<walls.length(); i++) {
+                        String id = walls.getString(i);
+                        names.add(labels.getOrDefault(id,t("Stillwater","אגם שקט")));
+                        choices.add(() -> {
+                            try {
+                                JSONObject updated = new JSONObject(profile.json()).put("wallpaper",id)
+                                        .put("liveLight",item.payload.optString("light","off"))
+                                        .put("lucentRotation","off").put("lucentNightWallpaper",false);
+                                profile.importJson(updated.toString());
+                                render("home",null);
+                            } catch (org.json.JSONException invalid) { toast(t("Cannot save wallpaper","שמירת הטפט נכשלה")); }
+                        });
+                    }
+                    menu(t("Choose a wallpaper · replaces rotation","בחירת טפט · מבטלת החלפה אוטומטית"),names,choices);
+                    break;
+                case "controls":
+                    org.json.JSONArray tiles = item.payload.getJSONArray("tiles");
+                    org.json.JSONArray wide = item.payload.getJSONArray("wide");
+                    List<String> available = new ArrayList<>(), large = new ArrayList<>(), descriptions = new ArrayList<>();
+                    for (int i=0; i<tiles.length(); i++) {
+                        String key = tiles.getString(i);
+                        int index = Arrays.asList(QUICK_KEYS).indexOf(key);
+                        if (index >= 0 && quickAvailable(index)) {
+                            available.add(key);
+                            descriptions.add(quickLabel(key));
+                        }
+                    }
+                    for (int i=0;i<wide.length();i++) if (available.contains(wide.getString(i))) large.add(wide.getString(i));
+                    if (available.isEmpty()) { toast(t("No supported tiles","אין אריחים נתמכים")); return; }
+                    AlertDialog confirm = new AlertDialog.Builder(this)
+                            .setTitle(t("Replace Quick controls tiles?", "להחליף את אריחי הבקרה המהירה?"))
+                            .setMessage(TextUtils.join("   ·   ",descriptions))
+                            .setNegativeButton(t("Cancel","ביטול"),null)
+                            .setPositiveButton(t("Apply","החלה"),(d,w) -> {
+                                try {
+                                    profile.importJson(new JSONObject(profile.json())
+                                            .put("controlTiles",new org.json.JSONArray(available))
+                                            .put("wideTiles",new org.json.JSONArray(large))
+                                            .put("tileOrderCustom",true).toString());
+                                    showControlCenter();
+                                } catch (org.json.JSONException invalid) { toast(t("Cannot save tiles","שמירת האריחים נכשלה")); }
+                            }).show();
+                    styleLucentDialog(confirm);
+                    confirm.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+                    break;
                 case "theme":
                     profile.applyAppearance(item.payload);
                     render("home",null);

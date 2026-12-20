@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 33,
+  "id": "sample.lakeside",
+  "version": 1,
+  "name": "Lakeside Light",
+  "nameHe": "אור על האגם",
+  "description": "Choose Stillwater or Tideline with moving Dawn lighting.",
+  "descriptionHe": "בחירה בין אגם שקט לקו גאות עם תאורת שחר בתנועה.",
+  "type": "wallpapers",
+  "capability": "wallpaper.choose",
+  "payload": {
+    "wallpapers": [
+      "stillwater",
+      "tideline"
+    ],
+    "light": "dawn"
+  }
+}
