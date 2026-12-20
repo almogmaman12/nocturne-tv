@@ -141,6 +141,26 @@ public final class SpaceFixtures {
         check(many.select(archivedId));
         check(many.current().equals(archivedName));
 
+        Context art = new Context();
+        LocalSpaces artSpaces = new LocalSpaces(art);
+        java.nio.file.Path root = java.nio.file.Files.createDirectories(art.getFilesDir().toPath());
+        java.nio.file.Path legacyBanner = java.nio.file.Files.createDirectories(root.resolve("app-artwork")).resolve("test.app.jpg");
+        java.nio.file.Files.write(legacyBanner,new byte[]{1});
+        check(LocalArtwork.selectedApp(art,"test.app").toPath().equals(legacyBanner));
+        java.nio.file.Path banner = LocalArtwork.appArtwork(art,"test.app").toPath();
+        java.nio.file.Files.createDirectories(banner.getParent());
+        java.nio.file.Files.write(banner,new byte[]{2});
+        java.nio.file.Files.write(root.resolve("lucent-wallpaper.jpg.bak"),new byte[]{4});
+        java.nio.file.Files.write(root.resolve("lucent-wallpaper.jpg.new"),new byte[]{9});
+        check(artSpaces.duplicate("Clone"));
+        check(java.nio.file.Files.readAllBytes(root.resolve("lucent-wallpaper_s1.jpg"))[0]==4);
+        check(java.nio.file.Files.readAllBytes(LocalArtwork.selectedApp(art,"test.app").toPath())[0]==2);
+        java.nio.file.Files.write(LocalArtwork.appArtwork(art,"test.app").toPath(),new byte[0]);
+        check(!LocalArtwork.hasCustomApp(art,"test.app"));
+        check(artSpaces.select(0) && LocalArtwork.hasCustomApp(art,"test.app"));
+        check(java.nio.file.Files.readAllBytes(legacyBanner)[0]==1);
+        check(LocalProfiles.select(art,"Independent",true));
+        check(LocalArtwork.selectedApp(art,"test.app").toPath().equals(legacyBanner));
         Context protectedFiles = new Context();
         java.nio.file.Path pending = java.nio.file.Files.createDirectories(protectedFiles.getFilesDir().toPath())
                 .resolve("phone-wallpaper_s1.jpg.new");

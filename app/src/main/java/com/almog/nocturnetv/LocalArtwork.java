@@ -22,7 +22,7 @@ final class LocalArtwork {
 
     static boolean hasWallpaper(Context context) {
         File directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        return importedWallpaper(context).isFile()
+        return stableFile(importedWallpaper(context)).isFile()
                 || (directory != null && new File(directory, "wallpaper.jpg").isFile());
     }
 
@@ -59,14 +59,33 @@ final class LocalArtwork {
         return image;
     }
 
-    private static File appArtwork(Context context, String id) {
-        if (!id.matches("[A-Za-z0-9_.]{1,210}")) throw new IllegalArgumentException("Invalid package name");
-        return new File(new File(context.getFilesDir(), "app-artwork"), id + ".jpg");
+    static File appDirectory(Context context, String suffix) {
+        return new File(context.getFilesDir(), "space-banners" + suffix);
     }
 
-    static Bitmap customApp(Context context, String id) { return load(appArtwork(context, id), 480); }
+    static File stableFile(File file) {
+        File backup = new File(file.getPath() + ".bak");
+        return backup.isFile() ? backup : file;
+    }
 
-    static boolean hasCustomApp(Context context, String id) { return appArtwork(context, id).isFile(); }
+    static File appArtwork(Context context, String id) {
+        if (!id.matches("[A-Za-z0-9_.]{1,210}")) throw new IllegalArgumentException("Invalid package name");
+        return new File(appDirectory(context,LocalSpaces.suffix(context)), id + ".jpg");
+    }
+
+    static File selectedApp(Context context, String id) {
+        File scoped = stableFile(appArtwork(context,id));
+        // A committed zero-byte override selects the factory banner in this Space only.
+        if (scoped.exists()) return scoped;
+        return stableFile(new File(new File(context.getFilesDir(),"app-artwork"),id + ".jpg"));
+    }
+
+    static Bitmap customApp(Context context, String id) { return load(selectedApp(context,id),480); }
+
+    static boolean hasCustomApp(Context context, String id) {
+        File file = selectedApp(context,id);
+        return file.isFile() && file.length() > 0;
+    }
 
     static void importApp(Context context, String id, Uri uri) throws IOException {
         File destination = appArtwork(context, id);
@@ -75,7 +94,14 @@ final class LocalArtwork {
         importImage(context, uri, destination, 640);
     }
 
-    static void restoreApp(Context context, String id) { new AtomicFile(appArtwork(context, id)).delete(); }
+    static boolean restoreApp(Context context, String id) {
+        AtomicFile marker = new AtomicFile(appArtwork(context,id));
+        try {
+            FileOutputStream stream = marker.startWrite();
+            marker.finishWrite(stream);
+            return !hasCustomApp(context,id);
+        } catch (IOException failure) { return false; }
+    }
 
     private static File folderArtwork(Context context, String token) {
         if (!token.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("Invalid folder image");
@@ -101,7 +127,8 @@ final class LocalArtwork {
     }
 
     private static Bitmap load(File file, int maxDimension) {
-        if (!file.isFile() || file.length() > 16_000_000) return null;
+        file = stableFile(file);
+        if (!file.isFile() || file.length() == 0 || file.length() > 16_000_000) return null;
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getPath(), options);

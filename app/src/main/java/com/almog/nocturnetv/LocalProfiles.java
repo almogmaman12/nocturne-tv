@@ -48,7 +48,6 @@ final class LocalProfiles {
             edit.putString("p"+id,name);
         }
         if (id < 0) return false;
-        edit.putInt("current",id).apply();
-        return true;
+        return edit.putInt("current",id).commit();
     }
 }

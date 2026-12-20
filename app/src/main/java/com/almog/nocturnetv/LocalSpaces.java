@@ -205,7 +205,8 @@ final class LocalSpaces {
 
     private static boolean containsHistoryArt(SharedPreferences backups, String token) {
         try {
-            return backups.getString("history", "").contains(token);
+            return backups.getString("history", "").contains(token)
+                    || backups.getString("history_previous", "").contains(token);
         } catch (ClassCastException unreadable) {
             return true;
         }
@@ -229,6 +230,7 @@ final class LocalSpaces {
     }
 
     private boolean occupied(String target) {
+        if (LocalArtwork.appDirectory(context,target).exists()) return true;
         for (String prefix : WALLPAPERS) {
             String base = prefix + target + ".jpg";
             for (String extension : new String[]{"", ".bak", ".new"}) {
@@ -267,16 +269,38 @@ final class LocalSpaces {
         if (preset == null) {
             String source = suffix(context);
             for (String prefix : WALLPAPERS) {
-                File file = new File(context.getFilesDir(), prefix + source + ".jpg");
+                File file = LocalArtwork.stableFile(new File(context.getFilesDir(), prefix + source + ".jpg"));
                 if (!file.isFile()) continue;
                 if (file.length() > 16_000_000L) return false;
                 Files.copy(file.toPath(), new File(context.getFilesDir(), prefix + target + ".jpg").toPath());
             }
         }
+        if (!copyBanners(suffix(context),target)) return false;
         // Commit the data first. A failed copy never makes a partial Space selectable.
         return writeSettings(target, profile)
                 && writeLibrary("nocturne_layouts", target, "layouts", library)
                 && writeLibrary("nocturne_themes", target, "themes", collection.toString());
+    }
+
+    private boolean copyBanners(String source, String target) throws IOException {
+        File origin = LocalArtwork.appDirectory(context,source);
+        if (!origin.exists()) return true;
+        File[] files = origin.listFiles();
+        if (files == null) return false;
+        java.util.Map<String,File> banners = new java.util.LinkedHashMap<>();
+        for (File file : files) {
+            String name = file.getName();
+            if (name.endsWith(".bak")) name = name.substring(0,name.length()-4);
+            if (!name.matches("[A-Za-z0-9_.]{1,210}[.]jpg")) continue;
+            File stable = LocalArtwork.stableFile(new File(origin,name));
+            if (!stable.isFile() || stable.length() > 16_000_000L) return false;
+            banners.put(name,stable);
+        }
+        File destination = LocalArtwork.appDirectory(context,target);
+        if (!banners.isEmpty() && !destination.mkdirs()) return false;
+        for (java.util.Map.Entry<String,File> entry : banners.entrySet())
+            Files.copy(entry.getValue().toPath(),new File(destination,entry.getKey()).toPath());
+        return true;
     }
 
     private boolean writeSettings(String target, String profile) {
