@@ -1213,3 +1213,11 @@ H20-011/015/018, H10-035/043 · coordinator with independent review
 Space-specific backups for imported photos and custom banners. Recovery checks dimensions and integrity, isolates two undo generations, and keeps the current wallpaper selection. Older Companion drafts preserve widget colors.
 
 719 Java checks, integration fixtures and 14 Node tests passed from staged snapshot. Device Lab saved a JPEG, replaced it, restored and undid the restore, verifying the exact bytes. In-place installation over 36, signer and pulled APK hash verified. Interrupted image sidecars currently block replacement to preserve them. No full profile archive yet.
+
+## Build 38 · 0230951
+
+H11-002, H14 · folder and Ambient specialists with coordinator
+
+One level of nested launcher folders and opt-in local wallpaper slideshow. Parent deletion leaves child folders at top level. Only active Spaces of the same profile can contribute photos.
+
+742 Java checks including 23 folder hierarchy assertions, integrations and 14 Node tests passed. English and Hebrew lab folders inspected, Hebrew slideshow changed photos at 15 seconds. Adjusted clipping and animated Back. Signed APK installed over 37, matching certificate and pulled digest, Home and fallback verified. Folder depth is intentionally limited. Verify ongoing focus across folder and editor transitions.

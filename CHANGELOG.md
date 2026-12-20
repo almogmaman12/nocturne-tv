@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 6 · build 38 · 0230951
+
+One level of nested launcher folders and opt-in local wallpaper slideshow. Parent deletion leaves child folders at top level. Only active Spaces of the same profile can contribute photos. APK SHA-256 92E95B746B8144718D5F41AAC9F261ED1BC8EAA42C747838F0CEDCEF65385A10.
+
 ## Horizon developer preview 5 · build 37 · e64c645
 
 Space-specific backups for imported photos and custom banners. Recovery checks dimensions and integrity, isolates two undo generations, and keeps the current wallpaper selection. Older Companion drafts preserve widget colors. APK SHA-256 CAFB8F53695F270EDC3527FB4CC715CA7A8C9BA859CCFBF5A62F1EEE998E00B3.
