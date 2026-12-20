@@ -18,6 +18,9 @@ import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -43,6 +46,14 @@ final class MusicStage extends Dialog {
     private FrameLayout stage;
     private TextView source, title, artist, time, rate, empty, back, setup;
     private ImageView cover;
+    private View artworkContent, lyricsContent;
+    private TextView headingTitle, lyricsToggle, currentLyric, nextLyric;
+    private TimedLyrics lyrics;
+    private TimedLyrics.Range shownRange;
+    private String lyricsId, lyricsPayload;
+    private long lyricsDuration;
+    private boolean lyricsOpen;
+    private int shownLine = -2, shownNext = -2;
     private ProgressBar timeline;
     private LinearLayout controls;
     private Bitmap bitmap;
@@ -111,6 +122,7 @@ final class MusicStage extends Dialog {
             updateArt(null);
             controlsKey = "";
             controls.removeAllViews();
+            resetLyrics();
             shownSession = null;
             shownSource = shownPackage = null;
             authorized = false;
@@ -145,15 +157,29 @@ final class MusicStage extends Dialog {
 
         LinearLayout heading = new LinearLayout(activity);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = text(t("Now Playing", "מתנגן עכשיו"), 19, true);
-        heading.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+        headingTitle = text(t("Now Playing", "מתנגן עכשיו"), 19, true);
+        heading.addView(headingTitle, new LinearLayout.LayoutParams(0, -2, 1f));
         back = button("close", t("Close player", "סגירת הנגן"), this::dismiss);
+        lyricsToggle = button("lyrics",t("Lyrics","מילים"),() -> {
+            if (lyrics == null || !authorized) return;
+            if (!LucentNotificationAccess.isAuthorized(activity)) { refresh(); return; }
+            lyricsOpen = !lyricsOpen;
+            applyLyricsVisibility();
+            updatePosition();
+        });
+        lyricsToggle.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lyricsButton = new LinearLayout.LayoutParams(-2,dp(44));
+        lyricsButton.setMarginEnd(dp(10));
+        heading.addView(lyricsToggle,lyricsButton);
         heading.addView(back, new LinearLayout.LayoutParams(-2, dp(44)));
         panel.addView(heading, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout content = new LinearLayout(activity);
         content.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+        FrameLayout body = new FrameLayout(activity);
+        panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+        artworkContent = content;
+        body.addView(content,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout poster = new FrameLayout(activity);
         poster.setForegroundGravity(Gravity.CENTER);
         poster.setBackground(shape(0xff1c2839, 24));
@@ -186,6 +212,25 @@ final class MusicStage extends Dialog {
         setup = button("setup", t("Open Android notification access", "פתיחת גישה להתראות ב־Android"),
                 this::openAccess);
         metadata.addView(setup, new LinearLayout.LayoutParams(-2, dp(48)));
+
+        LinearLayout lyricsPanel = new LinearLayout(activity);
+        lyricsPanel.setOrientation(LinearLayout.VERTICAL);
+        lyricsPanel.setGravity(Gravity.CENTER_VERTICAL);
+        lyricsPanel.setPaddingRelative(dp(22),dp(6),dp(22),dp(6));
+        lyricsPanel.setBackground(shape(0xa4213042,24));
+        currentLyric = text("",32,true);
+        currentLyric.setMaxLines(3);
+        currentLyric.setGravity(Gravity.CENTER);
+        nextLyric = text("",22,false);
+        nextLyric.setMaxLines(2);
+        nextLyric.setGravity(Gravity.CENTER);
+        nextLyric.setTextColor(0xffb9c8db);
+        nextLyric.setPaddingRelative(0,dp(12),0,0);
+        lyricsPanel.addView(currentLyric,new LinearLayout.LayoutParams(-1,-2));
+        lyricsPanel.addView(nextLyric,new LinearLayout.LayoutParams(-1,-2));
+        lyricsContent = lyricsPanel;
+        lyricsContent.setVisibility(View.GONE);
+        body.addView(lyricsContent,new FrameLayout.LayoutParams(-1,-1));
 
         timeline = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         timeline.setMax(1000);
@@ -248,8 +293,81 @@ final class MusicStage extends Dialog {
         Bitmap next = metadata == null ? null : metadata.getDescription().getIconBitmap();
         if (next != null && (next.isRecycled() || next.getWidth() > 2048 || next.getHeight() > 2048)) next = null;
         if (switched || bitmap != next) updateArt(next);
+        updateLyrics(metadata,state,switched);
         updateControls(state, controller != null);
         updatePosition();
+    }
+
+    private void updateLyrics(MediaMetadata metadata, PlaybackState state, boolean switched) {
+        if (switched) resetLyrics();
+        String id = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+        if (id != null && id.length() > 512) id = null;
+        String payload = metadata == null ? null : metadata.getString(TimedLyrics.KEY);
+        if (payload != null && payload.length() > TimedLyrics.MAX_BYTES) payload = null;
+        if (!Objects.equals(id,lyricsId) || !Objects.equals(payload,lyricsPayload) || duration != lyricsDuration) {
+            if (!Objects.equals(id,lyricsId)) lyricsOpen = false;
+            lyrics = TimedLyrics.read(id,duration,payload);
+            lyricsId = id;
+            lyricsPayload = payload;
+            lyricsDuration = duration;
+            shownLine = shownNext = -2;
+            shownRange = null;
+        }
+        if (lyrics == null || state == null || MediaSessions.position(state,duration) < 0
+                || state.getState() == PlaybackState.STATE_STOPPED
+                || state.getState() == PlaybackState.STATE_ERROR) lyricsOpen = false;
+        applyLyricsVisibility();
+    }
+
+    private void applyLyricsVisibility() {
+        PlaybackState state = authorized ? media.state() : null;
+        boolean available = lyrics != null && state != null && MediaSessions.position(state,duration) >= 0
+                && state.getState() != PlaybackState.STATE_STOPPED && state.getState() != PlaybackState.STATE_ERROR;
+        if (!available) lyricsOpen = false;
+        if (!available && lyricsToggle.hasFocus()) back.requestFocus();
+        lyricsToggle.setVisibility(available ? View.VISIBLE : View.GONE);
+        String label = lyricsOpen ? t("Artwork","עטיפה") : t("Lyrics","מילים");
+        lyricsToggle.setText(label);
+        lyricsToggle.setContentDescription(label);
+        headingTitle.setText(lyricsOpen ? title.getText() : t("Now Playing", "מתנגן עכשיו"));
+        artworkContent.setVisibility(lyricsOpen ? View.GONE : View.VISIBLE);
+        lyricsContent.setVisibility(lyricsOpen ? View.VISIBLE : View.GONE);
+        if (!lyricsOpen) {
+            currentLyric.setText("");
+            nextLyric.setText("");
+            shownLine = shownNext = -2;
+            shownRange = null;
+        }
+    }
+
+    private void resetLyrics() {
+        lyrics = null;
+        lyricsId = lyricsPayload = null;
+        lyricsDuration = 0;
+        applyLyricsVisibility();
+    }
+
+    private void renderLyrics(long position) {
+        int index = lyrics.activeLine(position);
+        int upcoming = lyrics.upcomingLine(position);
+        TimedLyrics.Line line = index < 0 ? null : lyrics.lines[index];
+        TimedLyrics.Range range = line == null ? null : line.activeRange(position);
+        if (shownLine != index || shownRange != range) {
+            if (line == null) currentLyric.setText("");
+            else if (range == null) currentLyric.setText(line.text);
+            else {
+                SpannableString highlighted = new SpannableString(line.text);
+                highlighted.setSpan(new ForegroundColorSpan(0xffaeddff),range.from,range.to,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                currentLyric.setText(highlighted);
+            }
+            shownLine = index;
+            shownRange = range;
+        }
+        if (shownNext != upcoming) {
+            nextLyric.setText(upcoming < 0 ? "" : lyrics.lines[upcoming].text);
+            shownNext = upcoming;
+        }
     }
 
     private void updateArt(Bitmap next) {
@@ -413,7 +531,10 @@ final class MusicStage extends Dialog {
         if (known) timeline.setProgress((int) (1000.0 * position / duration));
         time.setText(known ? MediaSessions.clock(position) + "   /   " + MediaSessions.clock(duration) : "");
         rate.setText(stateLabel(playback));
-        if (known && MediaSessions.playing(playback) && position < duration) stage.postDelayed(ticker, 1000);
+        if (lyricsOpen && lyrics != null && known) renderLyrics(position);
+        if (known && MediaSessions.playing(playback) && position < duration)
+            stage.postDelayed(ticker, lyricsOpen ? 50 : 1000);
+        else if (authorized && lyrics != null) stage.postDelayed(ticker, 1000);
     }
 
     private String stateLabel(PlaybackState playback) {

@@ -13,10 +13,10 @@ if (!$JsonJar) {
 if (!$JsonJar) { throw 'Specify a host org.json JAR using -JsonJar.' }
 $platform = Join-Path $Sdk 'platforms\android-34\android.jar'
 $source = Join-Path $PSScriptRoot '..\app\src\main\java\com\almog\nocturnetv'
-$inputs = @('CommandSearch.java','ServerHealthEndpoint.java', 'RoutineEngine.java', 'ExtensionRegistry.java', 'ExtensionExamples.java', 'RecoveryStore.java', 'PlaybackMath.java', 'LucentMotion.java', 'LocalSuggestions.java', 'PhoneDraft.java', 'LocalProfiles.java', 'LocalSpaces.java', 'SpaceTransfer.java', 'SpacePreset.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
+$inputs = @('TimedLyrics.java','CommandSearch.java','ServerHealthEndpoint.java', 'RoutineEngine.java', 'ExtensionRegistry.java', 'ExtensionExamples.java', 'RecoveryStore.java', 'PlaybackMath.java', 'LucentMotion.java', 'LocalSuggestions.java', 'PhoneDraft.java', 'LocalProfiles.java', 'LocalSpaces.java', 'SpaceTransfer.java', 'SpacePreset.java', 'HomeGrid.java', 'HomeLayouts.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
     ForEach-Object { Join-Path $source $_ }
 $inputs = @($inputs) + @(Join-Path $PSScriptRoot 'FolderFixtures.java')
-$inputs += @('RecoveryFixtures.java','ServerHealthFixtures.java', 'RoutineFixtures.java', 'ExtensionFixtures.java', 'SpaceFixtures.java','CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$inputs += @('LyricsFixtures.java','RecoveryFixtures.java','ServerHealthFixtures.java', 'RoutineFixtures.java', 'ExtensionFixtures.java', 'SpaceFixtures.java','CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 New-Item -ItemType Directory -Force -Path $BuildDirectory | Out-Null
 & (Join-Path $Java 'bin\javac.exe') -encoding UTF-8 --release 8 -cp "$platform" -d $BuildDirectory @inputs
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile folder fixtures.' }
@@ -43,3 +43,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Server endpoint fixtures failed.' }
 
 & (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.RecoveryFixtures
 if ($LASTEXITCODE -ne 0) { throw 'Recovery fixtures failed.' }
+
+& (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.LyricsFixtures
+if ($LASTEXITCODE -ne 0) { throw 'Lyrics fixtures failed.' }
