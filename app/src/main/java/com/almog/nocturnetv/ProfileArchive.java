@@ -130,7 +130,7 @@ final class ProfileArchive {
         require(label(name, 24), "Invalid profile name");
         SharedPreferences index = prefs(context, INDEX);
         synchronized (index) {
-            List<String> names = LocalProfiles.names(context);
+            List<String> names = LocalProfiles.allNames(context);
             require(names.size() < 8, "All profile slots are in use");
             for (String other : names)
                 require(!name.equalsIgnoreCase(other), "Profile name is already in use");

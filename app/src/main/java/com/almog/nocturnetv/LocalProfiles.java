@@ -39,7 +39,42 @@ final class LocalProfiles {
     }
 
     static String current(Context c) { return entries(c).getOrDefault(currentId(c),"Home"); }
-    static List<String> names(Context c) { return new ArrayList<>(entries(c).values()); }
+    static List<String> allNames(Context c) { return new ArrayList<>(entries(c).values()); }
+    static List<String> names(Context c) { return list(c,false); }
+    static List<String> removed(Context c) { return list(c,true); }
+    private static List<String> list(Context c,boolean removed) {
+        List<String> result=new ArrayList<>();
+        for (Map.Entry<Integer,String> entry:entries(c).entrySet()) {
+            if (archived(c,entry.getKey()) == removed) result.add(entry.getValue());
+        }
+        return result;
+    }
+
+    static String scope(Context c,String name) {
+        for (Map.Entry<Integer,String> entry:entries(c).entrySet()) {
+            if (entry.getValue().equals(name)) return entry.getKey()==0 ? "" : "_p"+entry.getKey();
+        }
+        return null;
+    }
+
+    private static boolean archived(Context c,int id) {
+        return id!=0 && Boolean.TRUE.equals(index(c).getAll().get("removed"+id));
+    }
+
+    /** Remove from the picker without freeing a slot or touching any of its private files. */
+    static boolean archive(Context c,String name,boolean remove) {
+        SharedPreferences store=index(c);
+        synchronized (store) {
+            String scope=scope(c,name);
+            if (scope==null || scope.isEmpty()) return false;
+            int id=Integer.parseInt(scope.substring(2));
+            if (id==currentId(c) || archived(c,id)==remove) return false;
+            String key="removed"+id;
+            if (store.edit().putBoolean(key,remove).commit()) return true;
+            store.edit().putBoolean(key,!remove).commit();
+            return false;
+        }
+    }
 
     /** Called with the profile index locked. Never reuse unindexed files or publish across corruption. */
     static int freeSlot(Context c, Set<Integer> spaceIds) throws IOException {
@@ -72,7 +107,7 @@ final class LocalProfiles {
                 if (id < 1) return false;
                 edit.putString("p"+id,name);
             }
-            if (id < 0) return false;
+            if (id < 0 || archived(c,id)) return false;
             int previous = currentId(c);
             if (edit.putInt("current",id).commit()) return true;
             SharedPreferences.Editor rollback = store.edit().putInt("current",previous);

@@ -60,6 +60,55 @@ public final class DeviceLab extends Instrumentation {
         String sourceSettings = new Profile(c).json();
         android.content.Intent intent = new android.content.Intent(c,MainActivity.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        if ("guest".equals(screen) || "private".equals(screen)) {
+            String key="mode"+LocalProfiles.suffix(c);
+            android.content.SharedPreferences modes=c.getSharedPreferences("lucent_privacy",0);
+            check(!modes.contains(key),"clean lab curtain");
+            check(!LocalProfiles.suffix(c).isEmpty(),"disposable profile");
+            String locale="he"+LocalProfiles.suffix(c);
+            Object prior=modes.getAll().get(locale);
+            check(prior==null || prior instanceof Boolean,"language marker");
+            check(modes.edit().putString(key,screen).putBoolean(locale,"he".equals(language)).commit(),"set lab curtain");
+            try {
+                check(!ProfileShield.phoneSelectable(c,LocalProfiles.current(c)),"no phone shortcut");
+                MainActivity masked=(MainActivity)startActivitySync(intent);
+                waitForIdleSync();
+                java.lang.reflect.Field curtain=MainActivity.class.getDeclaredField("curtain");
+                curtain.setAccessible(true);
+                check(curtain.getBoolean(masked),"curtain at cold start");
+                java.lang.reflect.Field engine=MainActivity.class.getDeclaredField("routines");
+                engine.setAccessible(true);
+                check(engine.get(masked)==null,"no routine engine");
+                android.os.SystemClock.sleep(1200);
+                java.util.concurrent.atomic.AtomicReference<android.view.View> initial=new java.util.concurrent.atomic.AtomicReference<>();
+                runOnMainSync(()->{
+                    if (masked.hasWindowFocus()) initial.set(masked.getCurrentFocus());
+                });
+                check(initial.get()!=null,"lab owns focused window");
+                int keyCode="guest".equals(screen)?android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                        "he".equals(language)?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+                // Activity.dispatchKeyEvent alone omits the root window's directional focus handling.
+                sendKeyDownUpSync(keyCode);
+                waitForIdleSync();
+                java.util.concurrent.atomic.AtomicBoolean focused=new java.util.concurrent.atomic.AtomicBoolean();
+                runOnMainSync(()->{
+                    android.view.View next=masked.getCurrentFocus();
+                    focused.set(next!=null && next!=initial.get());
+                });
+                android.os.SystemClock.sleep(5000);
+                runOnMainSync(masked::onBackPressed);
+                waitForIdleSync();
+                runOnMainSync(masked::finish);
+                check(focused.get(),"curtain D-pad focus");
+                check(sourceSettings.equals(new Profile(c).json()),"preserve profile");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"preserve layout");
+            } finally {
+                android.content.SharedPreferences.Editor restore=modes.edit().remove(key);
+                if (prior==null) restore.remove(locale); else restore.putBoolean(locale,(Boolean)prior);
+                check(restore.commit(),"clear lab-only test marker");
+            }
+            return;
+        }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
         if (screen.equals("controls") || screen.equals("controlpicker")) {
@@ -216,6 +265,24 @@ public final class DeviceLab extends Instrumentation {
             Context c = getTargetContext();
             check("com.almog.nocturnetv.lab".equals(c.getPackageName()),"test package only");
             check("en".equals(language) || "he".equals(language),"language");
+            if ("pincheck".equals(screen)) {
+                String scope=LocalProfiles.suffix(c);
+                check(!scope.isEmpty() && !ProfileAccess.protectedProfile(c,scope),"disposable test profile");
+                String pin=Integer.toString(100000+new java.security.SecureRandom().nextInt(900000));
+                check(ProfileAccess.create(c,scope,pin),"set test PIN");
+                try {
+                    check(ProfileAccess.protectedProfile(c,scope),"protected");
+                    check(!ProfileShield.phoneSelectable(c,LocalProfiles.current(c)),"phone blocked");
+                    check(!ProfileAccess.verify(c,scope,"0000"),"reject mismatch");
+                    check(ProfileAccess.verify(c,scope,pin),"local verification");
+                } finally {
+                    check(ProfileAccess.remove(c,scope,pin),"remove test PIN");
+                }
+                check(!ProfileAccess.protectedProfile(c,scope),"restored lab state");
+                report.putString("stream","PASS isolated profile PIN lifecycle");
+                finish(-1,report);
+                return;
+            }
             if ("banner".equals(screen)) {
                 String id="lab.disposable.banner";
                 String initial=PhoneAppArtwork.revision(c,id);
@@ -265,7 +332,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

@@ -112,6 +112,9 @@ public final class MainActivity extends Activity {
     private final Runnable clockUpdate = this::updateClock;
     private final Runnable ambientTimer = this::showAmbient;
     private Profile profile;
+    private ProfileShield profileShield;
+    private boolean curtain;
+    private String startingScope;
     private PhoneLink phone;
     private AlertDialog pairingDialog;
     private HomeLayouts.Layout phonePreview;
@@ -233,8 +236,21 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) profileDocumentScope = state.getString("profileDocumentScope");
+        startingScope = LocalProfiles.suffix(this);
+        curtain = ProfileShield.required(this,startingScope);
+        if (curtain) {
+            String locale=getResources().getConfiguration().getLocales().get(0).getLanguage();
+            Object language=getSharedPreferences("lucent_privacy",0).getAll().get("he"+startingScope);
+            boolean he=language instanceof Boolean ? (Boolean)language : "he".equals(locale) || "iw".equals(locale);
+            profileShield=new ProfileShield(this,he,worker,d->d.getWindow().getDecorView()
+                    .setLayoutDirection(he?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR));
+            profileShield.show();
+            return;
+        }
         profile = new Profile(this);
+        profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
+        if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
+        if (state != null) profileDocumentScope = state.getString("profileDocumentScope");
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
         worker.execute(() -> {
@@ -278,6 +294,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (curtain || !startingScope.equals(LocalProfiles.suffix(this))) return;
+        state.putString("profileScope",startingScope);
         state.putString("focus", homeFocus);
         state.putString("search", search);
         state.putString("artworkTarget", artworkTarget);
@@ -287,6 +305,7 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (curtain) { profileShield.back(); return; }
         handleUpdateIntent(intent);
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (isLucent() && lucentExpanded) {
@@ -304,6 +323,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (curtain) return;
         resumed = true;
         if (returnedPackage != null) returnDeadline = SystemClock.elapsedRealtime() + 8000;
         updates.resume();
@@ -323,6 +343,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        if (profileShield!=null) profileShield.pause();
         returnedPackage = SystemClock.elapsedRealtime() - launchedAt < 10000 ? launchedPackage : null;
         launchedPackage = null;
         handler.removeCallbacks(routineCheck);
@@ -334,24 +355,27 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (profileShield!=null) profileShield.destroy();
         if (phone != null) phone.close();
         sounds.release();
-        unregisterReceiver(packageReceiver);
+        if (!curtain) unregisterReceiver(packageReceiver);
         handler.removeCallbacksAndMessages(null);
         worker.shutdownNow();
         healthWorker.shutdownNow();
-        jellyfin.close();
-        updates.close();
+        if (jellyfin != null) jellyfin.close();
+        if (updates != null) updates.close();
         super.onDestroy();
     }
 
     @Override public void onUserInteraction() {
         super.onUserInteraction();
+        if (curtain) return;
         firstDockFocus = false;
         scheduleAmbient();
     }
 
     @Override public void onBackPressed() {
+        if (curtain) { profileShield.back(); return; }
         if (editingHome) {
             if (beforeMove != null) { endMove(false); return; }
             finishHomeEdit(false);
@@ -387,6 +411,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (curtain) return super.dispatchKeyEvent(event);
         if (phoneClosing && event.getKeyCode() >= KeyEvent.KEYCODE_DPAD_UP
                 && event.getKeyCode() <= KeyEvent.KEYCODE_DPAD_CENTER) return true;
         if ("ambient".equals(page) && event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -1177,15 +1202,16 @@ public final class MainActivity extends Activity {
 
     private void profilePicker() {
         if (phone != null) { managePhone(); return; }
+        profileShield.language(rtl());
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         for (String name : LocalProfiles.names(this)) {
             labels.add(name + (name.equals(LocalProfiles.current(this)) ? "   ✓" : ""));
-            actions.add(() -> { if (LocalProfiles.select(this,name,false)) recreate(); });
+            actions.add(() -> profileShield.select(name));
         }
         labels.add(t("New local profile", "פרופיל מקומי חדש"));
         actions.add(() -> textPrompt(t("Name","שם"),"",24,name -> {
-            if (LocalProfiles.select(this,name,true)) recreate();
+            if (LocalProfiles.select(this,name,true)) { ProfileShield.forget(); recreate(); }
             else toast(t("Choose a unique name. Up to eight profiles.","בחרו שם ייחודי. עד שמונה פרופילים."));
         }));
         LinearLayout panel=vertical();
@@ -1225,7 +1251,19 @@ public final class MainActivity extends Activity {
         backups.setFocusable(true);
         backups.setBackground(lucentActionStyle());
         backups.setOnClickListener(v -> { dialog.dismiss(); profileBackups(); });
-        panel.addView(backups);
+        LinearLayout footer=horizontal();
+        footer.setGravity(Gravity.CENTER);
+        footer.addView(backups);
+        TextView privacy=text(t("Privacy and guests","פרטיות ואורחים"),15,WHITE,true);
+        privacy.setPadding(dp(16),dp(12),dp(16),dp(12));
+        privacy.setGravity(Gravity.CENTER);
+        privacy.setFocusable(true);
+        privacy.setBackground(lucentActionStyle());
+        privacy.setOnClickListener(v->{ dialog.dismiss(); profileShield.options(); });
+        LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(-2,-2);
+        gap.setMarginStart(dp(8));
+        footer.addView(privacy,gap);
+        panel.addView(footer);
         dialog.show(); styleLucentDialog(dialog);
         dialog.getWindow().setLayout(dp(Math.min(690,Math.max(420,labels.size()*145+40))),-2);
         if (selected!=null) {selected.setFocusableInTouchMode(true);selected.requestFocus();}
@@ -1375,9 +1413,16 @@ public final class MainActivity extends Activity {
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
                 .put("space",catalog.current()).put("spaces",new org.json.JSONArray(catalog.names()))
                 .put("originalSpace","Home").put("archivedSpaces",new org.json.JSONArray(catalog.archivedNames()))
-                .put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(LocalProfiles.names(this)))
+                .put("profile",LocalProfiles.current(this)).put("profiles",new org.json.JSONArray(phoneProfiles()))
                 .put("controls",controls).put("settings",preferences).put("themes",new org.json.JSONArray(themes.names()))
                 .put("ram",info.availMem/1048576).put("build",getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode());
+    }
+
+    private List<String> phoneProfiles() {
+        List<String> result=new ArrayList<>();
+        for (String name : LocalProfiles.names(this))
+            if (name.equals(LocalProfiles.current(this)) || ProfileShield.phoneSelectable(this,name)) result.add(name);
+        return result;
     }
 
     private void requestPhoneLaunch(String id) throws Exception {
@@ -1531,7 +1576,10 @@ public final class MainActivity extends Activity {
                     PhoneDraft.require(!name.trim().isEmpty() && spaces.importNew(name,request.getString("file")));
                     break;
                 case "profile":
-                    PhoneDraft.require(LocalProfiles.select(this,name,request.getBoolean("create")));
+                    boolean create=request.getBoolean("create");
+                    PhoneDraft.require(create || ProfileShield.phoneSelectable(this,name));
+                    PhoneDraft.require(LocalProfiles.select(this,name,create));
+                    ProfileShield.forget();
                     break;
                 default: throw new IllegalArgumentException();
             }
@@ -4199,6 +4247,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
+        if (curtain) return;
         if (request == READ_AGENDA && "calendar".equals(page)) render("calendar", null);
     }
 
@@ -5120,7 +5169,9 @@ public final class MainActivity extends Activity {
                 switch (keys.get(i)) {
                     case "sensor": resource = android.R.drawable.ic_menu_compass; break;
                     case "server": resource = android.R.drawable.ic_menu_upload; break;
-                    case "profiles": resource = android.R.drawable.ic_menu_myplaces; break;
+                    case "privacy": resource = android.R.drawable.ic_lock_lock; break;
+            case "guest": resource = android.R.drawable.ic_menu_view; break;
+            case "profiles": resource = android.R.drawable.ic_menu_myplaces; break;
                     case "themes": case "wallpapers": resource = android.R.drawable.ic_menu_gallery; break;
                     case "routines": resource = android.R.drawable.ic_menu_recent_history; break;
                     case "commands": resource = android.R.drawable.ic_menu_search; break;
@@ -5236,6 +5287,8 @@ public final class MainActivity extends Activity {
             case "extensions": return t("Extensions","הרחבות");
             case "commands": return t("Command palette","לוח פקודות");
             case "stage": return t("Full-screen player","נגן במסך מלא");
+            case "privacy": return t("Privacy mode","מצב פרטיות");
+            case "guest": return t("Guest mode","מצב אורח");
             case "profiles": return t("Profiles","פרופילים");
             case "themes": return t("Theme Studio","סטודיו ערכות עיצוב");
             case "dashboard": return t("Device information","מידע על המכשיר");
@@ -5274,6 +5327,12 @@ public final class MainActivity extends Activity {
             case "extensions": extensions(); break;
             case "commands": commands(); break;
             case "stage": musicStage(); break;
+            case "privacy":
+            case "guest":
+                if (phone!=null) managePhone();
+                else if (!editingHome && layoutPreview==null && previewPreset==null)
+                    profileShield.enter("guest".equals(QUICK_KEYS[index]));
+                break;
             case "profiles": profilePicker(); break;
             case "themes": showThemeStudio(); break;
             case "dashboard": render("dashboard",null); break;
@@ -6111,7 +6170,7 @@ public final class MainActivity extends Activity {
                     .setSingleChoiceItems(labels, selected, (window, choice) -> {
                         window.dismiss();
                         profile.set(key, values[choice]);
-                        if ("language".equals(key)) scanApps();
+                        if ("language".equals(key)) { profileShield.language(rtl()); scanApps(); }
                         render(page, id);
                     }).setNegativeButton(t("Cancel", "ביטול"), null).show();
             styleLucentDialog(dialog);
@@ -7263,6 +7322,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (curtain) return;
         if (request == HOME_ROLE) {
             render("launcher", "launcher:nocturne");
             if (result == RESULT_OK && !isDefaultHome()) defaultHomeSettings(false);

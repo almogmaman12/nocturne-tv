@@ -12,7 +12,7 @@ final class ControlTiles {
     static {
         List<String> all = new ArrayList<>(SYSTEM);
         all.addAll(LEGACY);
-        all.addAll(Arrays.asList("profiles","themes","dashboard","server","sensor","recovery","editor","wallpapers"));
+        all.addAll(Arrays.asList("profiles","themes","dashboard","server","sensor","recovery","editor","wallpapers","privacy","guest"));
         ALL = Collections.unmodifiableList(all);
     }
     static List<String> visible(List<String> stored, boolean custom, boolean complete, Collection<String> supported) {
