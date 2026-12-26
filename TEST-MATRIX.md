@@ -55,3 +55,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 39 · 5496fba
 
 826 Java checks, integration fixtures, 14 Node tests and offline SDK checks passed. Production APK matched the original signing certificate and the installed bytes, retained the original installation time and resolved as Home. The isolated lab initially raced app discovery. After waiting for a visible app, English and Hebrew trials passed template activation, review, D-pad save, disabled persistence, shortcut prioritization and removal. Hebrew sensor menu inspected. Actual confirmed external launch, live TLS sensor access and real phone testing remain open.
+
+## Build 40 · 86a9cb4
+
+948 Java checks, integration fixtures, offline SDK and 14 Node tests passed on the staged tree. Original signer, installed APK hash, version, first install time and Home resolution verified. English local copy list and Hebrew restore exercised in an earlier isolated lab build. The lab created a new profile, verified its language, disabled rules, Space and widget title, and checked the original selection and data. A repeat lab operation was declined by automatic review. After independent review, host tests covered filter retention, skipped orphan slots, failed commits, clock rollback, changed copies and wrong-type component fallback. External document picker, timeout behavior and post-review restore on TV remain unverified.

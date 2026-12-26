@@ -17,3 +17,9 @@ Settings, layout and theme libraries, local backup, safe mode and private wallpa
 ## Horizon preview through build 34
 
 LocalSpaces isolates layout and theme libraries. SpaceTransfer validates portable JSON. RoutineEngine and ExtensionRegistry use profile storage. RecoveryStore keeps five Space checkpoints with per-component validation, including profile-wide routine definitions. CommandPalette indexes labels locally via CommandSearch and shares the existing setting routes. MusicStage and LucentIsland bind to media only while visible. ServerHealth uses a dedicated worker. The offline SDK compiles ExtensionRegistry from the same sources as Android.
+
+## Storage and execution boundaries since Build 34
+
+RoutineEngine owns the rule schema, conflict ordering, schedule windows and history. RoutineEditor presents choices from the current host. It defers explicitly confirmed app opens until Home regains focus. ExtensionRegistry converts a bounded template into a disabled manual draft. HomeAssistantEndpoint validates the sensor origin, entity and response before display.
+
+ProfileArchive reads the active profile and all Space indices, canonicalizes portable settings and stages imports into a fresh profile. ProfileBackups rotates three local files. ProfileBackupCenter owns the preview and document flows. RecoveryStore retains independent Space checkpoints. ArtworkRecovery keeps custom image bytes outside JSON and checks image size, integrity and decoding before replacement.

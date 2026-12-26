@@ -15,3 +15,7 @@ Build 30 had a 629 ms first post-install start outside the three measured launch
 ## Horizon preview through build 34
 
 Single device PSS observations in KiB were 94,573 after build 31, 103,525 after build 33 and 111,409 after build 34. These came from different sessions and UI paths. No comparable benchmark or leak conclusion. Prioritize visible lag, sustained growth and crashes. Check repeated palette open and dismissal in the next soak test.
+
+## Build 39
+
+One observed warm Home return after installation took 572 ms on the GO710FR. This is a single observation. No comparative benchmark was run. Profile serialization and local file operations use the existing worker thread.

@@ -262,7 +262,7 @@ H7-033 | The result should feel premium, intentional, and comparable in polish t
 
 ID | Requirement | Implementation
 ---|---|---
-H8-001 | Create Lucent Intelligence, a fully local personalization and automation engine. | Not started
+H8-001 | Create Lucent Intelligence, a fully local personalization and automation engine. | In development
 H8-002 | No paid AI services or cloud inference. | Not started
 H8-003 | Implement: | Not started
 H8-004 | Time-of-day application suggestions. | Not started
@@ -308,7 +308,7 @@ H8-038 | Do not allow routines to power off, reboot, or put the television into 
 ID | Requirement | Implementation
 ---|---|---
 H9-001 | Build Lucent Spaces. | Investigating
-H9-002 | Spaces are independent customizable Home experiences, not merely wallpaper presets. | Investigating
+H9-002 | Spaces are independent customizable Home experiences, not merely wallpaper presets. | Implemented
 H9-003 | Include default examples: | Not started
 H9-004 | Personal. | Host tested
 H9-005 | Cinema. | Host tested
@@ -319,30 +319,30 @@ H9-009 | Smart Home. | Host tested
 H9-010 | Productivity. | Host tested
 H9-011 | Night. | Host tested
 H9-012 | Each Space should support its own: | Not started
-H9-013 | Wallpaper. | Investigating
-H9-014 | Theme. | Investigating
-H9-015 | Accent colors. | Investigating
-H9-016 | Dock. | Investigating
-H9-017 | Application shortcuts. | Investigating
-H9-018 | Folders. | Investigating
-H9-019 | Widget configuration. | Investigating
-H9-020 | Layout. | Investigating
-H9-021 | Control Center configuration. | Investigating
-H9-022 | Ambient configuration. | Investigating
+H9-013 | Wallpaper. | Device verified
+H9-014 | Theme. | Host tested
+H9-015 | Accent colors. | Host tested
+H9-016 | Dock. | Host tested
+H9-017 | Application shortcuts. | Host tested
+H9-018 | Folders. | Host tested
+H9-019 | Widget configuration. | Device verified
+H9-020 | Layout. | Device verified
+H9-021 | Control Center configuration. | Host tested
+H9-022 | Ambient configuration. | Host tested
 H9-023 | Implement: | Not started
-H9-024 | Space creation. | Host tested
-H9-025 | Rename. | Host tested
+H9-024 | Space creation. | Device verified
+H9-025 | Rename. | Device verified
 H9-026 | Duplicate. | Host tested
-H9-027 | Delete. | Host tested
+H9-027 | Delete. | In development
 H9-028 | Reordering. | Host tested
-H9-029 | Visual previews. | Not started
-H9-030 | Fast switching. | Investigating
+H9-029 | Visual previews. | Device verified
+H9-030 | Fast switching. | Device verified
 H9-031 | Animated transitions. | Not started
 H9-032 | Remote-friendly Space selector. | Device verified
 H9-033 | Phone Companion editing. | Investigating
 H9-034 | Scheduled activation. | Implemented
 H9-035 | Optional intelligent suggestions. | Not started
-H9-036 | Per-profile Space management. | Host tested
+H9-036 | Per-profile Space management. | Device verified
 H9-037 | Import and export. | Host tested
 H9-038 | Safe migration from existing layouts. | Host tested
 H9-039 | Keep the existing Home layout intact during migration. | Host tested
@@ -387,17 +387,17 @@ H10-030 | Routine shortcuts. | Not started
 H10-031 | Quick settings. | Not started
 H10-032 | Implement: | Not started
 H10-033 | Multiple widget sizes. | Implemented
-H10-034 | Individual appearance settings. | Not started
-H10-035 | Custom colors. | Not started
+H10-034 | Individual appearance settings. | Host tested
+H10-035 | Custom colors. | Host tested
 H10-036 | Refresh intervals. | Not started
 H10-037 | Interactive widgets. | Implemented
-H10-038 | Widget stacks. | Host tested
+H10-038 | Widget stacks. | Device verified
 H10-039 | Stack switching. | Implemented
 H10-040 | Preview thumbnails. | Implemented
 H10-041 | Categorized widget gallery. | Implemented
 H10-042 | Searchable widget gallery. | Not started
-H10-043 | Per-widget transparency. | Not started
-H10-044 | Configurable titles. | Implemented
+H10-043 | Per-widget transparency. | Host tested
+H10-044 | Configurable titles. | Device verified
 H10-045 | Profile and Space compatibility. | Implemented
 H10-046 | Graceful unavailable-data states. | Not started
 H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Not started
@@ -409,7 +409,7 @@ H10-047 | Do not fabricate hardware sensor values or unsupported system informat
 ID | Requirement | Implementation
 ---|---|---
 H11-001 | Implement: | Not started
-H11-002 | Nested folders. | Not started
+H11-002 | Nested folders. | Device verified
 H11-003 | Smart folders. | Not started
 H11-004 | Custom folder icons. | Implemented
 H11-005 | Folder cover images. | Implemented
@@ -518,7 +518,7 @@ H14-004 | Analog clock. | Not started
 H14-005 | Weather dashboard. | Not started
 H14-006 | Music artwork. | Not started
 H14-007 | Music visual experience. | Not started
-H14-008 | Photo slideshow. | Not started
+H14-008 | Photo slideshow. | Device verified
 H14-009 | Wallpaper gallery. | Not started
 H14-010 | Calendar dashboard. | Not started
 H14-011 | Personal information dashboard. | Not started
@@ -709,31 +709,31 @@ H18-041 | Do not represent unsupported Spotify operations as functional. | Not s
 
 ID | Requirement | Implementation
 ---|---|---
-H19-001 | Complete the profile system. | Not started
+H19-001 | Complete the profile system. | In development
 H19-002 | Implement: | Not started
-H19-003 | Independent profile preferences. | Not started
-H19-004 | Independent Spaces. | Not started
-H19-005 | Independent layouts. | Not started
-H19-006 | Independent themes. | Not started
-H19-007 | Independent application organization. | Not started
-H19-008 | Profile-specific integrations where practical. | Not started
-H19-009 | Profile switching. | Not started
+H19-003 | Independent profile preferences. | Device verified
+H19-004 | Independent Spaces. | Device verified
+H19-005 | Independent layouts. | Device verified
+H19-006 | Independent themes. | Host tested
+H19-007 | Independent application organization. | Host tested
+H19-008 | Profile-specific integrations where practical. | In development
+H19-009 | Profile switching. | Device verified
 H19-010 | Guest mode. | Not started
 H19-011 | Privacy mode. | Not started
 H19-012 | Optional local profile PIN protection. | Not started
-H19-013 | Profile export and import. | Not started
+H19-013 | Profile export and import. | Host tested
 H19-014 | Safe profile deletion. | Not started
 H19-015 | A launcher-level PIN must not be described as system-level Android security. | Not started
 H19-016 | Accessibility: | Not started
-H19-017 | Large text. | Not started
-H19-018 | High contrast. | Not started
+H19-017 | Large text. | Implemented
+H19-018 | High contrast. | Implemented
 H19-019 | Reduced motion. | Host tested
 H19-020 | Clear focus indicators. | Not started
 H19-021 | Remote-only navigation. | Not started
 H19-022 | Consistent Back behavior. | Not started
 H19-023 | Accessible labels. | Not started
-H19-024 | Hebrew and English. | Not started
-H19-025 | Complete RTL and LTR verification. | Not started
+H19-024 | Hebrew and English. | In development
+H19-025 | Complete RTL and LTR verification. | In development
 H19-026 | Readability from normal television viewing distance. | Not started
 
 ## 20. Backup and Recovery Center
@@ -744,30 +744,30 @@ ID | Requirement | Implementation
 ---|---|---
 H20-001 | Build a complete local backup and recovery system. | In development
 H20-002 | Include: | Not started
-H20-003 | Full launcher configuration backup. | Not started
+H20-003 | Full launcher configuration backup. | In development
 H20-004 | Layout backup. | Implemented
 H20-005 | Theme backup. | Implemented
-H20-006 | Space backup. | Not started
+H20-006 | Space backup. | Host tested
 H20-007 | Widget backup. | Implemented
 H20-008 | Folder backup. | Implemented
-H20-009 | Routine backup. | Host tested
-H20-010 | Profile backup. | Not started
-H20-011 | Optional artwork and wallpaper backup. | Not started
+H20-009 | Routine backup. | Device verified
+H20-010 | Profile backup. | Host tested
+H20-011 | Optional artwork and wallpaper backup. | Device verified
 H20-012 | Automatic local backups. | Host tested
 H20-013 | Backup history. | Host tested
 H20-014 | Restore previews. | Implemented
-H20-015 | Selective restore. | Host tested
-H20-016 | Schema migration. | Not started
+H20-015 | Selective restore. | Device verified
+H20-016 | Schema migration. | Host tested
 H20-017 | Integrity validation. | Host tested
 H20-018 | Corrupt backup handling. | Host tested
 H20-019 | Previous-known-good configuration. | Implemented
-H20-020 | Safe mode. | Not started
+H20-020 | Safe mode. | Implemented
 H20-021 | Recovery Center. | Implemented
 H20-022 | Reset individual modules. | Not started
 H20-023 | Recovery from missing applications. | Not started
-H20-024 | Recovery from invalid layouts. | Not started
-H20-025 | Never include credentials or private authentication material in ordinary unencrypted exports. | Not started
-H20-026 | Test recovery using disposable fixtures and profiles rather than destroying my actual configuration. | Host tested
+H20-024 | Recovery from invalid layouts. | Host tested
+H20-025 | Never include credentials or private authentication material in ordinary unencrypted exports. | In development
+H20-026 | Test recovery using disposable fixtures and profiles rather than destroying my actual configuration. | Device verified
 
 ## 21. Nocturne 4.0 — Horizon
 
@@ -1229,3 +1229,11 @@ H8-035–038, H15-052, H21-011–013/017/033/049–050. The routine adapter curr
 Routine windows now have schedule previews. Manual app opens require confirmation and a focused Home. Shortcut actions keep the other pins and stop at capacity. The Evening Scene extension opens a disabled draft. Optional Home Assistant reads one sensor on demand.
 
 826 Java checks, integration fixtures, 14 Node tests and offline SDK checks passed. Production APK matched the original signing certificate and the installed bytes, retained the original installation time and resolved as Home. The isolated lab initially raced app discovery. After waiting for a visible app, English and Hebrew trials passed template activation, review, D-pad save, disabled persistence, shortcut prioritization and removal. Hebrew sensor menu inspected. Actual confirmed external launch, live TLS sensor access and real phone testing remain open.
+
+## Build 40 · 86a9cb4
+
+H19-003–009/013, H20-003/006/010/013–019/025–026. Follow BACKUP-RECOVERY.md for contents and exclusions. Earlier per-Space and image evidence is in Builds 35–38.
+
+Recovery Center saves up to three profile configurations, including archived Spaces, supported preferences, layouts, widgets, folders, themes and disabled routines. Import validates a bounded checksum envelope and stages data in a new unused slot. Images, accounts, private notes and extensions remain separate.
+
+948 Java checks, integration fixtures, offline SDK and 14 Node tests passed on the staged tree. Original signer, installed APK hash, version, first install time and Home resolution verified. English local copy list and Hebrew restore exercised in an earlier isolated lab build. The lab created a new profile, verified its language, disabled rules, Space and widget title, and checked the original selection and data. A repeat lab operation was declined by automatic review. After independent review, host tests covered filter retention, skipped orphan slots, failed commits, clock rollback, changed copies and wrong-type component fallback. External document picker, timeout behavior and post-review restore on TV remain unverified.

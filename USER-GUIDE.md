@@ -1,10 +1,20 @@
 # Horizon preview · evaluation guide
 
+## Recover a profile
+
+Open **Profile backups** in the profile picker or Recovery Center. Save on TV for a local copy, or use a document provider for export. Restore to a new profile and review disabled routines before enabling them. See [Backup and recovery](BACKUP-RECOVERY.md) for exclusions and failure handling.
+
+## Automations and sensors
+
+Open **Quick controls → Routines**. Choose a manual trigger, a Home schedule or a return from an app launched by Nocturne. A schedule preview lists upcoming windows in local time. Evaluation requires Home in the foreground. A scene may contain up to four different actions. Switching Space and opening an app each run alone. Opening an app requires explicit confirmation every time. Prioritizing an app shortcut keeps the other pins. Free a slot first if all four are occupied.
+
+In **Extensions**, enable **Evening Scene** and review the wallpaper and Ambient steps. Save creates a disabled rule. Open Routines to enable it. For a single read-only sensor, see [Home Assistant setup](HOME-ASSISTANT.md).
+
 ## Spaces
 
 Open Quick controls → Spaces or Settings → Home → Spaces. In Hebrew use בקרה מהירה ← מרחבים. Original Home keeps the existing layout. Duplicate this Space copies the current settings, layouts, themes and imported photos. New Space from a preset starts a new layout library with the selected widgets and appearance. Existing app choices carry over. The Smart Home preset surfaces network, favorites and weather. It does not connect to a home automation service.
 
-Choose a Space to switch. Open the selector again to rename or move the current custom Space. Original Home stays first. Each profile can have eight Spaces including Home. Archive a custom Space to remove it from the active list. Restore it when a slot is free. Up to sixteen archived Spaces are retained. Permanent deletion remains unavailable. Close the phone connection before switching. Pair again to edit the active Space. App banner files, Android accounts and integrations remain shared.
+Choose a Space to switch. Open the selector again to rename or move the current custom Space. Original Home stays first. Each profile can have eight Spaces including Home. Archive a custom Space to remove it from the active list. Restore it when a slot is free. Up to sixteen archived Spaces are retained. Permanent deletion remains unavailable. Close the phone connection before switching. Pair again to edit the active Space. New custom banners belong to a Space. Older banners can appear as a fallback. Android accounts remain shared.
 
 ## Privacy and accessibility
 

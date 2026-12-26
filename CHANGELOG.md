@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 8 · build 40 · 86a9cb4
+
+Recovery Center saves up to three profile configurations, including archived Spaces, supported preferences, layouts, widgets, folders, themes and disabled routines. Import validates a bounded checksum envelope and stages data in a new unused slot. Images, accounts, private notes and extensions remain separate. APK SHA-256 3255D198554DA2E76C536042FDA6E7BC414A7DA4E5206CB841F4A7E37D194FA6.
+
 ## Horizon developer preview 7 · build 39 · 5496fba
 
 Routine windows now have schedule previews. Manual app opens require confirmation and a focused Home. Shortcut actions keep the other pins and stop at capacity. The Evening Scene extension opens a disabled draft. Optional Home Assistant reads one sensor on demand. APK SHA-256 12564E5D7DCF939D71D54DE41842554F490445E9E6888285DABB3D4AB566EC78.
