@@ -42,6 +42,11 @@ final class ExtensionExamples {
                 "controls", "controls.layout", new JSONObject()
                         .put("tiles", new JSONArray().put("wifi").put("audio").put("ambient"))
                         .put("wide", new JSONArray().put("wifi"))));
+        list.add(example("sample.eveningscene", "Evening Scene", "תמונת ערב",
+                "Review a routine that chooses Dusk and the analog Ambient clock.", "בדקו שגרה שבוחרת טפט דמדומים ושעון מחוגים בתצוגת האווירה.", "routine", "routine.create",
+                new JSONObject().put("steps", new JSONArray()
+                        .put(new JSONObject().put("action", "wallpaper").put("value", "dusk"))
+                        .put(new JSONObject().put("action", "ambient").put("value", "analog")))));
         return list;
     }
 
@@ -61,7 +66,7 @@ final class ExtensionExamples {
     private static ExtensionRegistry.Package example(String id, String name, String nameHe, String description,
             String descriptionHe, String type, String capability, JSONObject payload) throws JSONException {
         return ExtensionRegistry.parse(new JSONObject().put("schema", 1).put("version", 1).put("minLauncherBuild",
-                java.util.Arrays.asList("theme", "ambient", "widgets").contains(type) ? 31 : 33)
+                "routine".equals(type) ? 39 : java.util.Arrays.asList("theme", "ambient", "widgets").contains(type) ? 31 : 33)
                 .put("id", id).put("name", name).put("nameHe", nameHe).put("description", description)
                 .put("descriptionHe", descriptionHe).put("type", type).put("capability", capability)
                 .put("payload", payload).toString());

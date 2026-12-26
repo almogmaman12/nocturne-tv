@@ -24,9 +24,10 @@ final class RoutineEngine {
     private static final int MAX_HISTORY = 24;
     private static final int MAX_JSON = 48_000;
     private static final String KEY = "rules_v1";
-    enum Action { LAYOUT, THEME, WALLPAPER, SPACE, AMBIENT }
+    enum Action { LAYOUT, THEME, WALLPAPER, SPACE, AMBIENT, CONTROL_SHORTCUT, OPEN_APP }
     enum Result { NONE, APPLIED, FAILED, BLOCKED, INTERRUPTED, PARTIAL, CONFLICT }
     interface Applier { boolean apply(Action action, String value); }
+    interface AppOpener { boolean open(String packageId); }
 
     static final class Step {
         final Action action;
@@ -38,6 +39,8 @@ final class RoutineEngine {
         }
 
         boolean valid() {
+            if (action == Action.OPEN_APP || action == Action.CONTROL_SHORTCUT)
+                return value != null && value.matches("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+") && value.length() <= 255;
             return action != null && text(value,100)
                     && (action != Action.SPACE || value.matches("0|[1-9][0-9]{0,5}"));
         }
@@ -110,8 +113,12 @@ final class RoutineEngine {
 
         LocalDate matchingDate(Snapshot state) {
             if (!matchesContext(state)) return null;
-            int minute = state.now.getHour() * 60 + state.now.getMinute();
-            LocalDate date = state.now.toLocalDate();
+            return clockDate(state.now);
+        }
+
+        private LocalDate clockDate(ZonedDateTime clock) {
+            int minute = clock.getHour() * 60 + clock.getMinute();
+            LocalDate date = clock.toLocalDate();
             if (hasWindow() && start < end && (minute < start || minute >= end)) return null;
             if (hasWindow() && start > end) {
                 if (minute >= end && minute < start) return null;
@@ -130,6 +137,11 @@ final class RoutineEngine {
             return (days & (1 << (date.getDayOfWeek().getValue() - 1))) != 0;
         }
 
+        boolean windowOpen(ZonedDateTime now) {
+            LocalDate day = clockDate(now);
+            return !manual && day != null && (lastRun == null || day.isAfter(lastRun));
+        }
+
         /** Next eligible clock start, conditional on the context matching when it arrives. */
         ZonedDateTime nextStart(ZonedDateTime now) {
             if (manual) return null;
@@ -137,8 +149,14 @@ final class RoutineEngine {
                 LocalDate day = now.toLocalDate().plusDays(offset);
                 if (!matchesDay(day) || (lastRun != null && !day.isAfter(lastRun))) continue;
                 int minute = hasWindow() ? start : 0;
-                ZonedDateTime startTime = day.atTime(minute / 60, minute % 60).atZone(now.getZone());
-                if (startTime.isAfter(now)) return startTime;
+                java.time.LocalDateTime local = day.atTime(minute / 60, minute % 60);
+                java.time.zone.ZoneRules zone = now.getZone().getRules();
+                java.time.zone.ZoneOffsetTransition gap = zone.getTransition(local);
+                if (gap != null && gap.isGap()) local = gap.getDateTimeAfter();
+                for (java.time.ZoneOffset offsetAtStart : zone.getValidOffsets(local)) {
+                    ZonedDateTime startTime = ZonedDateTime.ofLocal(local,now.getZone(),offsetAtStart);
+                    if (startTime.isAfter(now) && day.equals(clockDate(startTime))) return startTime;
+                }
             }
             return null;
         }
@@ -199,6 +217,7 @@ final class RoutineEngine {
                 if (step == null || !step.valid() || !actions.add(step.action)) return false;
             }
             if (actions.size() > 1 && actions.contains(Action.SPACE)) return false;
+            if (actions.contains(Action.OPEN_APP) && (!manual || actions.size() != 1)) return false;
             return (start == -1 && end == -1)
                     || (start >= 0 && end >= 0 && start < 1440 && end < 1440 && start != end);
         }
@@ -369,7 +388,7 @@ final class RoutineEngine {
         Map<Rule,LocalDate> ready = new LinkedHashMap<>();
         Rule selected = null;
         for (Rule rule : rules) {
-            if (rule.manual || !rule.enabled || !rule.returnedFrom.equals(appId)) continue;
+            if (rule.action == Action.OPEN_APP || rule.manual || !rule.enabled || !rule.returnedFrom.equals(appId)) continue;
             LocalDate matched = rule.matchingDate(snapshot);
             if (matched == null || (rule.lastRun != null && !matched.isAfter(rule.lastRun))) continue;
             ready.put(rule,matched);
@@ -388,8 +407,20 @@ final class RoutineEngine {
         int i = index(id);
         if (i < 0) return Result.BLOCKED;
         Rule rule = rules.get(i);
-        if (!rule.enabled || !rule.matchesContext(snapshot)) return Result.BLOCKED;
+        if (rule.action == Action.OPEN_APP || !rule.enabled || !rule.matchesContext(snapshot)) return Result.BLOCKED;
         return execute(rule,snapshot,null,true,applier,canApply,Collections.emptyMap());
+    }
+
+    Result runConfirmedApp(String id, String expectedPackage, Snapshot snapshot,
+                           AppOpener open, AppOpener canOpen) {
+        if (!available() || running) return Result.BLOCKED;
+        int i = index(id);
+        if (i < 0) return Result.BLOCKED;
+        Rule rule = rules.get(i);
+        if (!rule.enabled || !rule.manual || !rule.additionalSteps.isEmpty() || rule.action != Action.OPEN_APP
+                || !rule.value.equals(expectedPackage) || !rule.matchesContext(snapshot)) return Result.BLOCKED;
+        return execute(rule,snapshot,null,true,(action,value) -> open.open(value),
+                (action,value) -> canOpen.open(value),Collections.emptyMap());
     }
 
     private Result execute(Rule rule, Snapshot snapshot, LocalDate matched, boolean manual,

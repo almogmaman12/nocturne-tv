@@ -94,7 +94,63 @@ public final class RoutineFixtures {
         check(!events.save(onReturn));
     }
 
+    private static void appActions() throws Exception {
+        Context context = new Context();
+        RoutineEngine engine = new RoutineEngine(context);
+        RoutineEngine.Rule rule = rule("Open player",RoutineEngine.Action.OPEN_APP,"tv.player");
+        RoutineEngine.Snapshot state = at("2026-12-20T20:00",0,false,true);
+        rule.manual = false;
+        check(!engine.save(rule));
+        rule.manual = true;
+        rule.additionalSteps.add(new RoutineEngine.Step(RoutineEngine.Action.WALLPAPER,"dusk"));
+        check(!engine.save(rule));
+        rule.additionalSteps.clear();
+        check(engine.save(rule));
+        check(engine.run(rule.id,state,(action,value) -> { throw new AssertionError(); }) == RoutineEngine.Result.BLOCKED);
+        check(engine.evaluate(state,(action,value) -> { throw new AssertionError(); }) == RoutineEngine.Result.NONE);
+        check(engine.runConfirmedApp(rule.id,"tv.other",state,value -> { throw new AssertionError(); },value -> true)
+                == RoutineEngine.Result.BLOCKED);
+        check(engine.runConfirmedApp(rule.id,rule.value,state,value -> { throw new AssertionError(); },value -> false)
+                == RoutineEngine.Result.FAILED);
+        check(engine.runConfirmedApp(rule.id,rule.value,state,"tv.player"::equals,value -> true)
+                == RoutineEngine.Result.APPLIED);
+        String stored = context.getSharedPreferences("lucent_routines",0).getString("rules_v1","");
+        check(!RoutineEngine.checkpoint(stored,true).getJSONArray("rules").getJSONObject(0).getBoolean("enabled"));
+
+        RoutineEngine.Rule pin = rule("Pin player",RoutineEngine.Action.CONTROL_SHORTCUT,"../system");
+        check(!engine.save(pin));
+        pin.value = "tv.player";
+        pin.manual = false;
+        check(engine.save(pin));
+        check(engine.evaluate(state,(action,value) -> action == RoutineEngine.Action.CONTROL_SHORTCUT
+                && value.equals("tv.player")) == RoutineEngine.Result.APPLIED);
+        check(new RoutineEngine(context).history().get(0).action == RoutineEngine.Action.CONTROL_SHORTCUT);
+    }
+
+    private static void schedulePreview() {
+        RoutineEngine.Rule rule = rule("Clock",RoutineEngine.Action.AMBIENT,"photos");
+        rule.manual = false;
+        rule.spaceId = 4;
+        rule.start = 22 * 60;
+        rule.end = 1 * 60;
+        RoutineEngine.Snapshot current = at("2026-12-22T00:30",0,false,true);
+        check(rule.windowOpen(current.now));
+        check(rule.matchingDate(current) == null);
+        check(rule.matchingDate(at("2026-12-22T00:30",4,false,true)).toString().equals("2026-12-21"));
+        check(!rule.windowOpen(at("2026-12-22T01:00",4,false,true).now));
+        rule.start = 2 * 60 + 30;
+        rule.end = 4 * 60;
+        ZonedDateTime spring = ZonedDateTime.parse("2026-03-29T01:00+01:00[Europe/Paris]");
+        check(rule.nextStart(spring).equals(ZonedDateTime.parse("2026-03-29T03:00+02:00[Europe/Paris]")));
+        rule.end = 2 * 60 + 45;
+        check(rule.nextStart(spring).toLocalDate().equals(spring.toLocalDate().plusDays(1)));
+        ZonedDateTime fall = ZonedDateTime.parse("2026-10-25T02:45+02:00[Europe/Paris]");
+        check(rule.nextStart(fall).equals(ZonedDateTime.parse("2026-10-25T02:30+01:00[Europe/Paris]")));
+    }
+
     public static void main(String[] args) throws Exception {
+        appActions();
+        schedulePreview();
         scenes();
         Context context = new Context();
         RoutineEngine engine = new RoutineEngine(context);

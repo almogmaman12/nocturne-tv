@@ -26,6 +26,8 @@ final class RoutineEditor {
             return options(action).containsKey(value);
         }
         default Map<String,String> apps() { return java.util.Collections.emptyMap(); }
+        default boolean canOpenApp(String packageId) { return false; }
+        default boolean openConfirmedApp(String packageId) { return false; }
         void style(AlertDialog dialog);
         Map<String, String> options(RoutineEngine.Action action);
         Map<String, String> spaces();
@@ -36,6 +38,7 @@ final class RoutineEditor {
     private final RoutineEngine engine;
     private final Host host;
     private final DateTimeFormatter dates;
+    private String templateId;
 
     static void show(Activity activity, boolean hebrew, RoutineEngine engine, Host host) {
         new RoutineEditor(activity, hebrew, engine, host).browse();
@@ -47,6 +50,15 @@ final class RoutineEditor {
             if (rule.id.equals(id)) { editor.actions(rule); return; }
         }
         editor.browse();
+    }
+
+    static void openTemplate(Activity activity, boolean hebrew, RoutineEngine engine, Host host, RoutineEngine.Rule rule) {
+        RoutineEditor editor = new RoutineEditor(activity,hebrew,engine,host);
+        if (engine.available() && engine.rules().size() < RoutineEngine.MAX_RULES) {
+            rule.enabled = false;
+            editor.templateId = rule.id;
+            editor.edit(rule,false);
+        } else editor.failure();
     }
 
     private RoutineEditor(Activity activity, boolean hebrew, RoutineEngine engine, Host host) {
@@ -97,7 +109,19 @@ final class RoutineEditor {
             if (!engine.save(rule)) failure();
             browse();
         });
-        if (rule.enabled) {
+        if (rule.enabled && rule.action == RoutineEngine.Action.OPEN_APP) {
+            String name = host.options(rule.action).get(rule.value);
+            if (name != null) menu.add(t("Open app…", "פתיחת אפליקציה…"), () -> {
+                AlertDialog confirm = show(new AlertDialog.Builder(activity)
+                        .setTitle(t("Open this app from Home?", "לפתוח את האפליקציה ממסך הבית?"))
+                        .setMessage(name)
+                        .setPositiveButton(t("Open","פתיחה"), (d,w) ->
+                                ((AlertDialog)d).setOnDismissListener(ignored -> openAfterFocus(rule)))
+                        .setNegativeButton(t("Cancel","ביטול"), (d,w) -> actions(rule))
+                        .setOnCancelListener(d -> actions(rule)));
+                if (confirm != null) confirm.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+            });
+        } else if (rule.enabled) {
             menu.add(t("Run now · skip the schedule", "הפעלה עכשיו · ללא לוח זמנים"), () -> {
                 RoutineEngine.Result result = engine.run(rule.id, host.snapshot(), host::apply, host::canApply);
                 message(resultLabel(result));
@@ -110,6 +134,38 @@ final class RoutineEditor {
         menu.show(rule.name, this::browse);
     }
 
+    private void openAfterFocus(RoutineEngine.Rule rule) {
+        View decor = activity.getWindow().getDecorView();
+        android.view.ViewTreeObserver observer = decor.getViewTreeObserver();
+        class ConfirmedOpen implements android.view.ViewTreeObserver.OnWindowFocusChangeListener, Runnable {
+            boolean pending = true;
+
+            private void stop() {
+                pending = false;
+                if (observer.isAlive()) observer.removeOnWindowFocusChangeListener(this);
+                decor.removeCallbacks(this);
+            }
+
+            @Override public void onWindowFocusChanged(boolean focused) {
+                if (!focused || !pending) return;
+                stop();
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                message(resultLabel(engine.runConfirmedApp(rule.id,rule.value,host.snapshot(),
+                        host::openConfirmedApp,host::canOpenApp)));
+            }
+
+            @Override public void run() {
+                if (!pending) return;
+                stop();
+                if (!activity.isFinishing() && !activity.isDestroyed()) message(resultLabel(RoutineEngine.Result.BLOCKED));
+            }
+        }
+        ConfirmedOpen request = new ConfirmedOpen();
+        observer.addOnWindowFocusChangeListener(request);
+        decor.postDelayed(request,800);
+        request.onWindowFocusChanged(decor.hasWindowFocus());
+    }
+
     private void edit(RoutineEngine.Rule rule, boolean existing) {
         Runnable redraw = () -> edit(rule, existing);
         Runnable cancel = () -> {
@@ -118,7 +174,7 @@ final class RoutineEditor {
         };
         Menu menu = new Menu();
         menu.add(t("Name", "שם") + " · " + rule.name, () -> name(rule, redraw));
-        menu.add(t("Enabled", "פעילה") + " · " + onOff(rule.enabled),
+        if (!rule.id.equals(templateId)) menu.add(t("Enabled", "פעילה") + " · " + onOff(rule.enabled),
                 () -> { rule.enabled = !rule.enabled; redraw.run(); });
         menu.add(t("Trigger", "סוג הפעלה") + " · " + triggerLabel(rule), () -> trigger(rule,redraw));
         if (!rule.manual) {
@@ -144,14 +200,16 @@ final class RoutineEditor {
         menu.add(t("Network", "רשת") + " · " + networkLabel(rule.network),
                 () -> { rule.network = (rule.network + 1) % 3; redraw.run(); });
         menu.add(t("Actions","פעולות") + " · " + sceneLabel(rule), () -> steps(rule,redraw));
-        menu.add(t("Save routine", "שמירת שגרה"), () -> {
+        menu.add(rule.id.equals(templateId) ? t("Save disabled routine", "שמירת שגרה מושבתת")
+                : t("Save routine", "שמירת שגרה"), () -> {
             for (RoutineEngine.Step step : rule.steps()) {
                 if (!host.options(step.action).containsKey(step.value)) { failure(); redraw.run(); return; }
             }
             if (!rule.returnedFrom.isEmpty() && !host.apps().containsKey(rule.returnedFrom)) {
                 failure(); redraw.run(); return;
             }
-            if (engine.save(rule)) browse();
+            if (rule.id.equals(templateId)) rule.enabled = false;
+            if (engine.save(rule)) { templateId = null; browse(); }
             else { failure(); redraw.run(); }
         });
         menu.add(t("Discard changes", "ביטול השינויים"), cancel);
@@ -181,11 +239,11 @@ final class RoutineEditor {
         menu.add(t("Manual","ידנית"), () -> {
             rule.manual = true; rule.returnedFrom = ""; back.run();
         });
-        menu.add(t("Home schedule","לוח זמנים במסך הבית"), () -> {
+        if (rule.action != RoutineEngine.Action.OPEN_APP) menu.add(t("Home schedule","לוח זמנים במסך הבית"), () -> {
             rule.manual = false; rule.returnedFrom = ""; back.run();
         });
         Map<String,String> apps = host.apps();
-        if (!apps.isEmpty()) menu.add(t("Return from app","חזרה מאפליקציה"), () ->
+        if (rule.action != RoutineEngine.Action.OPEN_APP && !apps.isEmpty()) menu.add(t("Return from app","חזרה מאפליקציה"), () ->
                 choose(t("After returning to Home from this app","לאחר חזרה למסך הבית מהאפליקציה"),apps,id -> {
                     rule.manual = false; rule.returnedFrom = id; back.run();
                 },back));
@@ -203,7 +261,8 @@ final class RoutineEditor {
                     + host.options(step.action).getOrDefault(step.value,t("Unavailable","לא זמין"));
             menu.add(title, () -> editStep(rule,index,title,redraw));
         }
-        if (steps.size() < RoutineEngine.MAX_STEPS && rule.action != RoutineEngine.Action.SPACE)
+        if (steps.size() < RoutineEngine.MAX_STEPS && rule.action != RoutineEngine.Action.SPACE
+                && rule.action != RoutineEngine.Action.OPEN_APP)
             menu.add(t("Add action","הוספת פעולה"), () -> pickStep(rule,steps.size(),redraw));
         menu.add(t("Back","חזרה"),back);
         menu.show(t("Scene actions in execution order","פעולות הסצנה לפי סדר הביצוע"),back);
@@ -230,7 +289,9 @@ final class RoutineEditor {
         List<RoutineEngine.Step> list = rule.steps();
         Map<String,String> choices = new LinkedHashMap<>();
         for (RoutineEngine.Action action : RoutineEngine.Action.values()) {
-            if (action == RoutineEngine.Action.SPACE && (list.size() > 1 || index == list.size())) continue;
+            if ((action == RoutineEngine.Action.SPACE || action == RoutineEngine.Action.OPEN_APP)
+                    && (list.size() > 1 || index == list.size())) continue;
+            if (action == RoutineEngine.Action.OPEN_APP && !rule.manual) continue;
             boolean inList = false;
             for (int i = 0; i < list.size(); i++) if (i != index && list.get(i).action == action) inList = true;
             if (!inList && !host.options(action).isEmpty()) choices.put(action.name(),actionLabel(action));
@@ -304,7 +365,8 @@ final class RoutineEditor {
         ZonedDateTime next = rule.nextStart(current.now);
         String text = t("Days", "ימים") + " · " + daysLabel(rule.days) + "\n"
                 + t("Time window", "חלון זמן") + " · " + windowLabel(rule) + "\n"
-                + t("Next scheduled window", "חלון הזמן הבא") + " · "
+                + (rule.windowOpen(current.now) ? t("Current window is open","חלון הזמן הנוכחי פתוח") + "\n" : "")
+                + t("Next window starts", "תחילת חלון הזמן הבא") + " · "
                 + (next == null ? t("Unavailable", "לא זמין") : dates.format(next)) + "\n\n"
                 + t("Automatic routines run once per selected day when all conditions match and Nocturne is on Home. For an overnight window, the selected day is the start day.",
                     "שגרה אוטומטית מופעלת פעם אחת ביום שנבחר, כאשר כל התנאים מתקיימים ומסך הבית של Nocturne פתוח. בחלון שחוצה חצות, היום שנבחר הוא יום ההתחלה.");
@@ -313,6 +375,10 @@ final class RoutineEditor {
         if (!rule.returnedFrom.isEmpty()) text += "\n\n" + t("Returning to Home from the selected app is also required.",
                 "נדרשת גם חזרה למסך הבית מהאפליקציה שנבחרה.");
         if (rule.playback != 0 && !current.mediaKnown) text += "\n\n" + t("Playback cannot be checked without Android notification access.", "בדיקת ניגון דורשת גישה להתראות Android.");
+        if (rule.network != 0 && !current.networkKnown) text += "\n\n"
+                + t("Network state is currently unavailable.","מצב הרשת אינו זמין כעת.");
+        if (rule.windowOpen(current.now) && rule.matchingDate(current) == null) text += "\n\n"
+                + t("Current conditions do not match.","התנאים הנוכחיים אינם תואמים.");
         if (!rule.enabled) text += "\n\n" + t("This routine is disabled.", "השגרה הזו מושבתת.");
         show(new AlertDialog.Builder(activity).setTitle(t("Schedule preview", "תצוגה מקדימה של לוח הזמנים"))
                 .setMessage(text).setPositiveButton(t("Back", "חזרה"), (d, w) -> done.run())
@@ -386,6 +452,8 @@ final class RoutineEditor {
             case WALLPAPER: return t("Change wallpaper", "החלפת טפט");
             case SPACE: return t("Switch Space", "מעבר מרחב");
             case AMBIENT: return t("Change Ambient style", "שינוי סגנון תצוגת אווירה");
+            case CONTROL_SHORTCUT: return t("Prioritize a Control Center app shortcut", "הקדמת קיצור לאפליקציה במרכז הבקרה");
+            case OPEN_APP: return t("Open app with confirmation", "פתיחת אפליקציה באישור");
             default: throw new AssertionError(action);
         }
     }
@@ -422,14 +490,15 @@ final class RoutineEditor {
     private void failure() { message(t("Routine changes could not be saved", "לא ניתן לשמור את השינויים בשגרה")); }
     private void message(String text) { Toast.makeText(activity, text, Toast.LENGTH_SHORT).show(); }
 
-    private void show(AlertDialog.Builder builder) {
-        if (activity.isFinishing() || activity.isDestroyed()) return;
+    private AlertDialog show(AlertDialog.Builder builder) {
+        if (activity.isFinishing() || activity.isDestroyed()) return null;
         AlertDialog dialog = builder.show();
         host.style(dialog);
         if (dialog.getWindow() != null) {
             dialog.getWindow().getDecorView().setLayoutDirection(hebrew ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         }
         if (dialog.getListView() != null) dialog.getListView().requestFocus();
+        return dialog;
     }
 
     private final class Menu {

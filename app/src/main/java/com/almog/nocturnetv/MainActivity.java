@@ -2509,6 +2509,7 @@ public final class MainActivity extends Activity {
         panel.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         panel.setPaddingRelative(dp(20), dp(16), dp(20), dp(16));
         TextView heading = text(title, 23, WHITE, true);
+        heading.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         heading.setSingleLine(true);
         heading.setEllipsize(TextUtils.TruncateAt.END);
         panel.addView(heading);
@@ -3868,10 +3869,11 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void launchApp(App app) {
+    private boolean launchApp(App app) {
+        if (app == null) return false;
         Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(app.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        if (!start(intent)) return;
+        if (!start(intent)) return false;
         if (isLucent() && !safe() && routines != null && routines.hasAutomaticRules()) {
             launchedPackage = app.id;
             launchScope = LocalSpaces.suffix(this);
@@ -3885,6 +3887,7 @@ public final class MainActivity extends Activity {
             profile.setList("recents", new ArrayList<>(recent.subList(0, Math.min(recent.size(), 10))));
             refreshRecents = true;
         }
+        return true;
     }
 
     private void refreshAppNames(){
@@ -4788,6 +4791,12 @@ public final class MainActivity extends Activity {
                 () -> render(page,"settings:typography"));
     }
 
+    private void homeAssistant() {
+        if (phone != null) { managePhone(); return; }
+        if (!safe() && !editingHome && phonePreview == null && !profile.readOnly())
+            HomeAssistant.show(this, rtl(), healthWorker, this::styleLucentDialog);
+    }
+
     private void serverHealth() {
         ServerHealth.show(this,rtl(),healthWorker,this::styleLucentDialog);
     }
@@ -4812,6 +4821,7 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("phone",tools,t("Phone companion","חיבור טלפון"),this::managePhone));
         catalog.add(new CommandPalette.Item("extensions",tools,t("Extensions","הרחבות"),this::extensions));
         catalog.add(new CommandPalette.Item("recovery",tools,t("Recovery Center","מרכז שחזור"),this::recoveryCenter));
+        catalog.add(new CommandPalette.Item("ha",tools,"Home Assistant",this::homeAssistant));
         catalog.add(new CommandPalette.Item("server",tools,t("Local server status","מצב שרת מקומי"),this::serverHealth));
         catalog.add(new CommandPalette.Item("system",tools,t("Device information","מידע על המכשיר"),()->render("dashboard",null)));
         catalog.add(new CommandPalette.Item("settings",tools,t("Search settings","חיפוש בהגדרות"),this::searchSettings));
@@ -5283,6 +5293,7 @@ public final class MainActivity extends Activity {
                 action(t("Manage Jellyfin connection", "ניהול החיבור ל־Jellyfin"), "settings:jellyfin", () -> jellyfin.configure(this::refreshMedia));
                 break;
             case "system":
+                action("Home Assistant", "settings:ha", this::homeAssistant);
                 action(t("Local server status","מצב שרת מקומי"), "settings:health", this::serverHealth);
                 action(t("Extensions", "הרחבות"), "settings:extensions", this::extensions);
                 action(t("Recovery Center", "מרכז שחזור"), "settings:recovery", this::recoveryCenter);
@@ -6718,6 +6729,8 @@ public final class MainActivity extends Activity {
         public Map<String,String> options(RoutineEngine.Action kind) {
             Map<String,String> result = new LinkedHashMap<>();
             switch (kind) {
+                case CONTROL_SHORTCUT:
+                case OPEN_APP: return apps();
                 case SPACE: return spaces();
                 case LAYOUT: for (String name : compositions.names()) result.put(name,name); break;
                 case THEME: for (String name : themes.names()) result.put(name,name); break;
@@ -6736,6 +6749,7 @@ public final class MainActivity extends Activity {
                     result.put("playing",t("Now Playing","מתנגן עכשיו"));
                     result.put("weather",t("Weather","מזג אוויר"));
                     result.put("calendar",t("Calendar","יומן"));
+                    result.put("photos",t("Photo slideshow","מצגת תמונות"));
                     result.put("analog",t("Analog","אנלוגי"));
                     break;
             }
@@ -6748,7 +6762,23 @@ public final class MainActivity extends Activity {
             return labels;
         }
 
+        public boolean canOpenApp(String packageId) {
+            return resumed && hasWindowFocus() && "home".equals(page) && isLucent()
+                    && !safe() && !profile.readOnly() && !editingHome && phone == null
+                    && phonePreview == null && layoutPreview == null && previewPreset == null
+                    && routines.available() && apps().containsKey(packageId);
+        }
+
+        public boolean openConfirmedApp(String packageId) {
+            return canOpenApp(packageId) && launchApp(MainActivity.this.apps.get(packageId));
+        }
+
         public boolean canApply(RoutineEngine.Action action, String value) {
+            if (action == RoutineEngine.Action.OPEN_APP) return false;
+            if (action == RoutineEngine.Action.CONTROL_SHORTCUT) {
+                List<String> shortcuts = profile.list("lucentControlApps");
+                if (shortcuts.size() >= 4 && !shortcuts.contains(value)) return false;
+            }
             if (safe() || profile.readOnly() || !resumed || editingHome || phone != null
                     || !options(action).containsKey(value)) return false;
             return action != RoutineEngine.Action.WALLPAPER || (!profile.enabled("lucentNightWallpaper",false)
@@ -6772,6 +6802,13 @@ public final class MainActivity extends Activity {
                         profile.set("wallpaper", value);
                         break;
                     case AMBIENT: profile.set("lucentAmbientStyle",value); break;
+                    case CONTROL_SHORTCUT:
+                        List<String> shortcuts = profile.list("lucentControlApps");
+                        shortcuts.remove(value);
+                        shortcuts.add(0,value);
+                        profile.setList("lucentControlApps",shortcuts);
+                        break;
+                    default: return false;
                 }
                 if ("home".equals(page)) render("home", currentFocus());
                 return true;
@@ -6816,6 +6853,9 @@ public final class MainActivity extends Activity {
         if (!item.enabled || safe() || editingHome || phone != null) return;
         try {
             switch (item.type) {
+                case "routine":
+                    RoutineEditor.openTemplate(this,rtl(),routines,routineHost,ExtensionRegistry.routineTemplate(item,rtl()));
+                    break;
                 case "space":
                     createSpace(new LocalSpaces(this),SpacePreset.valueOf(item.payload.getString("preset")));
                     break;

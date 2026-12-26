@@ -1,22 +1,22 @@
 # Horizon extension developer guide
 
-Extensions are local JSON packages for Android TV. The first manifest schema supports themes, Ambient presets, built-in widget arrangements, Space presets, wallpaper collections and Control Center presets. The manager lists installed packages by category and provides local search, details, installation, updates, activation and removal. Included examples are available offline.
+Extensions are local JSON packages for Android TV. The first manifest schema supports themes, Ambient presets, built-in widget arrangements, Space presets, wallpaper collections, Control Center presets and routine templates. The manager lists installed packages by category and provides local search, details, installation, updates, activation and removal. Included examples are available offline.
 
 ## Try a sample
 
-Open Settings → System → Horizon extensions. Browse included examples or choose Import or update from file. Six portable examples live in the examples directory. Confirm installation, enable the package from its details and choose Apply. Apply opens the relevant confirmation or chooser, or applies the listed setting. Disabling or removing a package removes its availability. Settings and layouts you have already applied are yours to keep or change.
+Open Settings → System → Horizon extensions. Browse included examples or choose Import or update from file. Seven portable examples live in the examples directory. Confirm installation, enable the package from its details and choose Apply. Apply opens the relevant confirmation or chooser, or applies the listed setting. Disabling or removing a package removes its availability. Settings and layouts you have already applied are yours to keep or change.
 
 ## Manifest version 1
 
 | Field | Accepted value |
 |---|---|
 | schema | Integer 1 |
-| minLauncherBuild | Integer 1–37. Space, wallpaper and Control Center packages require 33. |
+| minLauncherBuild | Integer 1–39. Space, wallpaper and Control Center packages require 33. Photo slideshows require 38. Routine templates require 39. |
 | id | Stable lowercase dotted identifier with two to six components, each beginning with a letter |
 | version | Increasing integer 1–1,000,000 |
 | name / nameHe | English and Hebrew labels, up to 48 UTF-16 code units each |
 | description / descriptionHe | English and Hebrew descriptions, up to 220 UTF-16 code units each |
-| type | theme, ambient, widgets, space, wallpapers or controls |
+| type | theme, ambient, widgets, space, wallpapers, controls or routine |
 | capability | One matching built-in capability from the next table |
 | payload | Object restricted to the supported adapter fields |
 
@@ -25,11 +25,19 @@ Package limit is 16 KiB of UTF-8 JSON. A profile can hold 16 packages. Local fil
 | Type | Capability | Payload |
 |---|---|---|
 | theme | appearance.apply | At least one supported theme field |
-| ambient | ambient.apply | style from landscape, black, glass, playing, weather, calendar or analog |
+| ambient | ambient.apply | style from landscape, black, glass, playing, weather, calendar, analog or photos |
 | widgets | widgets.layout | modules array and cells object mapping each widget to its grid position |
 | space | space.create | preset with one supported template ID |
 | wallpapers | wallpaper.choose | wallpapers array of built-in IDs and optional light setting |
 | controls | controls.layout | tiles array and optional wide subset |
+| routine | routine.create | One or two ordered steps selecting a built-in wallpaper or Ambient style |
+
+Routine templates open the routine editor with a fresh disabled manual draft. The person using the TV reviews and saves the draft in the editor. It can be enabled separately after saving. The payload is a steps array with action and value fields on each step. Use each action at most once.
+
+- wallpaper accepts aurora, tideline, obsidian, porcelain, dusk and solid.
+- ambient accepts the styles in the table above.
+
+The manifest accepts no app IDs, schedules, triggers or external targets for routine templates. Removing the extension leaves any saved routines available in the routine editor. Try examples/evening-scene.horizon.json to see both steps.
 
 Theme fields and supported values
 

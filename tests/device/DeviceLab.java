@@ -60,17 +60,64 @@ public final class DeviceLab extends Instrumentation {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
-        java.lang.reflect.Method open="folders".equals(screen)
+        boolean template = "template".equals(screen);
+        int before = new RoutineEngine(c).rules().size();
+        ExtensionRegistry registry = new ExtensionRegistry(c);
+        if (template) {
+            for (ExtensionRegistry.Package sample : ExtensionExamples.all()) if ("routine".equals(sample.type)) {
+                if (registry.list().isEmpty()) check(registry.install(sample),"install scene");
+                if (!registry.list().get(0).enabled) check(registry.enable(sample.id,true),"enable scene");
+            }
+            RoutineEngine.Rule draft = ExtensionRegistry.routineTemplate(registry.list().get(0),"he".equals(language));
+            check(!draft.enabled && draft.manual && draft.steps().size()==2,"manual disabled draft");
+            java.lang.reflect.Field hostField = MainActivity.class.getDeclaredField("routineHost");
+            hostField.setAccessible(true);
+            RoutineEditor.Host host = (RoutineEditor.Host)hostField.get(activity);
+            java.util.concurrent.atomic.AtomicReference<String> visible = new java.util.concurrent.atomic.AtomicReference<>();
+            for (int i=0; i<50 && visible.get()==null; i++) {
+                android.os.SystemClock.sleep(100);
+                runOnMainSync(() -> {
+                    java.util.Map<String,String> apps = host.apps();
+                    if (!apps.isEmpty()) visible.set(apps.keySet().iterator().next());
+                });
+            }
+            check(visible.get()!=null,"app discovery");
+            runOnMainSync(() -> {
+                String id = visible.get();
+                check(!host.canApply(RoutineEngine.Action.OPEN_APP,id),"no automatic opens");
+                check(host.apply(RoutineEngine.Action.CONTROL_SHORTCUT,id),"prioritize shortcut");
+                check(id.equals(new Profile(c).list("lucentControlApps").get(0)),"saved shortcut");
+            });
+        }
+        java.lang.reflect.Method open=template ? MainActivity.class.getDeclaredMethod("applyExtension",ExtensionRegistry.Package.class)
+                : "sensor".equals(screen) ? MainActivity.class.getDeclaredMethod("homeAssistant")
+                : "folders".equals(screen)
                 ?MainActivity.class.getDeclaredMethod("openFolder",String.class)
                 :MainActivity.class.getDeclaredMethod("slideshow".equals(screen)?"showAmbient":"spacePicker");
         open.setAccessible(true);
         runOnMainSync(() -> {
-            try { if ("folders".equals(screen)) open.invoke(activity,"Library"); else open.invoke(activity); } catch (Exception invalid) { throw new AssertionError(invalid); }
+            try {
+                if (template) open.invoke(activity,registry.list().get(0));
+                else if ("folders".equals(screen)) open.invoke(activity,"Library");
+                else open.invoke(activity);
+            } catch (Exception invalid) { throw new AssertionError(invalid); }
         });
         waitForIdleSync();
         android.os.SystemClock.sleep(500);
         if ("gallery".equals(screen)) sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
         android.os.SystemClock.sleep("slideshow".equals(screen)?22000:6500);
+        if (template) {
+            check(new RoutineEngine(c).rules().size()==before,"review writes nothing");
+            for (int i=0;i<6;i++) sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            waitForIdleSync();
+            RoutineEngine updated = new RoutineEngine(c);
+            check(updated.rules().size()==before+1,"reviewed scene saved");
+            RoutineEngine.Rule added = updated.rules().get(before);
+            check(!added.enabled && added.manual && added.steps().size()==2,"saved disabled");
+            check(updated.remove(added.id),"remove disposable scene");
+            check(registry.remove(registry.list().get(0).id),"remove example");
+        }
         check(new LocalSpaces(c).currentId()==0,"focus must not select");
         runOnMainSync(activity::finish);
     }
@@ -100,7 +147,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

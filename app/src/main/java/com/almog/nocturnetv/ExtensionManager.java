@@ -255,6 +255,7 @@ final class ExtensionManager {
         if ("space".equals(type)) return t("Space preset", "תבנית מרחב");
         if ("wallpapers".equals(type)) return t("Wallpaper collection", "אוסף טפטים");
         if ("controls".equals(type)) return t("Control Center preset", "תבנית מרכז הבקרה");
+        if ("routine".equals(type)) return t("Routine template", "תבנית שגרה");
         return t("Widget arrangement", "סידור רכיבים");
     }
 
@@ -339,6 +340,11 @@ final class ExtensionManager {
                         "החלפת סידור האריחים במרחב הנוכחי. יתווספו רק אריחים זמינים.")
                         + "\n" + choices(item.payload.optJSONArray("tiles"), true);
                 break;
+            case "routine":
+                change = t("Open a new disabled routine for review and saving. Applying the template opens the editor.",
+                        "פתיחת שגרה חדשה ומושבתת לבדיקה ולשמירה. החלת התבנית פותחת את העורך.")
+                        + "\n" + routineLabels(item.payload.optJSONArray("steps"));
+                break;
             default: change = t("Add an arrangement of existing widgets to the layout library.",
                     "הוספת סידור של רכיבים קיימים לספריית הפריסות.");
         }
@@ -346,6 +352,32 @@ final class ExtensionManager {
                 + t("Version ", "גרסה ") + item.version + "\n" + item.id
                 + "\n" + t("Launcher build required · ", "גרסת משגר נדרשת · ") + item.minLauncherBuild + "\n\n"
                 + t("Capability on Apply", "הרשאה בעת החלה") + "\n" + change;
+    }
+
+    private String routineLabels(JSONArray steps) {
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject step = steps.optJSONObject(i);
+            String value = step.optString("value");
+            labels.add("wallpaper".equals(step.optString("action"))
+                    ? t("Wallpaper · ", "טפט · ") + wallpaperLabel(value)
+                    : t("Ambient · ", "תצוגת אווירה · ") + ambientLabel(value));
+        }
+        return android.text.TextUtils.join("\n", labels);
+    }
+
+    private String ambientLabel(String value) {
+        switch (value) {
+            case "landscape": return t("Landscape", "נוף");
+            case "black": return t("Night clock", "שעון לילה");
+            case "glass": return t("Glass", "זכוכית");
+            case "playing": return t("Now Playing", "מתנגן עכשיו");
+            case "weather": return t("Weather", "מזג אוויר");
+            case "calendar": return t("Calendar", "יומן");
+            case "analog": return t("Analog clock", "שעון מחוגים");
+            case "photos": return t("Space photo slideshow", "מצגת תמונות מהמרחבים");
+            default: return value;
+        }
     }
 
     private String choices(JSONArray values, boolean tiles) {

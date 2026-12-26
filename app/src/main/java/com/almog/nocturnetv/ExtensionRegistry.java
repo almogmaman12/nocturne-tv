@@ -17,7 +17,7 @@ import org.json.JSONTokener;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    private static final int ADAPTER_BUILD = 37;
+    private static final int ADAPTER_BUILD = 39;
     private static final int MAX_STORE_CHARS = 2 * MAX_BYTES * MAX_PACKAGES + 4_096;
     private static final String STORE_KEY = "registry";
     private static final String[][] THEME_OPTIONS = {
@@ -32,6 +32,8 @@ final class ExtensionRegistry {
     };
     private static final List<String> BUILT_IN_WALLPAPERS = Arrays.asList(
             "aurora", "stillwater", "tideline", "obsidian", "porcelain", "dusk", "solid");
+    private static final List<String> AMBIENT_STYLES = Arrays.asList(
+            "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos");
     private static final List<String> LIGHTING = Arrays.asList("off", "drift", "dawn", "moonlight");
     private static final List<String> SAFE_TILES = Arrays.asList(
             "wifi", "bluetooth", "display", "audio", "network", "installed", "ambient");
@@ -134,7 +136,7 @@ final class ExtensionRegistry {
                 break;
             case "ambient":
                 if (!"ambient.apply".equals(capability)) throw new JSONException("Capability");
-                canonical = ambient(payload);
+                canonical = ambient(payload, minimum);
                 break;
             case "widgets":
                 if (!"widgets.layout".equals(capability)) throw new JSONException("Capability");
@@ -151,6 +153,10 @@ final class ExtensionRegistry {
             case "controls":
                 if (minimum < 33 || !"controls.layout".equals(capability)) throw new JSONException("Compatibility or capability");
                 canonical = controls(payload);
+                break;
+            case "routine":
+                if (minimum < 39 || !"routine.create".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical = routine(payload);
                 break;
             default: throw new JSONException("Unsupported type");
         }
@@ -197,12 +203,54 @@ final class ExtensionRegistry {
         return validated;
     }
 
-    private static JSONObject ambient(JSONObject input) throws JSONException {
+    private static JSONObject ambient(JSONObject input, int minimum) throws JSONException {
         allowed(input, "style");
         String style = label(input, "style", 16);
-        if (!Arrays.asList("landscape", "black", "glass", "playing", "weather", "calendar", "analog").contains(style))
+        if (!AMBIENT_STYLES.contains(style) || ("photos".equals(style) && minimum < 38))
             throw new JSONException("Ambient style");
         return new JSONObject().put("style", style);
+    }
+
+    private static JSONObject routine(JSONObject input) throws JSONException {
+        allowed(input, "steps");
+        JSONArray steps = input.getJSONArray("steps");
+        if (steps.length() == 0 || steps.length() > 2) throw new JSONException("Routine step count");
+        JSONArray canonical = new JSONArray();
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject step = steps.getJSONObject(i);
+            allowed(step, "action", "value");
+            String action = label(step, "action", 16);
+            String value = label(step, "value", 16);
+            boolean supported;
+            if ("wallpaper".equals(action)) supported = BUILT_IN_WALLPAPERS.contains(value) && !"stillwater".equals(value);
+            else if ("ambient".equals(action)) supported = AMBIENT_STYLES.contains(value);
+            else throw new JSONException("Unsupported routine action");
+            if (!used.add(action) || !supported) throw new JSONException("Invalid routine target");
+            canonical.put(new JSONObject().put("action", action).put("value", value));
+        }
+        return new JSONObject().put("steps", canonical);
+    }
+
+    static RoutineEngine.Rule routineTemplate(Package item, boolean hebrew) throws JSONException {
+        if (!"routine".equals(item.type) || !item.enabled) throw new JSONException("Inactive routine template");
+        JSONArray selected = item.manifest.getJSONObject("payload").getJSONArray("steps");
+        List<RoutineEngine.Step> steps = new ArrayList<>();
+        for (int i = 0; i < selected.length(); i++) {
+            JSONObject step = selected.getJSONObject(i);
+            RoutineEngine.Action action = "wallpaper".equals(step.getString("action"))
+                    ? RoutineEngine.Action.WALLPAPER : RoutineEngine.Action.AMBIENT;
+            steps.add(new RoutineEngine.Step(action, step.getString("value")));
+        }
+        RoutineEngine.Rule draft = new RoutineEngine.Rule();
+        String title = item.title(hebrew);
+        int end = Math.min(42, title.length());
+        if (end < title.length() && Character.isHighSurrogate(title.charAt(end - 1))) end--;
+        draft.name = title.substring(0, end).trim();
+        draft.enabled = false;
+        draft.manual = true;
+        draft.setSteps(steps);
+        return draft;
     }
 
     private static JSONObject space(JSONObject input) throws JSONException {

@@ -31,7 +31,7 @@ public final class ExtensionFixtures {
         ExtensionRegistry registry = new ExtensionRegistry(c);
         check(registry.list().isEmpty());
         String[] filenames = {"twilight.horizon.json", "quiet-clock.horizon.json", "daily-dashboard.horizon.json",
-                "cinema-space.horizon.json", "lakeside-light.horizon.json", "everyday-controls.horizon.json"};
+                "cinema-space.horizon.json", "lakeside-light.horizon.json", "everyday-controls.horizon.json", "evening-scene.horizon.json"};
         for (int i = 0; i < filenames.length; i++) {
             ExtensionRegistry.Package external = ExtensionRegistry.parse(file(filenames[i]).toString());
             ExtensionRegistry.Package bundled = ExtensionExamples.all().get(i);
@@ -62,7 +62,7 @@ public final class ExtensionFixtures {
 
         String theme = file(filenames[0]).toString();
         rejects(new JSONObject(theme).put("schema", 2).toString());
-        rejects(new JSONObject(theme).put("minLauncherBuild", 38).toString());
+        rejects(new JSONObject(theme).put("minLauncherBuild", 40).toString());
         rejects(new JSONObject(theme).put("version", "2").toString());
         rejects(new JSONObject(theme).put("url", "https://example.invalid").toString());
         rejects(new JSONObject(theme).put("id", "../sample").toString());
@@ -158,6 +158,42 @@ public final class ExtensionFixtures {
         persisted.edit().putString("registry", tampered.toString()).commit();
         try { maintained.list(); check(false); }
         catch (JSONException expected) { check(true); }
+
+        JSONObject template = file("evening-scene.horizon.json");
+        rejects(new JSONObject(template.toString()).put("minLauncherBuild", 38).toString());
+        for (String action : new String[]{"app", "space", "network", "power"}) {
+            JSONObject bad = new JSONObject(template.toString());
+            bad.getJSONObject("payload").getJSONArray("steps").getJSONObject(0).put("action", action);
+            rejects(bad.toString());
+        }
+        JSONObject bad = new JSONObject(template.toString());
+        bad.getJSONObject("payload").getJSONArray("steps").getJSONObject(0).put("value", "stillwater");
+        rejects(bad.toString());
+        bad = new JSONObject(template.toString());
+        bad.getJSONObject("payload").put("schedule", "daily");
+        rejects(bad.toString());
+        bad = new JSONObject(template.toString());
+        bad.getJSONObject("payload").getJSONArray("steps").getJSONObject(1)
+                .put("action", "wallpaper").put("value", "porcelain");
+        rejects(bad.toString());
+        JSONObject photoPreset = file("quiet-clock.horizon.json");
+        photoPreset.getJSONObject("payload").put("style", "photos");
+        rejects(photoPreset.toString());
+        check("photos".equals(ExtensionRegistry.parse(photoPreset.put("minLauncherBuild", 38).toString())
+                .payload.getString("style")));
+        Context templateContext = new Context();
+        ExtensionRegistry templates = new ExtensionRegistry(templateContext);
+        ExtensionRegistry.Package routine = ExtensionRegistry.parse(template.toString());
+        check(templates.install(routine));
+        try { ExtensionRegistry.routineTemplate(templates.list().get(0), false); check(false); }
+        catch (JSONException expected) { check(true); }
+        check(templates.enable(routine.id, true));
+        RoutineEngine.Rule draft = ExtensionRegistry.routineTemplate(templates.list().get(0), true);
+        check(!draft.enabled && draft.manual && draft.name.equals(routine.nameHe));
+        check(draft.steps().size() == 2 && draft.steps().get(0).action == RoutineEngine.Action.WALLPAPER
+                && draft.steps().get(0).value.equals("dusk") && draft.steps().get(1).action == RoutineEngine.Action.AMBIENT);
+        check(!draft.id.equals(ExtensionRegistry.routineTemplate(templates.list().get(0), false).id));
+        check(new RoutineEngine(templateContext).rules().isEmpty());
 
         Context corrupt = new Context();
         corrupt.getSharedPreferences("horizon_extensions", 0).edit().putString("registry", "bad").commit();
