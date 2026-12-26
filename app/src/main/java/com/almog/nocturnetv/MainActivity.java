@@ -96,6 +96,10 @@ public final class MainActivity extends Activity {
     private static final int IMPORT = 121;
     private static final int HOME_ROLE = 122;
     private static final int LUCENT_WALLPAPER = 123;
+    private static final int IMPORT_CLIP = 872;
+    private String clipScope;
+    private boolean videoMemoryPressure;
+    private View movingWallpaper;
     private static final int BACKGROUND = 0xff080b13;
     private static final int WHITE = 0xfff1f6fc;
     private static final int SUBTLE = 0xffa9b9cd;
@@ -255,7 +259,7 @@ public final class MainActivity extends Activity {
         LucentNotificationAccess.observe(this,noticeHistory,profile);
         profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
         if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
-        if (state != null) profileDocumentScope = state.getString("profileDocumentScope");
+        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); }
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
         worker.execute(() -> {
@@ -305,6 +309,7 @@ public final class MainActivity extends Activity {
         state.putString("search", search);
         state.putString("artworkTarget", artworkTarget);
         state.putString("profileDocumentScope",profileDocumentScope);
+        state.putString("clipScope",clipScope);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -611,6 +616,7 @@ public final class MainActivity extends Activity {
         lucentNavigation = null;
         lucentDock = null;
         lucentPhoto = null;
+        movingWallpaper = null;
         zenithTitle = null;
         zenithPosition = null;
         zenithApps = null;
@@ -921,9 +927,33 @@ public final class MainActivity extends Activity {
         return "lucent".equals(preset());
     }
 
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level==TRIM_MEMORY_RUNNING_LOW || level==TRIM_MEMORY_RUNNING_CRITICAL || level>=TRIM_MEMORY_BACKGROUND) {
+            videoMemoryPressure=true;
+            if (movingWallpaper!=null) movingWallpaper.setVisibility(View.GONE);
+            folderArtwork.evictAll();
+        }
+    }
+
+    private boolean allowVideo() {
+        ActivityManager manager=getSystemService(ActivityManager.class);
+        return !videoMemoryPressure && !lowEffects() && !profile.enabled("reduceMotion",false)
+                && (manager==null || !manager.isLowRamDevice());
+    }
+
     private void addLiveLight(FrameLayout frame) {
+        if ("home".equals(page) && !editingHome && search.isEmpty() && phonePreview==null && layoutPreview==null) {
+            String mode=profile.get("wallMotion","off");
+            if ("video".equals(mode) && allowVideo()) {
+                File file=VideoStorage.file(this,LocalSpaces.suffix(this));
+                if (VideoStorage.usable(file)) movingWallpaper=new VideoWallpaper(this,file);
+            } else if ("album".equals(mode) && !videoMemoryPressure && !profile.enabled("lucentIslandPrivacy",false)
+                    && LucentNotificationAccess.isAuthorized(this)) movingWallpaper=new AlbumBackdrop(this);
+            if (movingWallpaper!=null) frame.addView(movingWallpaper,new FrameLayout.LayoutParams(-1,-1));
+        }
         String selected = profile.get("liveLight","off");
-        if ("home".equals(page) && !editingHome && animationMs() > 0 && LucentLiveWallpaper.isSupported(selected))
+        if (movingWallpaper==null && "home".equals(page) && !editingHome && animationMs() > 0 && LucentLiveWallpaper.isSupported(selected))
             frame.addView(new LucentLiveWallpaper(this,selected),new FrameLayout.LayoutParams(-1,-1));
     }
 
@@ -5301,6 +5331,7 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("ambient",media,t("Ambient display","תצוגת אווירה"),this::showAmbient));
         catalog.add(new CommandPalette.Item("notifications",home,t("Notification Center","מרכז התראות"),()->render("notifications",null)));
         catalog.add(new CommandPalette.Item("themes",style,t("Theme Studio","סטודיו ערכות עיצוב"),this::showThemeStudio));
+        catalog.add(new CommandPalette.Item("moving-wall",style,t("Video and album artwork","וידאו ועטיפות אלבומים"),this::motionWallpaperMenu));
         catalog.add(new CommandPalette.Item("wall",style,t("Wallpaper Studio","סטודיו טפטים"),this::showWallpaperStudio));
         catalog.add(new CommandPalette.Item("type",style,t("Typography Studio","סטודיו טיפוגרפיה"),this::typographyStudio));
         catalog.add(new CommandPalette.Item("sound",style,t("Sound Studio","סטודיו צלילים"),this::soundStudio));
@@ -5857,6 +5888,7 @@ public final class MainActivity extends Activity {
                 addDimmingControl();
                 action(t("Theme Studio", "סטודיו ערכות עיצוב"), "settings:themes", this::showThemeStudio);
                 action(t("Wallpaper Studio", "סטודיו טפטים"), "settings:wall-studio", this::showWallpaperStudio);
+                action(t("Video and album artwork","וידאו ועטיפות אלבומים"),"settings:wall-motion",this::motionWallpaperMenu);
                 toggle("lucent:reduce", "reduceMotion", t("Reduce motion", "הפחתת תנועה"), false);
                 toggle("lucent:motion", "focus", t("Focus animations", "הנפשה במיקוד"), true);
                 action(t("Typography Studio","סטודיו טיפוגרפיה"), "settings:typography", this::typographyStudio);
@@ -6755,6 +6787,74 @@ public final class MainActivity extends Activity {
         return new android.graphics.ColorMatrixColorFilter(matrix);
     }
 
+    private void motionWallpaperMenu() {
+        if (editingHome || safe() || phonePreview!=null || profile.readOnly()) return;
+        String mode=profile.get("wallMotion","off");
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        labels.add(t("Static wallpaper","טפט רגיל")+("off".equals(mode)?"  ✓":""));
+        actions.add(()->applyWallMotion("off"));
+        labels.add(t("Show album art during playback","הצגת עטיפה בזמן ניגון")+("album".equals(mode)?"  ✓":""));
+        actions.add(()->{
+            if (profile.enabled("lucentIslandPrivacy",false)) {
+                alert(t("Media privacy","פרטיות מדיה"),t("Turn off Hide capsule details to show artwork on Home.",
+                        "כדי להציג עטיפה בבית בטלו את הסתרת פרטי המדיה בראש המסך."));
+            } else if (LucentNotificationAccess.isAuthorized(this)) applyWallMotion("album");
+            else showMediaPermissionHelpDialog();
+        });
+        boolean saved=VideoStorage.usable(VideoStorage.file(this,LocalSpaces.suffix(this)));
+        if (saved) {
+            labels.add(t("Play saved silent clip","ניגון הסרטון השמור ללא קול")+("video".equals(mode)?"  ✓":""));
+            actions.add(()->applyWallMotion("video"));
+        }
+        labels.add(saved?t("Replace saved clip","החלפת הסרטון השמור"):t("Import silent MP4","ייבוא סרטון MP4 ללא קול"));
+        actions.add(()->{
+            String message=t("Choose a local H.264 MP4 containing only a video track. Up to 1080p, 30 fps, 90 seconds, 32 MiB. The clip stays in this Space. Importing leaves the original document alone.",
+                    "בחרו קובץ MP4 מקומי בקידוד H.264 עם רצועת וידאו בלבד. עד 1080p, עד 30 תמונות לשנייה, 90 שניות ו־32 MiB. העותק נשמר במרחב הזה. הקובץ המקורי לא ישתנה.");
+            if (saved) message+="\n\n"+t("A valid import replaces the saved copy.","ייבוא תקין יחליף את העותק השמור.");
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle(t("Silent video","סרטון ללא קול")).setMessage(message)
+                    .setNegativeButton(t("Cancel","ביטול"),null).setPositiveButton(t("Choose file","בחירת קובץ"),(d,w)->{
+                        clipScope=LocalSpaces.suffix(this);
+                        openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/mp4"),IMPORT_CLIP);
+                    }).show();
+            styleLucentDialog(dialog);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        });
+        menu(t("Video and album artwork","וידאו ועטיפות אלבומים"),labels,actions);
+    }
+
+    private void applyWallMotion(String choice) {
+        if (profile.readOnly() || !resumed || isDestroyed()) return;
+        videoMemoryPressure=false;
+        if ("video".equals(choice) && !allowVideo()) {
+            alert(t("Static wallpaper in use","מוצג טפט רגיל"),
+                    t("Video is unavailable in reduced motion, performance mode or on a low-memory device. Your saved clip is retained.",
+                            "וידאו אינו זמין במצב הפחתת תנועה, במצב ביצועים או במכשיר דל זיכרון. הסרטון נשמר."));
+            return;
+        }
+        profile.set("wallMotion",choice);
+        render("home","nav:home");
+    }
+
+    private void importClip(Uri uri,String scope) {
+        if (!LocalSpaces.suffix(this).equals(scope) || !"content".equals(uri.getScheme()) || profile.readOnly()) return;
+        toast(t("Checking clip…","בדיקת הסרטון…"));
+        worker.execute(()->{
+            try (InputStream input=getContentResolver().openInputStream(uri)) {
+                VideoStorage.importVideo(this,scope,input,VideoWallpaper::valid);
+                handler.post(()->{
+                    if (!isDestroyed() && scope.equals(LocalSpaces.suffix(this))) {
+                        toast(t("Clip saved for this Space","הסרטון נשמר במרחב הנוכחי"));
+                        if (resumed && hasWindowFocus() && phone==null && !editingHome) motionWallpaperMenu();
+                    }
+                });
+            } catch (IOException | RuntimeException invalid) {
+                handler.post(()->{ if (!isDestroyed()) toast(t("Clip rejected. Check format, duration, size and audio tracks.",
+                        "הסרטון לא התקבל. בדקו את הסוג, המשך, הגודל והיעדר רצועות שמע.")); });
+            }
+        });
+    }
+
     private void showWallpaperStudio() { new Studio(false).open(); }
 
     /** Preview through the ordinary Home renderer. Edits stay in a short-lived override. */
@@ -7591,6 +7691,12 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (curtain) return;
+        if (request==IMPORT_CLIP) {
+            String scope=clipScope;
+            clipScope=null;
+            if (result==RESULT_OK && data!=null && data.getData()!=null) importClip(data.getData(),scope);
+            return;
+        }
         if (request == HOME_ROLE) {
             render("launcher", "launcher:nocturne");
             if (result == RESULT_OK && !isDefaultHome()) defaultHomeSettings(false);

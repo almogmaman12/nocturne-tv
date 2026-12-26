@@ -254,7 +254,7 @@ final class LocalSpaces {
     }
 
     private boolean occupied(String target) {
-        if (LocalArtwork.appDirectory(context,target).exists()
+        if (VideoStorage.file(context,target).exists() || LocalArtwork.appDirectory(context,target).exists()
                 || new File(context.getFilesDir(),"images"+target+".zip").exists()
                 || new File(context.getFilesDir(),"images"+target+"-alternate.zip").exists()
                 || new File(context.getFilesDir(),"images"+target+"-undo.zip").exists()) return true;
@@ -295,6 +295,7 @@ final class LocalSpaces {
         }
         if (preset == null) {
             String source = suffix(context);
+            if (!VideoStorage.copy(context,source,target)) return false;
             for (String prefix : WALLPAPERS) {
                 File file = LocalArtwork.stableFile(new File(context.getFilesDir(), prefix + source + ".jpg"));
                 if (!file.isFile()) continue;

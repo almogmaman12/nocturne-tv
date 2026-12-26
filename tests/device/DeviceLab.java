@@ -111,6 +111,57 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("motion".equals(screen)) {
+            String scope=LocalSpaces.suffix(c);
+            java.io.File video=VideoStorage.file(c,scope);
+            check(!scope.isEmpty() && !video.exists(),"empty lab clip slot");
+            try {
+                try (java.io.InputStream input=c.getAssets().open("gradient.mp4")) {
+                    VideoStorage.importVideo(c,scope,input,VideoWallpaper::valid);
+                }
+                check(VideoWallpaper.valid(video),"accepted silent MP4");
+                android.os.SystemClock.sleep(800);
+                java.lang.reflect.Field profileField=MainActivity.class.getDeclaredField("profile");
+                java.lang.reflect.Field moving=MainActivity.class.getDeclaredField("movingWallpaper");
+                java.lang.reflect.Method draw=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
+                profileField.setAccessible(true); moving.setAccessible(true); draw.setAccessible(true);
+                Profile profile=(Profile)profileField.get(activity);
+                java.util.concurrent.atomic.AtomicReference<VideoWallpaper> layer=new java.util.concurrent.atomic.AtomicReference<>();
+                runOnMainSync(()->{
+                    try {
+                        profile.preview(new org.json.JSONObject().put("wallMotion","video").put("reduceMotion",true));
+                        draw.invoke(activity,"home","nav:home");
+                        check(moving.get(activity)==null,"reduced motion uses still background");
+                        profile.preview(new org.json.JSONObject().put("wallMotion","video").put("reduceMotion",false));
+                        draw.invoke(activity,"home","nav:home");
+                        layer.set((VideoWallpaper)moving.get(activity));
+                    } catch (Exception failed) { throw new AssertionError(failed); }
+                });
+                waitForIdleSync();
+                check(layer.get()!=null,"video allowed under device policy");
+                android.os.SystemClock.sleep(4700);
+                java.util.concurrent.atomic.AtomicBoolean visible=new java.util.concurrent.atomic.AtomicBoolean();
+                runOnMainSync(()->{
+                    visible.set(layer.get().getAlpha()>.99f);
+                    layer.get().setVisibility(android.view.View.GONE);
+                });
+                waitForIdleSync();
+                check(visible.get(),"first frame");
+                check(layer.get().getAlpha()==0f,"static fallback when hidden");
+                runOnMainSync(()->layer.get().setVisibility(android.view.View.VISIBLE));
+                android.os.SystemClock.sleep(2000);
+                check(layer.get().getAlpha()>.99f,"resume when visible");
+                runOnMainSync(()->activity.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW));
+                waitForIdleSync();
+                check(layer.get().getVisibility()==android.view.View.GONE && layer.get().getAlpha()==0f,"low memory fallback");
+                check(sourceSettings.equals(new Profile(c).json()),"persistent settings preserved");
+            } finally {
+                runOnMainSync(activity::finish);
+                waitForIdleSync();
+                if (video.exists()) check(video.delete(),"remove test clip");
+            }
+            return;
+        }
         if (Arrays.asList("universal","phonefocus","notices","switcher").contains(screen)) {
             android.os.SystemClock.sleep(1150);
             java.lang.reflect.Method render=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
@@ -392,7 +443,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

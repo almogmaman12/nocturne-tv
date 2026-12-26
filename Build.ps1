@@ -56,7 +56,7 @@ Invoke-BuildTool $aapt @('compile','--dir',(Join-Path $source 'res'),'-o',$flat)
 $manifest = Join-Path $source 'AndroidManifest.xml'
 if ($DeviceLab) { $manifest = Join-Path $PSScriptRoot 'tests/device/AndroidManifest.xml' }
 $link = @('link','-I',$platform,'--manifest',$manifest,'--java',$build,'-o',$raw,$flat)
-if ($DeviceLab) { $link += @('--rename-manifest-package','com.almog.nocturnetv.lab') }
+if ($DeviceLab) { $link += @('--rename-manifest-package','com.almog.nocturnetv.lab','-A',(Join-Path $PSScriptRoot 'tests/device/assets')) }
 if ($VersionCode -gt 0) { $link += @('--version-code',[string]$VersionCode) }
 if ($VersionName) { $link += @('--version-name',$VersionName) }
 Invoke-BuildTool $aapt $link
