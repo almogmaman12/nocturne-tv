@@ -22,7 +22,7 @@ final class ProfileArchive {
             "lucent_companion_trust", "lucent_server_health"};
     private static final Pattern APP = Pattern.compile("[A-Za-z0-9_]+(?:[.][A-Za-z0-9_]+)+");
     private static final Pattern URL = Pattern.compile("(?i)(://|(?:https?|ftps?|intent|file|content|data|mailto|magnet|javascript|wss?):)");
-    private static final String[] FLAGS = {"clock", "lucentClockFrame", "lucentBrand", "lucentGreeting",
+    private static final String[] FLAGS = {"keepSearchHistory","clock", "lucentClockFrame", "lucentBrand", "lucentGreeting",
             "lucentDepth", "lucentNightWallpaper", "lucentHighContrast", "reduceMotion", "lucentIsland",
             "lucentIslandPrivacy", "dynamicArtwork", "focus", "performance", "hero", "status", "lucentAgenda",
             "lucentSuggestions", "smartDock", "lucentMedia", "eclipseMedia", "module.network",

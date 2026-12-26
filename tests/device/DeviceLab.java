@@ -111,6 +111,46 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if (Arrays.asList("universal","phonefocus","notices","switcher").contains(screen)) {
+            android.os.SystemClock.sleep(1150);
+            java.lang.reflect.Method render=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
+            java.lang.reflect.Method key=MainActivity.class.getDeclaredMethod("dispatchPhoneKey",int.class);
+            java.lang.reflect.Method switcher=MainActivity.class.getDeclaredMethod("showAppSwitcher");
+            java.lang.reflect.Field targets=MainActivity.class.getDeclaredField("focusTargets");
+            render.setAccessible(true);
+            key.setAccessible(true);
+            switcher.setAccessible(true);
+            targets.setAccessible(true);
+            java.util.concurrent.atomic.AtomicBoolean worked=new java.util.concurrent.atomic.AtomicBoolean();
+            runOnMainSync(()->{
+                try {
+                    if ("phonefocus".equals(screen)) {
+                        java.util.Map<?,?> items=(java.util.Map<?,?>)targets.get(activity);
+                        android.view.View home=(android.view.View)items.get("nav:home");
+                        if (home==null || !home.requestFocus()) return;
+                        key.invoke(activity,"he".equals(language)?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+                        worked.set(activity.getCurrentFocus()!=home && activity.getCurrentFocus()!=null);
+                    } else if ("universal".equals(screen)) {
+                        render.invoke(activity,"search","first:query");
+                        java.util.Map<?,?> items=(java.util.Map<?,?>)targets.get(activity);
+                        android.widget.EditText search=(android.widget.EditText)items.get("first:query");
+                        search.setText("he".equals(language)?"מרחב":"Space");
+                        worked.set(items.containsKey("search:personal:0"));
+                    } else {
+                        if ("notices".equals(screen)) render.invoke(activity,"notifications","notice:history");
+                        else switcher.invoke(activity);
+                        worked.set(true);
+                    }
+                } catch (Exception error) { throw new AssertionError(error); }
+            });
+            waitForIdleSync();
+            android.os.SystemClock.sleep(5700);
+            runOnMainSync(activity::finish);
+            check(worked.get(),"discovery navigation");
+            check(sourceLayout.equals(new HomeLayouts(c).activeName()),"discovery preserves layout");
+            check(sourceSettings.equals(new Profile(c).json()),"discovery preserves settings");
+            return;
+        }
         if ("smart".equals(screen) || "librarysort".equals(screen)) {
             android.os.SystemClock.sleep(950);
             boolean smart="smart".equals(screen);
@@ -352,7 +392,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

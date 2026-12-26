@@ -113,6 +113,8 @@ public final class MainActivity extends Activity {
     private final Runnable ambientTimer = this::showAmbient;
     private Profile profile;
     private ProfileShield profileShield;
+    private NotificationJournal noticeHistory;
+    private boolean phoneKey;
     private boolean curtain;
     private String startingScope;
     private PhoneLink phone;
@@ -249,6 +251,8 @@ public final class MainActivity extends Activity {
             return;
         }
         profile = new Profile(this);
+        noticeHistory=new NotificationJournal(this);
+        LucentNotificationAccess.observe(this,noticeHistory,profile);
         profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
         if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
         if (state != null) profileDocumentScope = state.getString("profileDocumentScope");
@@ -356,6 +360,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        LucentNotificationAccess.stopObserving(noticeHistory);
         if (profileShield!=null) profileShield.destroy();
         if (phone != null) phone.close();
         sounds.release();
@@ -1428,6 +1433,27 @@ public final class MainActivity extends Activity {
         return result;
     }
 
+    private void dispatchPhoneKey(int code) {
+        View prior=getCurrentFocus();
+        phoneKey=true;
+        try {
+            boolean handled=dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+            dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+            if (!handled && prior!=null && prior==getCurrentFocus() && prior.isAttachedToWindow() && hasWindowFocus()) {
+                int direction;
+                switch (code) {
+                    case KeyEvent.KEYCODE_DPAD_LEFT: direction=View.FOCUS_LEFT; break;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT: direction=View.FOCUS_RIGHT; break;
+                    case KeyEvent.KEYCODE_DPAD_DOWN: direction=View.FOCUS_DOWN; break;
+                    case KeyEvent.KEYCODE_DPAD_UP: direction=View.FOCUS_UP; break;
+                    default: return;
+                }
+                View next=prior.focusSearch(direction);
+                if (next!=null && next!=prior && next.isShown()) next.requestFocus(direction);
+            }
+        } finally { phoneKey=false; }
+    }
+
     private void requestPhoneLaunch(String id) throws Exception {
         PhoneDraft.require(pendingPhoneLaunch == null && hasWindowFocus() && phonePreview==null
                 && layoutPreview==null && previewPreset==null && "home".equals(page));
@@ -1495,8 +1521,8 @@ public final class MainActivity extends Activity {
             int i=Arrays.asList("up","down","left","right","ok","back").indexOf(key);
             PhoneDraft.require(i>=0);
             int code=new int[]{19,20,21,22,23,4}[i];
-            dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
-            dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+            PhoneDraft.require(!"notifications".equals(page));
+            dispatchPhoneKey(code);
             return new JSONObject();
         }
         if ("media".equals(op)) {
@@ -2568,7 +2594,16 @@ public final class MainActivity extends Activity {
 
     private void showAppSwitcher() {
         List<App> combined = namedApps(profile.list("recents"), false);
+        MediaController session=activeMedia();
+        if (session!=null && MediaSessions.playing(session.getPlaybackState())) {
+            App playing=apps.get(session.getPackageName());
+            if (playing!=null && !profile.list("hidden").contains(playing.id)) {
+                combined.remove(playing);
+                combined.add(0,playing);
+            }
+        }
         for (App app : namedApps(profile.list("favorites"), false)) if (!combined.contains(app)) combined.add(app);
+        if (combined.isEmpty()) combined.addAll(visibleApps());
         showPersonalAppOverlay(t("App switcher", "מעבר בין אפליקציות"), combined);
     }
 
@@ -2991,9 +3026,12 @@ public final class MainActivity extends Activity {
             focusable(art, id, 0xff192330, 12, true, () -> { dialog.dismiss(); launchApp(app); });
             focusTargets.remove(id);
             art.setClipToOutline(true);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(128), dp(72));
+            LinearLayout entry=vertical();
+            entry.addView(art,new LinearLayout.LayoutParams(-1,dp(72)));
+            entry.addView(folderCaption(app.label),new LinearLayout.LayoutParams(-1,dp(25)));
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(128),dp(97));
             size.setMarginEnd(dp(8));
-            tiles.addView(art, size);
+            tiles.addView(entry,size);
             if (initial == null) initial = art;
         }
         dialog.show();
@@ -3484,7 +3522,7 @@ public final class MainActivity extends Activity {
             String needle = search.toLowerCase(locale());
             List<App> found = new ArrayList<>();
             for (App app : apps.values()) {
-                if (!profile.list("hidden").contains(app.id) && app.label.toLowerCase(locale()).contains(needle)) {
+                if (!profile.list("hidden").contains(app.id) && matchesApp(app,needle)) {
                     found.add(app);
                 }
             }
@@ -3496,6 +3534,7 @@ public final class MainActivity extends Activity {
                 addMediaRow("resultMedia", t("Jellyfin library on Home", "ספריית Jellyfin במסך הבית"), matchingMedia(needle));
             }
             if (searchingLibrary) note(t("Searching your library…", "מחפש בספרייה…"));
+            if (isLucent() && !safe()) addPersonalSearchActions(needle,commandCatalog());
             return;
         }
         List<App> visible = visibleApps();
@@ -4198,6 +4237,11 @@ public final class MainActivity extends Activity {
 
     private boolean launchApp(App app) {
         if (app == null) return false;
+        if (phoneKey && phone!=null) {
+            try { requestPhoneLaunch(app.id); }
+            catch (Exception unavailable) { toast(t("Open this app from Home","פתחו את האפליקציה ממסך הבית")); }
+            return false;
+        }
         Intent intent = new Intent(Intent.ACTION_MAIN).setComponent(app.component)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (!start(intent)) return false;
@@ -4273,6 +4317,7 @@ public final class MainActivity extends Activity {
         labels.add(t("Hide on Home", "הסתרה ממסך הבית"));
         actions.add(() -> {
             profile.membership("hidden", app.id, true);
+            LucentNotificationAccess.observe(this,noticeHistory,profile);
             render("home", "nav:home");
         });
         labels.add(t("Android app information", "פרטי האפליקציה ב-Android"));
@@ -4547,8 +4592,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showMediaPermissionHelp() {
-        note(t("Android notification access exposes compatible media sessions and notifications. Nocturne reads them only for these views.",
-                "גישת Android להתראות מאפשרת לראות הפעלות מדיה והתראות. Nocturne קוראת אותן רק לתצוגות אלה."));
+        note(t("Android access shows compatible media and notifications. Optional history stores only the app and time.",
+                "הגישה ב־Android מציגה מדיה והתראות תואמות. היסטוריה אופציונלית שומרת רק את האפליקציה והזמן."));
         action(t("Open Android notification access", "פתיחת גישה להתראות ב־Android"), "first:notification-permission", () ->
                 start(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
     }
@@ -4742,6 +4787,8 @@ public final class MainActivity extends Activity {
 
     private void renderNotifications() {
         heading(t("Notification Center", "מרכז התראות"), t("Notification text is hidden until you open an item.", "תוכן ההתראות מוסתר עד לפתיחת פריט."));
+        if (!safe() && !profile.readOnly()) action(t("Local history","היסטוריה מקומית")+"  ·  "
+                +(noticeHistory.enabled()?t("On","פעיל"):t("Off","כבוי")),"notice:history",this::notificationHistory);
         if (!LucentNotificationAccess.isAuthorized(this)) {
             showMediaPermissionHelp();
             return;
@@ -4802,8 +4849,60 @@ public final class MainActivity extends Activity {
                     } catch (org.json.JSONException invalid) {
                         toast(t("Unable to save filter", "לא ניתן לשמור את הסינון"));
                     }
+                    LucentNotificationAccess.observe(this,noticeHistory,profile);
                     render("notifications", "first:notice-filter");
                 }).show());
+    }
+
+    private void notificationHistory() {
+        if (safe() || profile.readOnly()) return;
+        boolean enabled=noticeHistory.enabled();
+        boolean authorized=LucentNotificationAccess.isAuthorized(this);
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        if (!enabled && !authorized) { showMediaPermissionHelpDialog(); return; }
+        labels.add(enabled?t("Turn off and erase history","כיבוי ומחיקת ההיסטוריה"):t("Turn on local history","הפעלת היסטוריה מקומית"));
+        actions.add(()->confirmHistory(enabled?0:1));
+        if (enabled) {
+            labels.add(t("Clear local history","ניקוי ההיסטוריה המקומית"));
+            actions.add(()->confirmHistory(2));
+            if (authorized) {
+                List<String> excluded=profile.list("mutedSources");
+                excluded.addAll(profile.list("hidden"));
+                SimpleDateFormat stamp=new SimpleDateFormat("EEE d MMM  ·  HH:mm",locale());
+                for (NotificationJournal.Entry entry:noticeHistory.entries(System.currentTimeMillis())) {
+                    if (excluded.contains(entry.source)) continue;
+                    String source=notificationSource(entry.source);
+                    String time=stamp.format(new Date(entry.time));
+                    labels.add(source+"   ·   "+time);
+                    actions.add(()->alert(source,time+"\n"+t("Only the app and posting time were saved.","נשמרו רק האפליקציה ושעת ההתראה.")));
+                }
+            }
+        }
+        menu(t("Local history","היסטוריה מקומית")+(enabled && labels.size()==2?t(" · Empty"," · ריקה"):""),labels,actions);
+    }
+
+    private void showMediaPermissionHelpDialog() {
+        alert(t("Notification access","גישה להתראות"),t("Grant notification access in Android first.","תחילה אפשרו גישה להתראות בהגדרות Android."));
+    }
+
+    private void confirmHistory(int operation) {
+        String message=operation==1?t("Keep up to 60 app names and posting times for seven days in this Space. Message text is never saved. Turning this off clears the list.",
+                "שמירת עד 60 שמות אפליקציות וזמני התראות לשבעה ימים במרחב זה. תוכן ההודעות לא נשמר. כיבוי ינקה את הרשימה."):
+                operation==2?t("Erase the saved list and keep recording new entries?","למחוק את הרשימה ולהמשיך לשמור התראות חדשות?"):
+                t("Stop recording and erase this Space’s history?","להפסיק לשמור ולמחוק את ההיסטוריה של מרחב זה?");
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(t("Local history","היסטוריה מקומית"))
+                .setMessage(message).setNegativeButton(t("Cancel","ביטול"),null)
+                .setPositiveButton(t("Confirm","אישור"),(d,w)->{
+                    if (operation==1 && !LucentNotificationAccess.isAuthorized(this)) { showMediaPermissionHelpDialog(); return; }
+                    LucentNotificationAccess.stopObserving(noticeHistory);
+                    boolean ok=operation==2?noticeHistory.clear():noticeHistory.enabled(operation==1);
+                    LucentNotificationAccess.observe(this,noticeHistory,profile);
+                    if (!ok) toast(t("History could not be updated","לא ניתן לעדכן את ההיסטוריה"));
+                    render("notifications","notice:history");
+                }).show();
+        styleLucentDialog(dialog);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
     private void openNotice(String key, String label) {
@@ -4826,15 +4925,31 @@ public final class MainActivity extends Activity {
         AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(label)
                 .setMessage((title == null ? "" : title.toString()) + (message == null ? "" : "\n" + message))
                 .setNegativeButton(t("Back", "חזרה"), null);
-        if (item.isClearable()) builder.setNeutralButton(t("Dismiss", "הסרה"), (dialog, which) -> {
-            LucentNotificationAccess.dismiss(item.getKey());
-            render("notifications", null);
+        if (item.isClearable()) builder.setNeutralButton(t("Manage","ניהול"),(d,w)->{
+            List<String> labels=Arrays.asList(t("Snooze for 15 minutes","השהיה ל־15 דקות"),t("Dismiss","הסרה"));
+            menu(label,labels,Arrays.asList(()->manageNotice(item,true),()->manageNotice(item,false)));
         });
-        if (notification.contentIntent != null) builder.setPositiveButton(t("Open", "פתיחה"), (dialog, which) -> {
+        if (notification.contentIntent!=null) builder.setPositiveButton(t("Open","פתיחה"),(dialog,which)->{
+            if (!currentNotice(item)) { unavailableNotice(); return; }
             try { notification.contentIntent.send(); }
-            catch (android.app.PendingIntent.CanceledException ignored) { toast(t("Action unavailable", "הפעולה אינה זמינה")); }
+            catch (android.app.PendingIntent.CanceledException | RuntimeException unavailable) { unavailableNotice(); }
         });
         styleLucentDialog(builder.show());
+    }
+
+    private boolean currentNotice(android.service.notification.StatusBarNotification item) {
+        if (!resumed || !LucentNotificationAccess.isAuthorized(this) || profile.list("mutedSources").contains(item.getPackageName())) return false;
+        for (android.service.notification.StatusBarNotification record:LucentNotificationAccess.notifications()) {
+            if (item.getKey().equals(record.getKey()) && item.getPostTime()==record.getPostTime()
+                    && item.getPackageName().equals(record.getPackageName())) return true;
+        }
+        return false;
+    }
+
+    private void unavailableNotice() { toast(t("Notification action unavailable","פעולת ההתראה אינה זמינה")); }
+    private void manageNotice(android.service.notification.StatusBarNotification item,boolean later) {
+        if (!item.isClearable() || !currentNotice(item) || !LucentNotificationAccess.dismiss(item.getKey(),later)) unavailableNotice();
+        handler.postDelayed(()->{ if (resumed && "notifications".equals(page)) render("notifications",null); },350);
     }
 
     private void renderSearch() {
@@ -4878,6 +4993,7 @@ public final class MainActivity extends Activity {
         panel.addView(field, new LinearLayout.LayoutParams(-1, dp(49)));
         LinearLayout results = vertical();
         panel.addView(results, new LinearLayout.LayoutParams(-1, -2));
+        List<CommandPalette.Item> localActions=commandCatalog();
         java.util.function.Consumer<String> refresh = query -> {
             focusTargets.keySet().removeIf(key -> key.startsWith("app:liveSearch:") || key.startsWith("search:recent:") || key.startsWith("search:personal:"));
             focusApps.keySet().removeIf(key -> key.startsWith("app:liveSearch:"));
@@ -4885,7 +5001,7 @@ public final class MainActivity extends Activity {
             LinearLayout previous = body;
             body = results;
             try {
-                String needle = query.toLowerCase(locale()).trim();
+                String needle = CommandSearch.fold(query);
                 if (needle.isEmpty()) {
                     List<String> history = profile.list("searchHistory");
                     if (!history.isEmpty()) {
@@ -4909,6 +5025,19 @@ public final class MainActivity extends Activity {
                             chips.addView(chip, chipSize);
                         }
                     }
+                    boolean keep=profile.enabled("keepSearchHistory",true);
+                    action(keep?t("Stop saving searches","הפסקת שמירת חיפושים"):t("Save recent searches","שמירת חיפושים אחרונים"),
+                            "search:personal:history",()->{
+                                profile.set("keepSearchHistory",!keep);
+                                render("search","first:query");
+                            });
+                    if (!history.isEmpty()) action(t("Clear recent searches","ניקוי חיפושים אחרונים"),"search:personal:erase",()->
+                            styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Clear searches in this Space?","לנקות חיפושים במרחב זה?"))
+                                    .setNegativeButton(t("Cancel","ביטול"),null)
+                                    .setPositiveButton(t("Clear","ניקוי"),(d,w)->{
+                                        profile.setList("searchHistory",new ArrayList<>());
+                                        render("search","first:query");
+                                    }).show()));
                     List<App> suggestions = suggestionsEnabled()
                             ? namedApps(recommendations.ranked(), false) : new ArrayList<>();
                     if (suggestions.isEmpty()) suggestions = namedApps(profile.list("favorites"), false);
@@ -4918,11 +5047,11 @@ public final class MainActivity extends Activity {
                 } else {
                     List<App> matches = new ArrayList<>();
                     for (App app : visibleApps()) {
-                        if (app.label.toLowerCase(locale()).contains(needle)) matches.add(app);
+                        if (matchesApp(app,needle)) matches.add(app);
                     }
                     addAppsRow("liveSearch", t("Applications", "אפליקציות"), matches,
                             t("No matching apps", "אין אפליקציות מתאימות"));
-                    addPersonalSearchActions(needle);
+                    addPersonalSearchActions(needle,localActions);
                 }
             } finally {
                 body = previous;
@@ -4948,42 +5077,29 @@ public final class MainActivity extends Activity {
         refresh.accept(field.getText().toString());
     }
 
-    private void addPersonalSearchActions(String needle) {
-        List<String> labels = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
-        for (String folder : profile.categoriesList()) {
-            if (!folder.toLowerCase(locale()).contains(needle)) continue;
-            labels.add(t("Folder", "תיקייה") + " · " + folder);
-            actions.add(() -> openFolder(folder));
+    private boolean matchesApp(App app,String query) {
+        return CommandSearch.matches(CommandSearch.fold(app.label+" "+app.originalLabel+" "+app.id),
+                CommandSearch.fold(query).split(" "));
+    }
+
+    private void addPersonalSearchActions(String query,List<CommandPalette.Item> catalog) {
+        String[] words=CommandSearch.fold(query).split(" ");
+        int count=0;
+        for (CommandPalette.Item item:catalog) {
+            if (item.id.startsWith("app-") || !CommandSearch.matches(item.index,words)) continue;
+            if (count==0) rowHeader("Nocturne");
+            action(item.category+"  ·  "+item.label,"search:personal:"+count++,item.action);
+            if (count==24) break;
         }
-        String[] labelsToSearch = {t("Home editor", "עורך הבית"), t("Home layouts", "פריסות בית"),
-                t("Google Calendar", "יומן Google"), t("Control Center", "מרכז הבקרה"), t("Wallpaper", "טפט"),
-                t("App switcher", "מעבר בין אפליקציות"), t("Ambient display", "תצוגת אווירה"),
-                t("Performance", "ביצועים"), "Jellyfin",t("Search settings","חיפוש בהגדרות"),
-                t("Phone companion","חיבור טלפון"),t("Theme Studio","סטודיו ערכות עיצוב"),t("Launcher profiles","פרופילים"),t("Spaces","מרחבים"),t("Routines","שגרות"),t("Extensions","הרחבות"),t("Recovery Center","מרכז שחזור"),t("Command palette","לוח פקודות"),t("Full-screen player","נגן במסך מלא")};
-        Runnable[] routes = {this::beginHomeEdit, this::showSavedCompositions, () -> openCalendar("home"),
-                this::showControlCenter, this::showLucentWallpaperMenu, this::showAppSwitcher, this::showAmbient,
-                () -> render("dashboard", null), () -> jellyfin.configure(this::refreshMedia),
-                this::searchSettings,this::managePhone,this::showThemeStudio,this::profilePicker,this::spacePicker,this::showRoutines,this::extensions,this::recoveryCenter,this::commands,this::musicStage};
-        for (int i = 0; i < labelsToSearch.length; i++) if (labelsToSearch[i].toLowerCase(locale()).contains(needle)) {
-            labels.add(labelsToSearch[i]);
-            actions.add(routes[i]);
-        }
-        for (String widget : HomeLayouts.MODULES) {
-            String label = personalWidgetLabel(widget);
-            if (!label.toLowerCase(locale()).contains(needle)) continue;
-            labels.add(t("Widget", "רכיב") + " · " + label);
-            actions.add(() -> { beginHomeEdit(); choosePersonalWidgets(); });
-        }
-        if (!labels.isEmpty()) rowHeader(t("Nocturne", "Nocturne"));
-        for (int i = 0; i < labels.size(); i++) action(labels.get(i), "search:personal:" + i, actions.get(i));
     }
 
     private void performSearch(String query) {
         List<String> previous = profile.list("searchHistory");
-        previous.remove(query);
-        previous.add(0, query);
-        profile.setList("searchHistory", new ArrayList<>(previous.subList(0, Math.min(6, previous.size()))));
+        if (profile.enabled("keepSearchHistory",true)) {
+            previous.remove(query);
+            previous.add(0, query);
+            profile.setList("searchHistory", new ArrayList<>(previous.subList(0, Math.min(6, previous.size()))));
+        }
         search = query;
         libraryResults = null;
         int generation = ++searchGeneration;
@@ -5164,9 +5280,18 @@ public final class MainActivity extends Activity {
 
     private void commands() {
         if (!isLucent() || safe() || editingHome || phonePreview != null) return;
+        CommandPalette.show(this,rtl(),accent(),commandCatalog());
+    }
+
+    private List<CommandPalette.Item> commandCatalog() {
         List<CommandPalette.Item> catalog = new ArrayList<>();
         String home = t("Home","בית"), media = t("Media","מדיה"), style = t("Appearance","מראה");
         String tools = t("Tools","כלים"), spaces = t("Spaces","מרחבים");
+        catalog.add(new CommandPalette.Item("profiles",home,t("Launcher profiles","פרופילים"),this::profilePicker));
+        catalog.add(new CommandPalette.Item("control-center",tools,t("Control Center","מרכז הבקרה"),this::showControlCenter));
+        catalog.add(new CommandPalette.Item("google-calendar",tools,t("Google Calendar","יומן Google"),()->openCalendar("home")));
+        catalog.add(new CommandPalette.Item("jellyfin",media,"Jellyfin",()->jellyfin.configure(this::refreshMedia)));
+        for (String name:folderNames()) catalog.add(new CommandPalette.Item("folder/"+name,t("Folders","תיקיות"),name,()->openFolder(name)));
         catalog.add(new CommandPalette.Item("editor",home,t("Edit Home","עריכת הבית"),this::beginHomeEdit));
         catalog.add(new CommandPalette.Item("spaces",home,spaces,this::spacePicker));
         catalog.add(new CommandPalette.Item("routines",home,t("Routines","שגרות"),this::showRoutines));
@@ -5196,7 +5321,7 @@ public final class MainActivity extends Activity {
             }));
         }
         for (App app : visibleApps()) catalog.add(new CommandPalette.Item("app-"+app.id,
-                t("Apps","אפליקציות"),app.label,()->launchApp(app)));
+                t("Apps","אפליקציות"),app.label,app.originalLabel+" "+app.id,()->launchApp(app)));
         if (routines.available()) for (RoutineEngine.Rule rule : routines.rules()) {
             catalog.add(new CommandPalette.Item("routine/" + rule.id, t("Routines","שגרות"), rule.name,
                     () -> RoutineEditor.openRule(this,rtl(),routines,routineHost,rule.id)));
@@ -5217,7 +5342,7 @@ public final class MainActivity extends Activity {
         indexSettings((id,label,route) -> catalog.add(new CommandPalette.Item("setting/" + id,
                 t("Settings","הגדרות"),label,route)));
         if (phone == null) addExtensionCommands(catalog);
-        CommandPalette.show(this,rtl(),accent(),catalog);
+        return catalog;
     }
 
     private void showControlCenter() {
@@ -5492,6 +5617,8 @@ public final class MainActivity extends Activity {
 
     private void rowHeader(String label) {
         TextView title = text(label, 20, WHITE, true);
+        title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
         layout.topMargin = dp(rowMargin());
         layout.bottomMargin = dp(3);
@@ -6203,6 +6330,7 @@ public final class MainActivity extends Activity {
             labels.add(app.label);
             actions.add(() -> {
                 profile.membership("hidden", app.id, false);
+            LucentNotificationAccess.observe(this,noticeHistory,profile);
                 toast(t("Shown on Home", "מוצג במסך הבית"));
                 unhidePicker();
             });
