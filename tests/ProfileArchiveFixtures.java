@@ -64,6 +64,7 @@ public final class ProfileArchiveFixtures {
         check(LocalProfiles.select(context, "Living Room", true));
         Profile home = new Profile(context);
         home.set("theme", "mint");
+        home.set("lucentLibraryOrder","newest");
         home.set("dimmingLevel", "130");
         home.set("unknown", "private-setting");
         home.set("jellyfinToken", "private-token");
@@ -77,7 +78,8 @@ public final class ProfileArchiveFixtures {
         check(home.addCategory("Movies"));
         home.categoryMembership("Movies", "tv.player", true);
         home.set(AppFolders.DETAILS, new JSONObject().put("Movies",
-                new JSONObject().put("art", "01234567890123456789012345678901").put("color", "2")));
+                new JSONObject().put("art", "01234567890123456789012345678901").put("color", "2")
+                        .put("smart","kind:MUSIC").put("appearance","poster").put("pinned","yes")));
         HomeLayouts.Layout layout = new HomeLayouts.Layout();
         layout.apps.addAll(Arrays.asList("folder:Movies", "tv.game"));
         layout.modules.addAll(Arrays.asList("clock", "text"));
@@ -201,6 +203,10 @@ public final class ProfileArchiveFixtures {
         check(new Profile(context).get("moduleSize.category:Movies", "").equals("large"));
         check(new Profile(context).list("rowOrder").equals(Arrays.asList("category:Movies", "module:network", "favorites")));
         check(new Profile(context).folderDetail("Movies", "color").equals("2"));
+        check(new Profile(context).folderDetail("Movies","smart").equals("kind:MUSIC"));
+        check(new Profile(context).folderDetail("Movies","appearance").equals("poster"));
+        check(new Profile(context).folderDetail("Movies","pinned").equals("yes"));
+        check(new Profile(context).get("lucentLibraryOrder","").equals("newest"));
         check(new HomeLayouts(context).names().containsAll(Arrays.asList("Evening", "Morning")));
         HomeLayouts.Layout restoredLayout = new HomeLayouts(context).active();
         check(restoredLayout.stacks.get("clock").equals(Arrays.asList("weather", "date")));

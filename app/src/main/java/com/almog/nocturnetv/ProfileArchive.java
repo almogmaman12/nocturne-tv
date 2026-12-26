@@ -29,6 +29,7 @@ final class ProfileArchive {
             "module.performance", "module.ambient", "lucentAutoFolder", "favoritesInitialized",
             "tileOrderCustom", "controlCatalog", "shortcutsConfigured", "ambientPhotosAllSpaces"};
     private static final String[][] OPTIONS = {
+            {"lucentLibraryOrder","manual","name","newest","recent","frequent"},
             {"lucentDockWidth", "full", "compact", "frameless", "square", "adaptive"},
             {"lucentAmbientStyle", "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos"},
             {"language", "device", "en", "he"}, {"appShape", "landscape", "square"}, {"mediaShape", "landscape", "portrait"},
@@ -537,6 +538,12 @@ final class ProfileArchive {
                     detail.put("parent", original.get("parent"));
                 if (Arrays.asList("", "0", "1", "2", "3", "4").contains(original.opt("color")))
                     detail.put("color", original.get("color"));
+                if (original.opt("smart") instanceof String && FolderRules.validRule(original.getString("smart")))
+                    detail.put("smart",original.getString("smart"));
+                if (original.opt("pinned") instanceof String && FolderRules.validPinned(original.getString("pinned")))
+                    detail.put("pinned",original.getString("pinned"));
+                if (original.opt("appearance") instanceof String && FolderRules.validAppearance(original.getString("appearance")))
+                    detail.put("appearance",original.getString("appearance"));
                 clean.put(name, detail);
             }
         }

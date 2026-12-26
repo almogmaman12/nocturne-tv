@@ -111,6 +111,26 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("smart".equals(screen) || "librarysort".equals(screen)) {
+            android.os.SystemClock.sleep(950);
+            boolean smart="smart".equals(screen);
+            java.lang.reflect.Method method=smart?MainActivity.class.getDeclaredMethod("chooseSmartRule",String.class)
+                    :MainActivity.class.getDeclaredMethod("librarySort");
+            method.setAccessible(true);
+            runOnMainSync(()->{
+                try {
+                    if (smart) method.invoke(activity,"Library");
+                    else method.invoke(activity);
+                } catch (Exception failed) { throw new AssertionError(failed); }
+            });
+            waitForIdleSync();
+            check(activity.getWindow()!=null,"live lab screen");
+            android.os.SystemClock.sleep(5700);
+            check(sourceLayout.equals(new HomeLayouts(c).activeName()),"library menu preserves layout");
+            check(sourceSettings.equals(new Profile(c).json()),"library menu preserves profile");
+            runOnMainSync(activity::finish);
+            return;
+        }
         if (screen.equals("controls") || screen.equals("controlpicker")) {
             java.lang.reflect.Method method=MainActivity.class.getDeclaredMethod(
                     screen.equals("controls") ? "showControlCenter" : "editControlTiles");
@@ -332,7 +352,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

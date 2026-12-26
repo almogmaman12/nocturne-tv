@@ -20,6 +20,13 @@ final class FolderArt extends View {
     private final int color;
     private final float density;
     private Drawable cover;
+    private String initial="";
+
+    void monogram(String name) {
+        if (name!=null && !name.isEmpty()) initial=name.substring(0,name.offsetByCodePoints(0,1))
+                .toUpperCase(java.util.Locale.ROOT);
+        invalidate();
+    }
 
     FolderArt(Context context, List<Drawable> images, int color) {
         super(context);
@@ -41,7 +48,16 @@ final class FolderArt extends View {
         float pad = Math.min(5 * density, h * .08f);
         paint.setColor(color);
         canvas.drawRoundRect(0, 0, w, h, radius, radius, paint);
-        if (cover != null) {
+        if (!initial.isEmpty()) {
+            float radiusLetter=Math.min(w,h)*.36f;
+            paint.setColor(0x3e101e33);
+            canvas.drawCircle(w*.5f,h*.5f,radiusLetter,paint);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+            paint.setTextSize(radiusLetter*1.32f);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setColor(0xfff4f9ff);
+            canvas.drawText(initial,w*.5f,h*.5f-(paint.ascent()+paint.descent())*.5f,paint);
+        } else if (cover != null) {
             destination.set(pad, pad, w - pad, h - pad);
             drawImage(canvas, cover, radius - pad, true);
         } else if (images.isEmpty()) {

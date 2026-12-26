@@ -223,6 +223,7 @@ public final class MainActivity extends Activity {
         final Drawable banner;
         final int category;
         boolean system;
+        long installed;
 
         App(String id, String label, ComponentName component, Drawable icon, Drawable banner, int category) {
             this.id = id;
@@ -468,6 +469,8 @@ public final class MainActivity extends Activity {
                     App found = new App(id, label, new ComponentName(id, info.activityInfo.name), icon, banner, appCategory);
                     found.system = info.activityInfo.applicationInfo != null && (info.activityInfo.applicationInfo.flags &
                             (android.content.pm.ApplicationInfo.FLAG_SYSTEM | android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+                    try { found.installed=manager.getPackageInfo(id,0).firstInstallTime; }
+                    catch (PackageManager.NameNotFoundException | SecurityException unavailable) { found.installed=0; }
                     discovered.add(found);
                 }
             }
@@ -2222,7 +2225,7 @@ public final class MainActivity extends Activity {
                 }
                 break;
             case "folders":
-                List<String> roots=folderTree().roots();
+                List<String> roots=preferredFolders(folderTree().roots());
                 if (roots.isEmpty()) card.empty(t("No folders","אין תיקיות"));
                 else {
                     LinearLayout strip = horizontal();
@@ -2607,18 +2610,87 @@ public final class MainActivity extends Activity {
         return FOLDER_COLORS[Math.floorMod(name.hashCode(), FOLDER_COLORS.length)];
     }
 
-    private View folderPreview(String name) { return folderPreview(name, profile.categoryApps(name)); }
+    private List<String> preferredFolders(List<String> source) {
+        List<String> ordered=new ArrayList<>(source);
+        ordered.sort(java.util.Comparator.comparingInt(name->"yes".equals(profile.folderDetail(name,"pinned"))?0:1));
+        return ordered;
+    }
+
+    private List<String> folderMembers(String name) {
+        String rule=profile.folderDetail(name,"smart");
+        List<String> saved=profile.categoryApps(name);
+        return rule.isEmpty()?saved:resolveSmart(rule,saved);
+    }
+
+    private List<String> resolveSmart(String rule,List<String> saved) {
+        List<FolderRules.App> catalog=new ArrayList<>();
+        for (App item:visibleApps()) catalog.add(new FolderRules.App(folderEntry(item),item.installed));
+        return FolderRules.resolve(rule,saved,catalog,
+                "frequent".equals(rule) && suggestionsEnabled()?recommendations.ranked():java.util.Collections.emptyList(),
+                profile.list("recents"),profile.list("favorites"),System.currentTimeMillis());
+    }
+
+    private void chooseSmartRule(String name) {
+        Map<String,String> rules=new LinkedHashMap<>();
+        rules.put("manual",t("Manual only","בחירה ידנית בלבד"));
+        rules.put("installed",t("Installed in the last 30 days","הותקנו ב־30 הימים האחרונים"));
+        rules.put("favorite",t("Favorites","מועדפים"));
+        rules.put("recent",t("Recently opened","נפתחו לאחרונה"));
+        if (suggestionsEnabled()) rules.put("frequent",t("Frequently used","בשימוש תכוף"));
+        for (AppFolders.Kind kind:AppFolders.Kind.values()) rules.put("kind:"+kind.name(),kind.label(rtl()));
+        String selected=profile.folderDetail(name,"smart");
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        for (Map.Entry<String,String> option:rules.entrySet()) {
+            String rule=option.getKey();
+            labels.add(option.getValue()+(rule.equals(selected.isEmpty()?"manual":selected)?"   ✓":""));
+            actions.add(()->{
+                List<String> saved=profile.categoryApps(name);
+                List<String> live=resolveSmart(rule,saved);
+                live.removeAll(saved);
+                List<String> example=new ArrayList<>();
+                for (App item:namedApps(live,false)) if (example.size()<5) example.add(item.label);
+                String message=t("Manually chosen apps stay first. Matching apps update when you open the folder.",
+                        "אפליקציות שנבחרו ידנית נשארות ראשונות. ההתאמות מתעדכנות בפתיחת התיקייה.")
+                        +"\n\n"+t("Additional matches","התאמות נוספות")+"  ·  "+live.size()+"\n"+TextUtils.join("  ·  ",example);
+                styleLucentDialog(new AlertDialog.Builder(this).setTitle(option.getValue()).setMessage(message)
+                        .setNegativeButton(t("Cancel","ביטול"),null)
+                        .setPositiveButton(t("Apply","החלה"),(d,w)->{
+                            if (!saved.equals(profile.categoryApps(name))) { showStaleFolders(); return; }
+                            if (editFolders(f->f.style(name,"smart",rule))) refreshFolderPage(name);
+                        }).show());
+            });
+        }
+        menu(t("Smart folder","תיקייה חכמה")+"  ·  "+name,labels,actions);
+    }
+
+    private void folderAppearance(String name) {
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        String[] titles={t("Automatic","אוטומטי"),t("App mosaic","פסיפס אפליקציות"),t("First app poster","כרזת האפליקציה הראשונה"),t("Initial","אות ראשונה")};
+        String selected=profile.folderDetail(name,"appearance");
+        int index=0;
+        for (String value:Arrays.asList("","mosaic","poster","monogram")) {
+            labels.add(titles[index++]+(value.equals(selected)?"   ✓":""));
+            actions.add(()->{ if (editFolders(f->f.style(name,"appearance",value))) refreshFolderPage(name); });
+        }
+        menu(t("Folder appearance","מראה התיקייה"),labels,actions);
+    }
+
+    private View folderPreview(String name) { return folderPreview(name, folderMembers(name)); }
 
     private View folderPreview(String name, List<String> members) {
         List<Drawable> images = new ArrayList<>();
+        String appearance=profile.folderDetail(name,"appearance");
         for (App app : namedApps(members, false)) {
             Drawable image = app.banner == null ? app.icon : app.banner;
             images.add(image == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(image));
-            if (images.size() == 4) break;
+            if (images.size()==4 || "poster".equals(appearance)) break;
         }
         FolderArt art = new FolderArt(this, images, folderColor(name));
+        if ("monogram".equals(appearance)) art.monogram(name);
         String token = profile.folderDetail(name, "art");
-        if (!token.isEmpty()) {
+        if (!token.isEmpty() && appearance.isEmpty()) {
             android.graphics.Bitmap cached = folderArtwork.get(token);
             if (cached != null) art.cover(cached);
             else worker.execute(() -> {
@@ -2653,7 +2725,10 @@ public final class MainActivity extends Activity {
 
     private void setFolderCover(String name, String token) {
         String old = profile.folderDetail(name, "art");
-        if (editFolders(folders -> folders.style(name, "art", token))) {
+        if (editFolders(folders -> {
+            folders.style(name, "art", token);
+            if (!token.isEmpty()) folders.style(name,"appearance","");
+        })) {
             retireFolderCover(old);
             refreshFolderPage(name);
         } else retireFolderCover(token);
@@ -2693,7 +2768,7 @@ public final class MainActivity extends Activity {
 
     private void renderFolderStrip() {
         LinearLayout strip = carousel();
-        for (String name : folderTree().roots()) {
+        for (String name : preferredFolders(folderTree().roots())) {
             LinearLayout tile = folderTile(name, "library:folder:" + name, () -> openFolder(name));
             tile.setOnLongClickListener(view -> { manageCategory(name); return true; });
             strip.addView(tile);
@@ -2773,7 +2848,7 @@ public final class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this).create();
         LinearLayout panel = folderSheet(t("App folders", "תיקיות אפליקציות"));
         LinearLayout strip = folderShelf(panel);
-        for (String name : folderTree().roots()) {
+        for (String name : preferredFolders(folderTree().roots())) {
             strip.addView(folderTile(name, "panel:directory:" + name, () -> {
                 dialog.dismiss();
                 openFolder(name);
@@ -2790,14 +2865,17 @@ public final class MainActivity extends Activity {
 
     private void openFolder(String name, String selected) {
         if (!folderNames().contains(name)) return;
-        List<App> members = namedApps(profile.categoryApps(name), false);
+        List<App> members = namedApps(folderMembers(name), false);
         AlertDialog dialog = new AlertDialog.Builder(this).create();
         FolderTree tree=folderTree();
-        List<String> children=tree.children(name);
+        List<String> children=preferredFolders(tree.children(name));
         String parent=tree.parentOf(name);
         LinearLayout panel = folderSheet(parent.isEmpty()?name:parent+"  /  "+name);
         if (!parent.isEmpty()) dialog.setOnCancelListener(d->openFolder(parent,"folder:"+name));
-        panel.addView(text(!children.isEmpty() ? t("Select a folder or an app","בחירת תיקייה או אפליקציה") : members.isEmpty() ? t("No visible apps in this folder", "אין אפליקציות גלויות בתיקייה")
+        String rule=profile.folderDetail(name,"smart");
+        panel.addView(text("frequent".equals(rule) && !suggestionsEnabled() ? t("Local suggestions are off. Only manual picks are shown.","ההצעות המקומיות כבויות. מוצגות רק בחירות ידניות.")
+                : !rule.isEmpty() ? t("Smart folder · Hold Select to manage a manual pick","תיקייה חכמה · לחיצה ארוכה לניהול בחירה ידנית")
+                : !children.isEmpty() ? t("Select a folder or an app","בחירת תיקייה או אפליקציה") : members.isEmpty() ? t("No visible apps in this folder", "אין אפליקציות גלויות בתיקייה")
                 : t("Hold Select on an app to move or remove it", "לחיצה ארוכה על אפליקציה כדי להזיז או להסיר אותה"), 14, SUBTLE, false));
         LinearLayout strip = folderShelf(panel);
         View initial = null;
@@ -2869,8 +2947,17 @@ public final class MainActivity extends Activity {
             refreshFolderPage(name);
             openFolder(name, app.id);
         };
+        if (!members.contains(app.id)) {
+            labels.add(t("Keep in folder manually","השארה ידנית בתיקייה"));
+            actions.add(()->{ members.add(app.id); save.run(); });
+            labels.add(t("Edit smart rule","עריכת הכלל החכם"));
+            actions.add(()->chooseSmartRule(name));
+            menu(app.label,labels,actions);
+            return;
+        }
         addMoveOptions(labels, actions, members, app.id, save);
-        labels.add(t("Remove from folder", "הסרה מהתיקייה"));
+        labels.add(profile.folderDetail(name,"smart").isEmpty()?t("Remove from folder", "הסרה מהתיקייה")
+                : t("Remove manual pick","הסרה מהבחירה הידנית"));
         actions.add(() -> { members.remove(app.id); save.run(); });
         menu(app.label, labels, actions);
     }
@@ -3292,7 +3379,7 @@ public final class MainActivity extends Activity {
             library.animate().alpha(1f).translationY(0f).setInterpolator(LucentRail.SETTLE).setDuration(motionDuration(310)).start();
         }
         body = library;
-        List<String> categories = profile.categoriesList();
+        List<String> categories = preferredFolders(profile.categoriesList());
         if (!categories.contains(lucentCategory)) lucentCategory = null;
         if (!categories.isEmpty()) {
             renderFolderStrip();
@@ -3309,11 +3396,55 @@ public final class MainActivity extends Activity {
         }
         List<App> filtered = new ArrayList<>(visible);
         if (lucentCategory != null) {
-            filtered = namedApps(profile.categoryApps(lucentCategory), false);
+            filtered = namedApps(folderMembers(lucentCategory), false);
+        } else {
+            Map<String,String> sorts=libraryOrders();
+            String order=profile.get("lucentLibraryOrder","manual");
+            if (!sorts.containsKey(order)) order="manual";
+            action(t("Sort apps","מיון אפליקציות")+"  ·  "+sorts.get(order),"library:sort",this::librarySort);
+            if ("name".equals(order)) {
+                Collator collator=Collator.getInstance(locale());
+                filtered.sort((a,b)->collator.compare(a.label,b.label));
+            } else if ("newest".equals(order)) {
+                filtered.sort(java.util.Comparator.comparingLong((App a)->a.installed).reversed());
+            } else if ("recent".equals(order) || "frequent".equals(order)) {
+                List<String> ranked="recent".equals(order)?profile.list("recents"):recommendations.ranked();
+                List<App> priority=namedApps(ranked,false);
+                filtered.removeAll(priority);
+                filtered.addAll(0,priority);
+            }
         }
         addAppsRow("apps", lucentCategory == null ? "" : lucentCategory, filtered,
                 appsLoaded ? t("No apps to show", "אין אפליקציות להצגה") : t("Loading applications…", "טוען אפליקציות…"));
         body = parent;
+    }
+
+    private Map<String,String> libraryOrders() {
+        Map<String,String> values=new LinkedHashMap<>();
+        values.put("manual",t("My order","הסדר שלי"));
+        values.put("name",t("App name","שם האפליקציה"));
+        values.put("newest",t("Newest installs first","התקנות חדשות תחילה"));
+        values.put("recent",t("Recently opened first","נפתחו לאחרונה תחילה"));
+        if (suggestionsEnabled()) values.put("frequent",t("Frequently used first","שימוש תכוף תחילה"));
+        return values;
+    }
+
+    private void librarySort() {
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        for (Map.Entry<String,String> item:libraryOrders().entrySet()) {
+            String order=item.getKey();
+            labels.add(item.getValue()+(order.equals(profile.get("lucentLibraryOrder","manual"))?"  ✓":""));
+            actions.add(()->{
+                profile.set("lucentLibraryOrder",order);
+                render("home","library:sort");
+            });
+        }
+        String recent=t("Installed in the last 30 days","הותקנו ב־30 הימים האחרונים");
+        labels.add(recent);
+        actions.add(()->showPersonalAppOverlay(recent,namedApps(resolveSmart("installed",
+                java.util.Collections.emptyList()),false)));
+        menu(t("Sort apps","מיון אפליקציות"),labels,actions);
     }
 
     private void selectLucentCategory(String category) {
@@ -3437,7 +3568,7 @@ public final class MainActivity extends Activity {
                 default:
                     if (row.startsWith("category:")) {
                         String category = row.substring(9);
-                        addAppsRow(row, category, namedApps(profile.categoryApps(category), false), null);
+                        addAppsRow(row, category, namedApps(folderMembers(category), false), null);
                     }
             }
         }
@@ -5890,9 +6021,11 @@ public final class MainActivity extends Activity {
             copy.addView(title);
             boolean automatic = !profile.folderDetail(name, "owner").isEmpty();
             String description = automatic ? t("Automatic", "אוטומטי") : t("Manual", "ידני");
+            if (!profile.folderDetail(name,"smart").isEmpty()) description=t("Smart","חכמה");
+            if ("yes".equals(profile.folderDetail(name,"pinned"))) description="★  "+description;
             String parent=folderTree().parentOf(name);
             if (!parent.isEmpty()) description=parent+"  /  "+description;
-            copy.addView(text(description + "  ·  " + namedApps(profile.categoryApps(name), false).size()
+            copy.addView(text(description + "  ·  " + namedApps(folderMembers(name), false).size()
                     + " " + t("apps", "אפליקציות"), 13, SUBTLE, false));
             entry.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
             focusable(entry, "category:" + name, 0xff1e3040, 14, false, () -> manageCategory(name));
@@ -5954,6 +6087,13 @@ public final class MainActivity extends Activity {
             refreshFolderPage(value);
         }));
         if (isLucent() && !safe()) {
+            labels.add(t("Smart folder","תיקייה חכמה"));
+            actions.add(()->chooseSmartRule(name));
+            labels.add(t("Folder appearance","מראה התיקייה"));
+            actions.add(()->folderAppearance(name));
+            boolean first="yes".equals(profile.folderDetail(name,"pinned"));
+            labels.add(first?t("Unpin from top of list","ביטול הצמדה לראש הרשימה"):t("Pin to top of list","הצמדה לראש הרשימה"));
+            actions.add(()->{ if (editFolders(f->f.style(name,"pinned",first?"":"yes"))) refreshFolderPage(name); });
             labels.add(t("Folder color", "צבע התיקייה"));
             actions.add(() -> chooseFolderColor(name));
             labels.add(t("Choose cover image", "בחירת תמונת שער"));

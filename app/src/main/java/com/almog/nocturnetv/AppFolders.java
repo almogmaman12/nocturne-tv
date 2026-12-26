@@ -323,11 +323,28 @@ final class AppFolders {
     }
 
     void style(String name, String field, String value) throws JSONException {
-        makeManual(name);
+        if (!folders.has(name)) throw new JSONException("Missing folder");
+        if (!validStyle(field, value)) throw new JSONException("Invalid folder style");
         JSONObject style = object(details, name);
+        if ("manual".equals(value) && "smart".equals(field)) value = "";
+        if (value.equals(style.opt(field)) || (value.isEmpty() && !style.has(field))) return;
+        makeManual(name);
         if (value.isEmpty()) style.remove(field);
         else style.put(field, value);
-        details.put(name, style);
+        if (style.length() == 0) details.remove(name);
+        else details.put(name, style);
+    }
+
+    private static boolean validStyle(String field, String value) {
+        if (field == null || value == null) return false;
+        switch (field) {
+            case "smart": return FolderRules.validRule(value);
+            case "pinned": return FolderRules.validPinned(value);
+            case "appearance": return FolderRules.validAppearance(value);
+            case "color": return value.isEmpty() || value.matches("[0-4]");
+            case "art": return value.isEmpty() || value.matches("[a-f0-9]{32}");
+            default: return false;
+        }
     }
 
     private FolderTree tree() { return new FolderTree(keys(folders), details); }
