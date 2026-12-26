@@ -35,10 +35,14 @@ final class CommandPalette {
         final Runnable action;
 
         Item(String id, String category, String label, Runnable action) {
+            this(id,category,label,"",action);
+        }
+
+        Item(String id,String category,String label,String aliases,Runnable action) {
             this.id = id;
             this.category = category;
             this.label = label;
-            index = CommandSearch.fold(label + " " + category);
+            index = CommandSearch.fold(label + " " + category + " " + aliases);
             this.action = action;
         }
     }
@@ -174,7 +178,7 @@ final class CommandPalette {
         Map<String, List<Item>> groups = new LinkedHashMap<>();
         List<Item> favorites = new ArrayList<>();
         for (Item item : commands) {
-            if (query.isEmpty() && item.id.startsWith("setting/") && !pinned.contains(item.id)) continue;
+            if (query.isEmpty() && (item.id.startsWith("setting/") || item.id.startsWith("extension/")) && !pinned.contains(item.id)) continue;
             if (!CommandSearch.matches(item.index, words)) continue;
             if (pinned.contains(item.id)) favorites.add(item);
             else groups.computeIfAbsent(item.category, key -> new ArrayList<>()).add(item);

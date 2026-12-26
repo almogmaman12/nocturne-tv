@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": 1,
+  "minLauncherBuild": 41,
+  "id": "sample.quietnight",
+  "name": "Quiet Night Routine",
+  "nameHe": "שגרת לילה שקט",
+  "description": "Review a night wallpaper and clock routine for when the network is available and media is idle.",
+  "descriptionHe": "בדקו שגרת טפט ושעון ליליים כשהרשת זמינה ואין מדיה מתנגנת.",
+  "type": "routine",
+  "capability": "routine.create",
+  "payload": {
+    "steps": [
+      {"action": "wallpaper", "value": "obsidian"},
+      {"action": "ambient", "value": "black"}
+    ],
+    "conditions": {"network": "available", "playback": "idle"}
+  }
+}

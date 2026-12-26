@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "version": 1,
+  "minLauncherBuild": 41,
+  "id": "sample.launchersearch",
+  "name": "Launcher Search Phrases",
+  "nameHe": "ביטויי חיפוש במשגר",
+  "description": "Find launcher screens using alternate English and Hebrew phrases.",
+  "descriptionHe": "מצאו מסכים במשגר בעזרת ביטויים חלופיים בעברית ובאנגלית.",
+  "type": "search",
+  "capability": "search.aliases",
+  "payload": {
+    "aliases": [
+      {"phrase": "Switch rooms", "phraseHe": "החלפת חדרים", "destination": "spaces"},
+      {"phrase": "Daily rules", "phraseHe": "כללים יומיים", "destination": "routines"},
+      {"phrase": "Room previews", "phraseHe": "תצוגות מקדימות של חדרים", "destination": "gallery"},
+      {"phrase": "Arrange widgets", "phraseHe": "סידור רכיבים", "destination": "editor"},
+      {"phrase": "Local service overview", "phraseHe": "סקירת שירותים מקומיים", "destination": "server-status"},
+      {"phrase": "Smart home menu", "phraseHe": "תפריט בית חכם", "destination": "home-assistant"},
+      {"phrase": "Launcher repair", "phraseHe": "תיקון המשגר", "destination": "recovery"},
+      {"phrase": "Album artwork stage", "phraseHe": "במת עטיפות אלבומים", "destination": "music"}
+    ]
+  }
+}

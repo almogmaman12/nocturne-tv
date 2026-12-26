@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": 1,
+  "minLauncherBuild": 41,
+  "id": "sample.integrations",
+  "name": "Integration Shortcuts",
+  "nameHe": "קיצורי שילובים",
+  "description": "Review shortcuts to local server status, Home Assistant, Music Stage and Jellyfin connection settings.",
+  "descriptionHe": "בדקו קיצורים למצב השרת המקומי, ל־Home Assistant, לבמת המוזיקה ולהגדרות החיבור ל־Jellyfin.",
+  "type": "integrations",
+  "capability": "integrations.review",
+  "payload": {
+    "operations": ["server-status", "home-assistant", "music", "jellyfin-connection"]
+  }
+}

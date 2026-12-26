@@ -39,14 +39,20 @@ final class AmbientSlideshow extends ImageView {
     private volatile int generation;
     private String displayed;
     private Bitmap photo;
+    private Runnable onPhotoVisible;
+    void setOnPhotoVisible(Runnable listener) { onPhotoVisible=listener; }
 
     AmbientSlideshow(Activity activity, Profile profile, Executor worker, boolean animate) {
+        this(activity,profile,worker,animate,0);
+    }
+
+    AmbientSlideshow(Activity activity, Profile profile, Executor worker, boolean animate,long customInterval) {
         super(activity);
         host = activity;
         this.worker = worker;
         this.animate = animate;
         allSpaces = profile.enabled(ALL_SPACES,false);
-        duration = Integer.parseInt(interval(profile)) * 1000L;
+        duration = customInterval>0 ? customInterval : Integer.parseInt(interval(profile)) * 1000L;
         initialScope = LocalSpaces.suffix(activity);
         setScaleType(ScaleType.CENTER_CROP);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -226,6 +232,7 @@ final class AmbientSlideshow extends ImageView {
         photo = image;
         displayed = id;
         setImageBitmap(photo);
+        if (onPhotoVisible!=null) onPhotoVisible.run();
         if (transition) {
             setAlpha(.15f);
             animate().alpha(1).setDuration(420).start();

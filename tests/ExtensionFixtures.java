@@ -4,6 +4,8 @@ import android.content.Context;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.ZonedDateTime;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -26,12 +28,159 @@ public final class ExtensionFixtures {
         return new JSONObject(new String(Files.readAllBytes(Paths.get("examples", name)), StandardCharsets.UTF_8));
     }
 
+    private static void searchPackages() throws Exception {
+        JSONObject sample = file("launcher-search.horizon.json");
+        ExtensionRegistry.Package provider = ExtensionRegistry.parse(sample.toString());
+        rejects(new JSONObject(sample.toString()).put("minLauncherBuild", 40).toString());
+        rejects(new JSONObject(sample.toString()).put("minLauncherBuild", 42).toString());
+        rejects(new JSONObject(sample.toString()).put("capability", "integrations.review").toString());
+        for (Object destination : new Object[]{"https://server", "../gallery", "open-app", "serverStatus", true}) {
+            JSONObject bad = new JSONObject(sample.toString());
+            bad.getJSONObject("payload").getJSONArray("aliases").getJSONObject(0).put("destination", destination);
+            rejects(bad.toString());
+        }
+        for (Object phrase : new Object[]{"", "    ", "\tNo", "https://host", "..\\file", "com.example.app",
+                "abc\u202exyz", "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz", 42}) {
+            JSONObject bad = new JSONObject(sample.toString());
+            bad.getJSONObject("payload").getJSONArray("aliases").getJSONObject(0).put("phraseHe", phrase);
+            rejects(bad.toString());
+        }
+        JSONObject bad = new JSONObject(sample.toString());
+        bad.getJSONObject("payload").getJSONArray("aliases").getJSONObject(1).put("phrase", "SWÍTCH–ROOMS");
+        rejects(bad.toString());
+        bad = new JSONObject(sample.toString());
+        bad.getJSONObject("payload").getJSONArray("aliases").getJSONObject(1).put("intent", "open");
+        rejects(bad.toString());
+        bad = new JSONObject(sample.toString());
+        bad.getJSONObject("payload").put("url", "https://host");
+        rejects(bad.toString());
+        bad = new JSONObject(sample.toString());
+        bad.getJSONObject("payload").put("aliases", new JSONArray());
+        rejects(bad.toString());
+        for (int i = 0; i < 13; i++) bad.getJSONObject("payload").getJSONArray("aliases").put(new JSONObject()
+                .put("phrase", "Rooms " + i).put("phraseHe", "חדרים " + i).put("destination", "spaces"));
+        rejects(bad.toString());
+
+        Context context = new Context();
+        ExtensionRegistry registry = new ExtensionRegistry(context);
+        check(registry.install(provider));
+        check(registry.searchAliases().isEmpty());
+        check(!registry.isEnabled(provider.id, provider.version));
+        check(registry.enable(provider.id, true));
+        List<ExtensionRegistry.SearchAlias> aliases = registry.searchAliases();
+        check(aliases.size() == ExtensionRegistry.Destination.values().length);
+        for (int i = 0; i < aliases.size(); i++) {
+            ExtensionRegistry.SearchAlias alias = aliases.get(i);
+            check(alias.destination == ExtensionRegistry.Destination.values()[i]);
+            check(alias.matches(alias.phrase(false)) && alias.matches(alias.phrase(true)));
+        }
+        ExtensionRegistry.SearchAlias alias = aliases.get(0);
+        check(alias.phrase(true).equals("החלפת חדרים") && alias.phrase(false).equals("Switch rooms"));
+        check(alias.matches("  ROOMS–SWÍTCH  ") && alias.matches("חֲדָרִים"));
+        check(!alias.matches("") && !alias.matches(null) && !alias.matches("switch settings"));
+        check(!alias.matches("switch חדרים"));
+        check(registry.isEnabled(alias.sourceId, alias.sourceVersion));
+        check(LocalProfiles.select(context, "Guest", true));
+        check(!registry.isEnabled(alias.sourceId, alias.sourceVersion));
+        check(new ExtensionRegistry(context).searchAliases().isEmpty());
+        try { registry.searchAliases(); check(false); }
+        catch (JSONException expected) { check(true); }
+        check(LocalProfiles.select(context, "Home", false));
+        check(registry.install(ExtensionRegistry.parse(sample.put("version", 2).toString())));
+        check(!registry.isEnabled(alias.sourceId, alias.sourceVersion));
+        check(registry.isEnabled(alias.sourceId, 2));
+        check(registry.searchAliases().get(0).sourceVersion == 2);
+        check(registry.enable(alias.sourceId, false) && registry.searchAliases().isEmpty());
+        check(registry.enable(alias.sourceId, true) && registry.remove(alias.sourceId));
+        check(registry.searchAliases().isEmpty() && !registry.isEnabled(alias.sourceId, 2));
+    }
+
+    private static void integrationPackages() throws Exception {
+        JSONObject sample = file("integration-shortcuts.horizon.json");
+        ExtensionRegistry.Package item = ExtensionRegistry.parse(sample.toString());
+        rejects(new JSONObject(sample.toString()).put("minLauncherBuild", 40).toString());
+        rejects(new JSONObject(sample.toString()).put("capability", "search.aliases").toString());
+        for (Object operation : new Object[]{"app-launch", "network-request", "https://server", "password",
+                " home-assistant", true, new JSONObject().put("operation", "server-status").put("token", "hidden")}) {
+            JSONObject bad = new JSONObject(sample.toString());
+            bad.getJSONObject("payload").put("operations", new JSONArray().put(operation));
+            rejects(bad.toString());
+        }
+        JSONObject bad = new JSONObject(sample.toString());
+        bad.getJSONObject("payload").put("endpoint", "https://host");
+        rejects(bad.toString());
+        bad = new JSONObject(sample.toString());
+        bad.getJSONObject("payload").put("operations", new JSONArray());
+        rejects(bad.toString());
+        bad.getJSONObject("payload").put("operations", new JSONArray().put("music").put("music"));
+        rejects(bad.toString());
+
+        ExtensionRegistry registry = new ExtensionRegistry(new Context());
+        check(registry.install(item));
+        try { ExtensionRegistry.integrationShortcuts(registry.list().get(0)); check(false); }
+        catch (JSONException expected) { check(true); }
+        check(registry.enable(item.id, true));
+        List<ExtensionRegistry.IntegrationOperation> operations = ExtensionRegistry.integrationShortcuts(registry.list().get(0));
+        check(operations.equals(java.util.Arrays.asList(ExtensionRegistry.IntegrationOperation.values())));
+        check(registry.searchAliases().isEmpty());
+    }
+
+    private static void routineConditions() throws Exception {
+        JSONObject sample = file("quiet-night.horizon.json");
+        ExtensionRegistry.Package conditioned = ExtensionRegistry.parse(sample.toString());
+        rejects(new JSONObject(sample.toString()).put("minLauncherBuild", 40).toString());
+        for (Object conditions : new Object[]{new JSONObject(), new JSONArray(), JSONObject.NULL,
+                new JSONObject().put("network", true), new JSONObject().put("network", "ssid"),
+                new JSONObject().put("playback", 1), new JSONObject().put("playback", "any"),
+                new JSONObject().put("network", "available").put("schedule", "daily")}) {
+            JSONObject bad = new JSONObject(sample.toString());
+            bad.getJSONObject("payload").put("conditions", conditions);
+            rejects(bad.toString());
+        }
+        Context context = new Context();
+        ExtensionRegistry registry = new ExtensionRegistry(context);
+        check(registry.install(conditioned) && registry.enable(conditioned.id, true));
+        RoutineEngine.Rule draft = ExtensionRegistry.routineTemplate(registry.list().get(0), false);
+        RoutineEngine engine = new RoutineEngine(context);
+        check(draft.manual && !draft.enabled && draft.name.equals(conditioned.name));
+        check(!draft.hasWindow() && draft.returnedFrom.isEmpty() && draft.spaceId == -1);
+        check(draft.network == 1 && draft.playback == 2 && engine.rules().isEmpty());
+        check(engine.save(draft));
+        ZonedDateTime now = ZonedDateTime.parse("2026-12-20T20:00+02:00");
+        RoutineEngine.Snapshot idle = new RoutineEngine.Snapshot(now, 0, false, true);
+        RoutineEngine.Snapshot offline = new RoutineEngine.Snapshot(now, 0, false, false);
+        RoutineEngine.Snapshot playing = new RoutineEngine.Snapshot(now, 0, true, true);
+        RoutineEngine.Snapshot unknown = new RoutineEngine.Snapshot(now, 0, false, true, false, false);
+        java.util.List<String> applied = new java.util.ArrayList<>();
+        RoutineEngine.Applier apply = (action, value) -> applied.add(value);
+        check(engine.run(draft.id, idle, apply) == RoutineEngine.Result.BLOCKED);
+        draft.enabled = true;
+        check(engine.save(draft));
+        check(engine.evaluate(idle, apply) == RoutineEngine.Result.NONE);
+        check(engine.run(draft.id, offline, apply) == RoutineEngine.Result.BLOCKED);
+        check(engine.run(draft.id, playing, apply) == RoutineEngine.Result.BLOCKED);
+        check(engine.run(draft.id, unknown, apply) == RoutineEngine.Result.BLOCKED && applied.isEmpty());
+        check(engine.run(draft.id, idle, apply) == RoutineEngine.Result.APPLIED);
+        check(applied.equals(java.util.Arrays.asList("obsidian", "black")));
+
+        sample.put("version", 2).getJSONObject("payload").put("conditions", new JSONObject().put("network", "unavailable"));
+        check(registry.install(ExtensionRegistry.parse(sample.toString())));
+        RoutineEngine.Rule offlineDraft = ExtensionRegistry.routineTemplate(registry.list().get(0), true);
+        check(offlineDraft.network == 2 && offlineDraft.playback == 0 && !offlineDraft.enabled && offlineDraft.manual);
+        sample.put("version", 3).getJSONObject("payload").put("conditions", new JSONObject().put("playback", "playing"));
+        check(registry.install(ExtensionRegistry.parse(sample.toString())));
+        RoutineEngine.Rule playbackDraft = ExtensionRegistry.routineTemplate(registry.list().get(0), true);
+        check(playbackDraft.network == 0 && playbackDraft.playback == 1 && !playbackDraft.enabled && playbackDraft.manual);
+        check(registry.remove(conditioned.id) && engine.rules().size() == 1);
+    }
+
     public static void main(String[] args) throws Exception {
         Context c = new Context();
         ExtensionRegistry registry = new ExtensionRegistry(c);
         check(registry.list().isEmpty());
         String[] filenames = {"twilight.horizon.json", "quiet-clock.horizon.json", "daily-dashboard.horizon.json",
-                "cinema-space.horizon.json", "lakeside-light.horizon.json", "everyday-controls.horizon.json", "evening-scene.horizon.json"};
+                "cinema-space.horizon.json", "lakeside-light.horizon.json", "everyday-controls.horizon.json", "evening-scene.horizon.json",
+                "launcher-search.horizon.json", "integration-shortcuts.horizon.json", "quiet-night.horizon.json"};
         for (int i = 0; i < filenames.length; i++) {
             ExtensionRegistry.Package external = ExtensionRegistry.parse(file(filenames[i]).toString());
             ExtensionRegistry.Package bundled = ExtensionExamples.all().get(i);
@@ -193,6 +342,7 @@ public final class ExtensionFixtures {
         check(draft.steps().size() == 2 && draft.steps().get(0).action == RoutineEngine.Action.WALLPAPER
                 && draft.steps().get(0).value.equals("dusk") && draft.steps().get(1).action == RoutineEngine.Action.AMBIENT);
         check(!draft.id.equals(ExtensionRegistry.routineTemplate(templates.list().get(0), false).id));
+        check(draft.network == 0 && draft.playback == 0);
         check(new RoutineEngine(templateContext).rules().isEmpty());
 
         Context corrupt = new Context();
@@ -200,6 +350,9 @@ public final class ExtensionFixtures {
         try { new ExtensionRegistry(corrupt).install(ExtensionRegistry.parse(theme)); check(false); }
         catch (JSONException expected) { check(true); }
         check(corrupt.getSharedPreferences("horizon_extensions", 0).getString("registry", "").equals("bad"));
+        searchPackages();
+        integrationPackages();
+        routineConditions();
         System.out.println("Extension fixtures passed (" + checks + " checks)");
     }
 }

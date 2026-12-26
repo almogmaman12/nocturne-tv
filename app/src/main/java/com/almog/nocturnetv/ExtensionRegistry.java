@@ -5,9 +5,12 @@ import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -17,7 +20,10 @@ import org.json.JSONTokener;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    private static final int ADAPTER_BUILD = 40;
+    private static final int ADAPTER_BUILD = 41;
+    private static final int MAX_ALIASES = 12;
+    private static final Pattern ALIAS_PHRASE = Pattern.compile(
+            "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}\\p{Zs}\\p{Pd}'’׳״]*");
     private static final int MAX_STORE_CHARS = 2 * MAX_BYTES * MAX_PACKAGES + 4_096;
     private static final String STORE_KEY = "registry";
     private static final String[][] THEME_OPTIONS = {
@@ -75,6 +81,100 @@ final class ExtensionRegistry {
 
         String title(boolean hebrew) { return hebrew ? nameHe : name; }
         String description(boolean hebrew) { return hebrew ? descriptionHe : description; }
+
+        List<SearchAlias> searchAliases() throws JSONException {
+            if (!"search".equals(type)) return Collections.emptyList();
+            JSONArray aliases = manifest.getJSONObject("payload").getJSONArray("aliases");
+            List<SearchAlias> result = new ArrayList<>();
+            for (int i = 0; i < aliases.length(); i++) result.add(new SearchAlias(this, aliases.getJSONObject(i)));
+            return Collections.unmodifiableList(result);
+        }
+
+        List<IntegrationOperation> integrationOperations() throws JSONException {
+            if (!"integrations".equals(type)) return Collections.emptyList();
+            JSONArray operations = manifest.getJSONObject("payload").getJSONArray("operations");
+            List<IntegrationOperation> result = new ArrayList<>();
+            for (int i = 0; i < operations.length(); i++)
+                result.add(IntegrationOperation.parse(operations.get(i)));
+            return Collections.unmodifiableList(result);
+        }
+    }
+
+    enum Destination {
+        SPACES("spaces", "Spaces", "מרחבים"),
+        ROUTINES("routines", "Routines", "שגרות"),
+        GALLERY("gallery", "Space gallery", "גלריית מרחבים"),
+        EDITOR("editor", "Home editor", "עורך מסך הבית"),
+        SERVER_STATUS("server-status", "Local server status", "מצב שרת מקומי"),
+        HOME_ASSISTANT("home-assistant", "Home Assistant", "Home Assistant"),
+        RECOVERY("recovery", "Recovery Center", "מרכז שחזור"),
+        MUSIC("music", "Music Stage", "במת המוזיקה");
+
+        final String id;
+        private final String english, hebrew;
+
+        Destination(String id, String english, String hebrew) {
+            this.id = id;
+            this.english = english;
+            this.hebrew = hebrew;
+        }
+
+        String title(boolean rtl) { return rtl ? hebrew : english; }
+
+        static Destination parse(Object value) throws JSONException {
+            for (Destination target : values()) if (target.id.equals(value)) return target;
+            throw new JSONException("Unknown search destination");
+        }
+    }
+
+    static final class SearchAlias {
+        final Destination destination;
+        final String phrase, phraseHe, sourceId;
+        final int sourceVersion;
+        private final String englishIndex, hebrewIndex;
+
+        private SearchAlias(Package item, JSONObject row) throws JSONException {
+            destination = Destination.parse(row.get("destination"));
+            phrase = row.getString("phrase");
+            phraseHe = row.getString("phraseHe");
+            englishIndex = CommandSearch.fold(phrase);
+            hebrewIndex = CommandSearch.fold(phraseHe);
+            sourceId = item.id;
+            sourceVersion = item.version;
+        }
+
+        String phrase(boolean hebrew) { return hebrew ? phraseHe : phrase; }
+
+        boolean matches(String query) {
+            if (query == null) return false;
+            String folded = CommandSearch.fold(query);
+            if (folded.isEmpty()) return false;
+            String[] words = folded.split(" ");
+            return CommandSearch.matches(englishIndex, words) || CommandSearch.matches(hebrewIndex, words);
+        }
+    }
+
+    enum IntegrationOperation {
+        SERVER_STATUS("server-status", "Local server status", "מצב שרת מקומי"),
+        HOME_ASSISTANT("home-assistant", "Home Assistant", "Home Assistant"),
+        MUSIC("music", "Music Stage", "במת המוזיקה"),
+        JELLYFIN_CONNECTION("jellyfin-connection", "Jellyfin connection", "חיבור Jellyfin");
+
+        final String id;
+        private final String english, hebrew;
+
+        IntegrationOperation(String id, String english, String hebrew) {
+            this.id = id;
+            this.english = english;
+            this.hebrew = hebrew;
+        }
+
+        String title(boolean rtl) { return rtl ? hebrew : english; }
+
+        static IntegrationOperation parse(Object value) throws JSONException {
+            for (IntegrationOperation operation : values()) if (operation.id.equals(value)) return operation;
+            throw new JSONException("Unknown integration operation");
+        }
     }
 
     static Package parse(String json) throws JSONException {
@@ -156,7 +256,15 @@ final class ExtensionRegistry {
                 break;
             case "routine":
                 if (minimum < 39 || !"routine.create".equals(capability)) throw new JSONException("Compatibility or capability");
-                canonical = routine(payload);
+                canonical = routine(payload, minimum);
+                break;
+            case "search":
+                if (minimum < 41 || !"search.aliases".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical = search(payload);
+                break;
+            case "integrations":
+                if (minimum < 41 || !"integrations.review".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical = integrations(payload);
                 break;
             default: throw new JSONException("Unsupported type");
         }
@@ -211,12 +319,12 @@ final class ExtensionRegistry {
         return new JSONObject().put("style", style);
     }
 
-    private static JSONObject routine(JSONObject input) throws JSONException {
-        allowed(input, "steps");
+    private static JSONObject routine(JSONObject input, int minimum) throws JSONException {
+        allowed(input, "steps", "conditions");
         JSONArray steps = input.getJSONArray("steps");
         if (steps.length() == 0 || steps.length() > 2) throw new JSONException("Routine step count");
         JSONArray canonical = new JSONArray();
-        java.util.Set<String> used = new java.util.HashSet<>();
+        Set<String> used = new HashSet<>();
         for (int i = 0; i < steps.length(); i++) {
             JSONObject step = steps.getJSONObject(i);
             allowed(step, "action", "value");
@@ -229,12 +337,32 @@ final class ExtensionRegistry {
             if (!used.add(action) || !supported) throw new JSONException("Invalid routine target");
             canonical.put(new JSONObject().put("action", action).put("value", value));
         }
-        return new JSONObject().put("steps", canonical);
+        JSONObject result = new JSONObject().put("steps", canonical);
+        if (input.has("conditions")) {
+            if (minimum < 41) throw new JSONException("Compatibility");
+            JSONObject conditions = input.getJSONObject("conditions");
+            allowed(conditions, "network", "playback");
+            if (conditions.length() == 0) throw new JSONException("Routine conditions");
+            JSONObject validated = new JSONObject();
+            if (conditions.has("network")) {
+                Object value = conditions.get("network");
+                if (!"available".equals(value) && !"unavailable".equals(value)) throw new JSONException("Network condition");
+                validated.put("network", value);
+            }
+            if (conditions.has("playback")) {
+                Object value = conditions.get("playback");
+                if (!"playing".equals(value) && !"idle".equals(value)) throw new JSONException("Playback condition");
+                validated.put("playback", value);
+            }
+            result.put("conditions", validated);
+        }
+        return result;
     }
 
     static RoutineEngine.Rule routineTemplate(Package item, boolean hebrew) throws JSONException {
         if (!"routine".equals(item.type) || !item.enabled) throw new JSONException("Inactive routine template");
-        JSONArray selected = item.manifest.getJSONObject("payload").getJSONArray("steps");
+        JSONObject payload = item.manifest.getJSONObject("payload");
+        JSONArray selected = payload.getJSONArray("steps");
         List<RoutineEngine.Step> steps = new ArrayList<>();
         for (int i = 0; i < selected.length(); i++) {
             JSONObject step = selected.getJSONObject(i);
@@ -249,8 +377,61 @@ final class ExtensionRegistry {
         draft.name = title.substring(0, end).trim();
         draft.enabled = false;
         draft.manual = true;
+        JSONObject conditions = payload.optJSONObject("conditions");
+        if (conditions != null) {
+            if (conditions.has("network")) draft.network = "available".equals(conditions.getString("network")) ? 1 : 2;
+            if (conditions.has("playback")) draft.playback = "playing".equals(conditions.getString("playback")) ? 1 : 2;
+        }
         draft.setSteps(steps);
         return draft;
+    }
+
+    private static JSONObject search(JSONObject input) throws JSONException {
+        allowed(input, "aliases");
+        JSONArray aliases = input.getJSONArray("aliases");
+        if (aliases.length() == 0 || aliases.length() > MAX_ALIASES) throw new JSONException("Search alias count");
+        JSONArray validated = new JSONArray();
+        Set<String> used = new HashSet<>();
+        for (int i = 0; i < aliases.length(); i++) {
+            JSONObject row = aliases.getJSONObject(i);
+            allowed(row, "phrase", "phraseHe", "destination");
+            String phrase = aliasPhrase(row, "phrase");
+            String phraseHe = aliasPhrase(row, "phraseHe");
+            String english = CommandSearch.fold(phrase);
+            String hebrew = CommandSearch.fold(phraseHe);
+            if (!used.add(english) || (!english.equals(hebrew) && !used.add(hebrew)))
+                throw new JSONException("Duplicate search phrase");
+            Destination target = Destination.parse(row.get("destination"));
+            validated.put(new JSONObject().put("phrase", phrase).put("phraseHe", phraseHe).put("destination", target.id));
+        }
+        return new JSONObject().put("aliases", validated);
+    }
+
+    private static String aliasPhrase(JSONObject input, String key) throws JSONException {
+        String phrase = label(input, key, 48);
+        if (!phrase.equals(input.get(key)) || !ALIAS_PHRASE.matcher(phrase).matches())
+            throw new JSONException("Invalid search phrase");
+        return phrase;
+    }
+
+    private static JSONObject integrations(JSONObject input) throws JSONException {
+        allowed(input, "operations");
+        JSONArray operations = input.getJSONArray("operations");
+        if (operations.length() == 0 || operations.length() > IntegrationOperation.values().length)
+            throw new JSONException("Integration operation count");
+        JSONArray validated = new JSONArray();
+        Set<IntegrationOperation> used = java.util.EnumSet.noneOf(IntegrationOperation.class);
+        for (int i = 0; i < operations.length(); i++) {
+            IntegrationOperation operation = IntegrationOperation.parse(operations.get(i));
+            if (!used.add(operation)) throw new JSONException("Duplicate integration operation");
+            validated.put(operation.id);
+        }
+        return new JSONObject().put("operations", validated);
+    }
+
+    static List<IntegrationOperation> integrationShortcuts(Package item) throws JSONException {
+        if (!"integrations".equals(item.type) || !item.enabled) throw new JSONException("Inactive integration shortcuts");
+        return item.integrationOperations();
     }
 
     private static JSONObject space(JSONObject input) throws JSONException {
@@ -347,6 +528,21 @@ final class ExtensionRegistry {
 
     List<Package> list() throws JSONException {
         return Collections.unmodifiableList(new ArrayList<>(load().values()));
+    }
+
+    List<SearchAlias> searchAliases() throws JSONException {
+        List<SearchAlias> result = new ArrayList<>();
+        for (Package item : load().values()) if (item.enabled) result.addAll(item.searchAliases());
+        return Collections.unmodifiableList(result);
+    }
+
+    boolean isEnabled(String id, int version) {
+        try {
+            Package item = load().get(id);
+            return item != null && item.enabled && item.version == version;
+        } catch (JSONException invalid) {
+            return false;
+        }
     }
 
     private static String encode(Map<String, Package> packages) throws JSONException {

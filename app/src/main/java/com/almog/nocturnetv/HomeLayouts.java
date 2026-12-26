@@ -16,7 +16,8 @@ import java.util.Set;
 /** Local launcher composition. Account and integration state live outside this schema. */
 final class HomeLayouts {
     static final List<String> MODULES = Arrays.asList("network", "system", "recent", "calendar", "text", "clock", "folders", "playing", "storage", "date", "countdown", "favorites",
-            "weather", "temperature", "hourly", "forecast", "frequent", "shortcut", "resume", "latest", "analog");
+            "weather", "temperature", "hourly", "forecast", "frequent", "shortcut", "resume", "latest", "analog",
+            "ip", "cpu", "server", "sensor", "photos", "spaces", "routines", "controls", "music");
     static boolean stackLayer(String base, String key) {
         return MODULES.contains(key) && !key.equals(base) && !"text".equals(key)
                 && !"countdown".equals(key) && !"shortcut".equals(key);
@@ -35,6 +36,9 @@ final class HomeLayouts {
         final Set<String> bottomModules = new LinkedHashSet<>();
         final Map<String,HomeGrid.Cell> cells = new LinkedHashMap<>();
         final Map<String, List<String>> stacks = new LinkedHashMap<>();
+        static final List<String> REFRESHABLE = Arrays.asList("ip","system","storage","server","photos");
+        static final List<String> SECONDS = Arrays.asList("15","30","60","120");
+        final Map<String,String> intervals = new LinkedHashMap<>();
         static final List<String> COLORS = Arrays.asList("ice","mint","violet","amber");
         static final List<String> OPACITY = Arrays.asList("soft","medium","solid");
         final Map<String,String> colors = new LinkedHashMap<>(), opacity = new LinkedHashMap<>();
@@ -58,6 +62,7 @@ final class HomeLayouts {
             snapshot.cells.putAll(cells);
             for (Map.Entry<String,List<String>> entry : stacks.entrySet())
                 snapshot.stacks.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+            snapshot.intervals.putAll(intervals);
             snapshot.colors.putAll(colors);
             snapshot.opacity.putAll(opacity);
             snapshot.titles.putAll(titles);
@@ -76,15 +81,16 @@ final class HomeLayouts {
         JSONObject json() throws JSONException {
             JSONObject positions = new JSONObject();
             for (String key : modules) if (cells.containsKey(key)) positions.put(key, cells.get(key).encode());
-            JSONObject tones = new JSONObject(), glass = new JSONObject();
+            JSONObject tones = new JSONObject(), glass = new JSONObject(), times = new JSONObject();
             JSONObject layers = new JSONObject(), captions = new JSONObject();
             for (String key : modules) {
+                if (REFRESHABLE.contains(key) && SECONDS.contains(intervals.get(key))) times.put(key,intervals.get(key));
                 if (COLORS.contains(colors.get(key))) tones.put(key,colors.get(key));
                 if (OPACITY.contains(opacity.get(key))) glass.put(key,opacity.get(key));
                 if (stacks.containsKey(key)) layers.put(key, new JSONArray(stacks.get(key)));
                 if (titles.containsKey(key)) captions.put(key, titles.get(key));
             }
-            return new JSONObject().put("colors",tones).put("opacity",glass).put("stacks", layers).put("titles", captions).put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
+            return new JSONObject().put("intervals",times.length()==0?null:times).put("colors",tones).put("opacity",glass).put("stacks", layers).put("titles", captions).put("cells", positions).put("shortcut", shortcut).put("dockScale", dockScale).put("apps", new JSONArray(apps)).put("modules", new JSONArray(modules))
                     .put("wide", new JSONArray(wide)).put("bottom", new JSONArray(bottomModules))
                     .put("customDock", customDock).put("dockTop", dockTop).put("clockStart", clockStart).put("navigationBottom", navigationBottom)
                     .put("dockStyle", dockStyle).put("note", note).put("countdown", countdown);
@@ -95,9 +101,11 @@ final class HomeLayouts {
             strings(json.optJSONArray("apps"), layout.apps, 60);
             strings(json.optJSONArray("modules"), layout.modules, MODULES.size());
             layout.modules.retainAll(MODULES);
+            JSONObject times = json.optJSONObject("intervals");
             JSONObject tones = json.optJSONObject("colors"), glass = json.optJSONObject("opacity");
             JSONObject layers = json.optJSONObject("stacks"), captions = json.optJSONObject("titles");
             for (String key : layout.modules) {
+                if (times != null && REFRESHABLE.contains(key) && SECONDS.contains(times.opt(key))) layout.intervals.put(key,times.optString(key));
                 if (tones != null && COLORS.contains(tones.opt(key))) layout.colors.put(key,tones.optString(key));
                 if (glass != null && OPACITY.contains(glass.opt(key))) layout.opacity.put(key,glass.optString(key));
                 if (layers != null) {

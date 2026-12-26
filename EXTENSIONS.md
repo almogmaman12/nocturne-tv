@@ -1,22 +1,22 @@
 # Horizon extension developer guide
 
-Extensions are local JSON packages for Android TV. The first manifest schema supports themes, Ambient presets, built-in widget arrangements, Space presets, wallpaper collections, Control Center presets and routine templates. The manager lists installed packages by category and provides local search, details, installation, updates, activation and removal. Included examples are available offline.
+Extensions are local JSON packages for Android TV. The first manifest schema supports themes, Ambient presets, built-in widget arrangements, Space presets, wallpaper collections, Control Center presets, routine templates, launcher search providers and integration shortcuts. The manager lists installed packages by category and provides local search, details, installation, updates, activation and removal. Included examples are available offline.
 
 ## Try a sample
 
-Open Settings → System → Horizon extensions. Browse included examples or choose Import or update from file. Seven portable examples live in the examples directory. Confirm installation, enable the package from its details and choose Apply. Apply opens the relevant confirmation or chooser, or applies the listed setting. Disabling or removing a package removes its availability. Settings and layouts you have already applied are yours to keep or change.
+Open Settings → System → Horizon extensions. Browse included examples or choose Import or update from file. The examples directory contains the same manifests. Confirm installation and enable the package from its details. Use Apply for settings and templates, search the launcher for an enabled provider's phrases, or choose Review shortcuts for an integration collection. Disabling or removing a package takes it out of use. You can manage already applied settings, layouts and routines from the launcher.
 
 ## Manifest version 1
 
 | Field | Accepted value |
 |---|---|
 | schema | Integer 1 |
-| minLauncherBuild | Integer 1–39. Space, wallpaper and Control Center packages require 33. Photo slideshows require 38. Routine templates require 39. |
+| minLauncherBuild | Integer 1–41. Space, wallpaper and Control Center packages require 33. Photo slideshows require 38. Routine templates require 39. Search providers, integration shortcuts and routine conditions require 41. |
 | id | Stable lowercase dotted identifier with two to six components, each beginning with a letter |
 | version | Increasing integer 1–1,000,000 |
 | name / nameHe | English and Hebrew labels, up to 48 UTF-16 code units each |
 | description / descriptionHe | English and Hebrew descriptions, up to 220 UTF-16 code units each |
-| type | theme, ambient, widgets, space, wallpapers, controls or routine |
+| type | theme, ambient, widgets, space, wallpapers, controls, routine, search or integrations |
 | capability | One matching built-in capability from the next table |
 | payload | Object restricted to the supported adapter fields |
 
@@ -30,14 +30,48 @@ Package limit is 16 KiB of UTF-8 JSON. A profile can hold 16 packages. Local fil
 | space | space.create | preset with one supported template ID |
 | wallpapers | wallpaper.choose | wallpapers array of built-in IDs and optional light setting |
 | controls | controls.layout | tiles array and optional wide subset |
-| routine | routine.create | One or two ordered steps selecting a built-in wallpaper or Ambient style |
+| routine | routine.create | One or two ordered steps selecting a built-in wallpaper or Ambient style, and optional conditions |
+| search | search.aliases | One to twelve localized aliases for supported launcher screens |
+| integrations | integrations.review | One to four distinct, built-in integration shortcuts |
 
 Routine templates open the routine editor with a fresh disabled manual draft. The person using the TV reviews and saves the draft in the editor. It can be enabled separately after saving. The payload is a steps array with action and value fields on each step. Use each action at most once.
 
 - wallpaper accepts aurora, tideline, obsidian, porcelain, dusk and solid.
 - ambient accepts the styles in the table above.
 
+On build 41 and later, a template may include a conditions object with one or both fields. Omitting a field leaves the corresponding condition unrestricted. When a condition is present, the routine engine requires a known matching status before running the saved routine.
+
+| Condition | Accepted values |
+|---|---|
+| network | available, unavailable |
+| playback | playing, idle |
+
 The manifest accepts no app IDs, schedules, triggers or external targets for routine templates. Removing the extension leaves any saved routines available in the routine editor. Try examples/evening-scene.horizon.json to see both steps.
+
+Try examples/quiet-night.horizon.json to review a disabled manual routine draft with both conditions.
+
+## Launcher search providers
+
+Put the entries in the aliases array. Each entry has phrase, phraseHe and destination. Both phrases are plain text up to 48 UTF-16 code units. They must begin with a letter or number and can include spaces, hyphens, combining marks and apostrophes. Search matches terms against either language with case and diacritics folded. A normalized phrase may appear on only one entry in a package. Enabling a provider makes its aliases available in the active profile. Selecting a result opens the named launcher screen.
+
+| Destination | Launcher screen |
+|---|---|
+| spaces | Spaces |
+| routines | Routine list |
+| gallery | Space gallery |
+| editor | Home editor |
+| server-status | Local server status |
+| home-assistant | Home Assistant menu |
+| recovery | Recovery Center |
+| music | Music Stage |
+
+Try examples/launcher-search.horizon.json and search for “Switch rooms” or “החלפת חדרים” to find Spaces. A package only supplies search text and predefined screen IDs. The launcher determines availability and navigation for each screen.
+
+## Integration shortcuts
+
+The operations array lists the shortcuts in review order. Use server-status, home-assistant, music or jellyfin-connection. A shortcut opens a built-in review or settings flow from which the user can choose how to proceed. Opening the collection only shows the review list. Integration endpoints, credentials, app launches and automatic requests are outside the package format. See examples/integration-shortcuts.horizon.json.
+
+## Appearance and layout packages
 
 Theme fields and supported values
 

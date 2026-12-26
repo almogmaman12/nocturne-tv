@@ -1977,29 +1977,7 @@ public final class MainActivity extends Activity {
     }
 
     private String personalWidgetLabel(String key) {
-        switch (key) {
-            case "network": return t("Network", "רשת");
-            case "system": return t("Device information", "מידע על המכשיר");
-            case "storage": return t("Storage", "אחסון");
-            case "recent": return t("Recent apps", "אפליקציות אחרונות");
-            case "calendar": return t("Google Calendar", "יומן Google");
-            case "playing": return t("Now Playing", "מתנגן עכשיו");
-            case "date": return t("Date", "תאריך");
-            case "countdown": return t("Countdown", "ספירה לאחור");
-            case "favorites": return t("Favorites", "מועדפים");
-            case "text": return t("Custom text", "טקסט מותאם");
-            case "analog": return t("Analog clock","שעון מחוגים");
-            case "clock": return t("Clock and date", "שעון ותאריך");
-            case "weather": return t("Weather", "מזג אוויר");
-            case "temperature": return t("Temperature", "טמפרטורה");
-            case "hourly": return t("Hourly forecast", "תחזית שעתית");
-            case "forecast": return t("Next days", "הימים הקרובים");
-            case "frequent": return t("Frequent apps", "בשימוש תכוף");
-            case "shortcut": return t("App shortcut", "קיצור לאפליקציה");
-            case "resume": return t("Continue watching", "המשך צפייה");
-            case "latest": return t("Latest movies", "סרטים חדשים");
-            default: return t("App folders", "תיקיות אפליקציות");
-        }
+        return WidgetCatalog.label(key,rtl());
     }
 
     private LucentWeather weather;
@@ -2075,8 +2053,46 @@ public final class MainActivity extends Activity {
         String title = position == 0 ? active.titles.getOrDefault(baseKey, personalWidgetLabel(key)) : personalWidgetLabel(key);
         if (total > 1) title += "  ·  " + (position + 1) + "/" + total;
         LucentWidget card = new LucentWidget(this, profile, title, width, height, preview, usesHebrew(), lucentLight, accent());
+        card.refreshEvery(active.intervals.get(key));
         Runnable click = this::beginHomeEdit;
         switch (key) {
+            case "ip": card.localAddress(); click = () -> alert(quickLabel("network"),networkDetails()); break;
+            case "cpu": card.cpu(); click = () -> render("dashboard",null); break;
+            case "photos":
+                card.photo(this,worker,animationMs()>0);
+                click = () -> AmbientSlideshow.configure(this,profile,rtl(),this::styleLucentDialog);
+                break;
+            case "server": card.serverStatus(); click = this::serverHealth; break;
+            case "sensor":
+                card.actionSummary(HomeAssistant.configured(this) ? t("Refresh sensor","רענון חיישן")
+                        : t("Set up a sensor","הגדרת חיישן"), t("Read only","לקריאה בלבד"));
+                click = this::homeAssistant;
+                break;
+            case "music":
+                card.playing(null);
+                click = () -> {
+                    if (!LucentNotificationAccess.isAuthorized(this)) render("playing",null);
+                    else musicStage();
+                };
+                break;
+            case "spaces":
+                LocalSpaces spaces = new LocalSpaces(this);
+                card.actionSummary(spaces.currentId()==0 ? t("Original Home","הבית המקורי") : spaces.current(),
+                        t("Choose a Space","בחירת מרחב")+"  ·  "+spaces.names().size());
+                click = this::spacePicker;
+                break;
+            case "routines":
+                int enabled = 0;
+                if (routines.available()) for (RoutineEngine.Rule rule : routines.rules())
+                    if (rule.enabled && rule.manual) enabled++;
+                card.actionSummary(enabled>0 ? t("Manual","ידניות")+"  ·  "+enabled : t("Manage","ניהול"),
+                        t("Review before running","בדיקה לפני הפעלה"));
+                click = this::widgetRoutines;
+                break;
+            case "controls":
+                card.actionSummary(t("Control Center","מרכז הבקרה"),t("Open shortcuts","פתיחת קיצורים"));
+                click = this::showControlCenter;
+                break;
             case "network": card.network(); click = () -> openQuick(0); break;
             case "storage": case "system": card.capacity(key.equals("storage")); click = () -> render("dashboard", null); break;
             case "analog": card.analog(); click = () -> openCalendar("home"); break;
@@ -2182,20 +2198,50 @@ public final class MainActivity extends Activity {
         return card;
     }
 
-    private void choosePersonalWidgets() {
+    private void widgetRoutines() {
+        if (phone != null || !routines.available()) { showRoutines(); return; }
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (RoutineEngine.Rule rule : routines.rules()) {
+            if (!rule.enabled || !rule.manual) continue;
+            labels.add(rule.name);
+            actions.add(() -> RoutineEditor.openRule(this,rtl(),routines,routineHost,rule.id));
+        }
+        if (labels.isEmpty()) { showRoutines(); return; }
+        labels.add(t("Manage routines","ניהול שגרות"));
+        actions.add(this::showRoutines);
+        menu(t("Manual routines","שגרות ידניות"),labels,actions);
+    }
+
+    private void choosePersonalWidgets() { choosePersonalWidgets(""); }
+
+    private void choosePersonalWidgets(String query) {
+        if (homeDraft == null || !editingHome) return;
         ScrollView scroll = new ScrollView(this);
         LinearLayout gallery = vertical();
         gallery.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         gallery.setPadding(dp(12), dp(6), dp(12), dp(10));
         scroll.addView(gallery);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(t("Home widgets", "רכיבי מסך הבית")).setView(scroll).create();
-        String[] names = {t("Time & events","זמן ואירועים"),t("Weather","מזג אוויר"),t("Entertainment","בידור"),t("Apps","אפליקציות"),t("System","מערכת")};
-        String[][] sections = {{"clock","analog","date","calendar","countdown","text"},
-            {"weather","temperature","hourly","forecast"},{"playing","resume","latest"},
-            {"shortcut","recent","frequent","favorites","folders"},{"network","system","storage"}};
-        int group=0;
-        for (String[] section : sections) {
-            TextView heading = text(names[group++],18,WHITE,true);
+        TextView searchWidgets = text(query.isEmpty() ? t("Search widgets","חיפוש רכיבים")
+                : t("Clear search","ניקוי החיפוש")+"  ·  "+query,16,WHITE,true);
+        searchWidgets.setFocusable(true);
+        searchWidgets.setSingleLine(true);
+        searchWidgets.setEllipsize(TextUtils.TruncateAt.END);
+        searchWidgets.setPaddingRelative(dp(16),dp(12),dp(16),dp(12));
+        searchWidgets.setBackground(lucentActionStyle());
+        searchWidgets.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (query.isEmpty()) textPrompt(t("Search widgets","חיפוש רכיבים"),"",48,this::choosePersonalWidgets);
+            else choosePersonalWidgets();
+        });
+        gallery.addView(searchWidgets);
+        int found = 0;
+        for (WidgetCatalog.Section group : WidgetCatalog.SECTIONS) {
+            List<String> section = WidgetCatalog.filter(group,query,homeDraft.titles);
+            if (section.isEmpty()) continue;
+            found += section.size();
+            TextView heading = text(group.label(rtl()),18,WHITE,true);
             heading.setPaddingRelative(dp(8),dp(14),dp(8),dp(5));
             gallery.addView(heading);
             LinearLayout row = null;
@@ -2218,9 +2264,11 @@ public final class MainActivity extends Activity {
             row.addView(item, size);
             }
         }
+        if (found==0) gallery.addView(text(t("No matching widgets","לא נמצאו רכיבים מתאימים"),16,SUBTLE,false));
         dialog.show();
         styleLucentDialog(dialog);
         dialog.getWindow().setLayout(dp(740), dp(446));
+        searchWidgets.requestFocus();
         if (animationMs()>0) { gallery.setAlpha(.1f);gallery.animate().alpha(1f).setDuration(animationMs()).start(); }
     }
 
@@ -2302,7 +2350,7 @@ public final class MainActivity extends Activity {
                 () -> changeHomeDraft(() -> {
                     homeDraft.modules.remove(key); homeDraft.cells.remove(key);
                     homeDraft.stacks.remove(key); homeDraft.titles.remove(key);
-                    homeDraft.colors.remove(key); homeDraft.opacity.remove(key);
+                    homeDraft.colors.remove(key); homeDraft.opacity.remove(key); homeDraft.intervals.remove(key);
                     homeDraft.wide.remove(key); homeDraft.bottomModules.remove(key);
                 }, "edit:widgets")));
         if ("text".equals(key)) {
@@ -2334,6 +2382,24 @@ public final class MainActivity extends Activity {
                     if (cleaned.isEmpty()) homeDraft.titles.remove(key);
                     else homeDraft.titles.put(key, cleaned);
                 }, focus)));
+        if (HomeLayouts.Layout.REFRESHABLE.contains(key)) {
+            String current = homeDraft.intervals.get(key);
+            String period = "photos".equals(key) ? t("Time per photo","זמן לתמונה")
+                    : "server".equals(key) ? t("Refresh displayed result","רענון תוצאת הבדיקה")
+                    : t("Refresh interval","זמן בין רענונים");
+            labels.add(period+"  ·  "+(current==null?t("Default","ברירת מחדל"):current+t(" sec"," שנ׳")));
+            actions.add(() -> {
+                List<String> names = new ArrayList<>();
+                List<Runnable> choices = new ArrayList<>();
+                names.add(t("Default","ברירת מחדל"));
+                choices.add(() -> changeHomeDraft(() -> homeDraft.intervals.remove(key),focus));
+                for (String seconds : HomeLayouts.Layout.SECONDS) {
+                    names.add(seconds+t(" sec"," שנ׳")+(seconds.equals(current)?"  ✓":""));
+                    choices.add(() -> changeHomeDraft(() -> homeDraft.intervals.put(key,seconds),focus));
+                }
+                menu(period,names,choices);
+            });
+        }
         widgetOptions(key, labels, actions);
         menu(personalWidgetLabel(key), labels, actions);
     }
@@ -4877,6 +4943,7 @@ public final class MainActivity extends Activity {
         }
         indexSettings((id,label,route) -> catalog.add(new CommandPalette.Item("setting/" + id,
                 t("Settings","הגדרות"),label,route)));
+        if (phone == null) addExtensionCommands(catalog);
         CommandPalette.show(this,rtl(),accent(),catalog);
     }
 
@@ -6872,10 +6939,61 @@ public final class MainActivity extends Activity {
         ExtensionManager.show(this, rtl(), () -> pickJson(IMPORT_EXTENSION), this::applyExtension, this::styleLucentDialog);
     }
 
+    private boolean extensionReady(String scope,String id,int version) {
+        return !safe() && resumed && !editingHome && phone == null && phonePreview == null
+                && scope.equals(LocalProfiles.suffix(this)) && new ExtensionRegistry(this).isEnabled(id,version);
+    }
+
+    private void addExtensionCommands(List<CommandPalette.Item> catalog) {
+        String scope = LocalProfiles.suffix(this);
+        try {
+            Map<String,Integer> counts = new HashMap<>();
+            for (ExtensionRegistry.SearchAlias alias : new ExtensionRegistry(this).searchAliases()) {
+                int index = counts.getOrDefault(alias.sourceId,0);
+                counts.put(alias.sourceId,index+1);
+                String id = "extension/"+alias.sourceId+"/"+alias.sourceVersion+"/"+index;
+                String label = alias.destination.title(rtl())+"  ·  "+alias.phrase(rtl());
+                catalog.add(new CommandPalette.Item(id,t("Extensions","הרחבות"),label,
+                        alias.phrase+" "+alias.phraseHe,() -> {
+                    if (!extensionReady(scope,alias.sourceId,alias.sourceVersion)) return;
+                    switch (alias.destination) {
+                        case SPACES: case GALLERY: spacePicker(); break;
+                        case ROUTINES: showRoutines(); break;
+                        case EDITOR: beginHomeEdit(); break;
+                        case SERVER_STATUS: serverHealth(); break;
+                        case HOME_ASSISTANT: homeAssistant(); break;
+                        case RECOVERY: recoveryCenter(); break;
+                        case MUSIC: musicStage(); break;
+                    }
+                }));
+            }
+        } catch (org.json.JSONException unavailable) { /* Built-in commands stay available during recovery. */ }
+    }
+
+    private void reviewIntegrations(ExtensionRegistry.Package item) throws org.json.JSONException {
+        String scope = LocalProfiles.suffix(this);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (ExtensionRegistry.IntegrationOperation op : ExtensionRegistry.integrationShortcuts(item)) {
+            labels.add(op.title(rtl()));
+            actions.add(() -> {
+                if (!extensionReady(scope,item.id,item.version)) return;
+                switch (op) {
+                    case SERVER_STATUS: serverHealth(); break;
+                    case HOME_ASSISTANT: homeAssistant(); break;
+                    case MUSIC: musicStage(); break;
+                    case JELLYFIN_CONNECTION: jellyfin.configure(this::refreshMedia); break;
+                }
+            });
+        }
+        menu(t("Review a connection","בדיקת חיבור")+"  ·  "+item.title(rtl()),labels,actions);
+    }
+
     private void applyExtension(ExtensionRegistry.Package item) {
         if (!item.enabled || safe() || editingHome || phone != null) return;
         try {
             switch (item.type) {
+                case "integrations": reviewIntegrations(item); break;
                 case "routine":
                     RoutineEditor.openTemplate(this,rtl(),routines,routineHost,ExtensionRegistry.routineTemplate(item,rtl()));
                     break;

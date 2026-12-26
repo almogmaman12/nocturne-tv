@@ -27,6 +27,23 @@ final class ServerHealth {
     private static final int MAX = 4;
     private static final int TIMEOUT_MS = 3000;
     private static final AtomicBoolean PROBE_ACTIVE = new AtomicBoolean();
+    private static final class Check {
+        final String scope;
+        final int slot, code;
+        final long when = System.currentTimeMillis();
+        Check(String scope, int slot, int code) { this.scope=scope; this.slot=slot; this.code=code; }
+    }
+    private static volatile Check latest;
+    private final String scope;
+
+    static String lastStatus(Context c,boolean he) {
+        Check check = latest;
+        if (check==null || !check.scope.equals(LocalProfiles.suffix(c))) return he ? "בדיקה ידנית" : "Check manually";
+        String time = android.text.format.DateFormat.getTimeFormat(c).format(new java.util.Date(check.when));
+        String code = check.code > 0 ? "HTTP "+check.code : he ? "הבדיקה נכשלה" : "Check failed";
+        return (he ? "שרת " : "Server ")+(check.slot+1)+"  ·  "+code+"  ·  "+time;
+    }
+
     private final Activity activity;
     private final boolean hebrew;
     private final SharedPreferences store;
@@ -42,11 +59,12 @@ final class ServerHealth {
         this.hebrew = hebrew;
         this.worker = worker;
         this.style = style;
-        store = activity.getSharedPreferences("lucent_server_health" + LocalProfiles.suffix(activity), Context.MODE_PRIVATE);
+        scope = LocalProfiles.suffix(activity);
+        store = activity.getSharedPreferences("lucent_server_health" + scope, Context.MODE_PRIVATE);
     }
 
     private String t(String english, String hebrewText) { return hebrew ? hebrewText : english; }
-    private boolean usable() { return !activity.isDestroyed() && !activity.isFinishing(); }
+    private boolean usable() { return !activity.isDestroyed() && !activity.isFinishing() && scope.equals(LocalProfiles.suffix(activity)); }
 
     private String value(int slot) {
         try { return store.getString("endpoint" + slot, ""); }
@@ -92,6 +110,7 @@ final class ServerHealth {
                             .setMessage(t("Remove this endpoint?", "להסיר את הכתובת הזו?"))
                             .setNegativeButton(t("Cancel", "ביטול"), (d, w) -> manage(slot))
                             .setPositiveButton(t("Remove", "הסרה"), (d, w) -> {
+                                latest = null;
                                 store.edit().remove("endpoint" + slot).apply();
                                 showList();
                             }));
@@ -119,6 +138,7 @@ final class ServerHealth {
                         "יש להזין כתובת IPv4 פרטית ללא פרטי כניסה, שאילתה או מקטע."));
                 return;
             }
+            latest = null;
             store.edit().putString("endpoint" + slot, uri.toASCIIString()).apply();
             dialog.dismiss();
             manage(slot);
@@ -138,7 +158,7 @@ final class ServerHealth {
         Runnable deadline = () -> {
             if (!pending.isShowing()) return;
             pending.dismiss();
-            if (usable()) report(slot,t("Check timed out","תם הזמן לבדיקה"));
+            if (usable()) { latest = new Check(scope,slot,0); report(slot,t("Check timed out","תם הזמן לבדיקה")); }
         };
         pending.setOnDismissListener(dialog -> {
             dismissed.set(true);
@@ -151,8 +171,9 @@ final class ServerHealth {
             worker.execute(() -> {
                 if (dismissed.get()) return;
                 String status;
+                int[] response = {-1};
                 if (PROBE_ACTIVE.compareAndSet(false, true)) {
-                    try { status = probe(uri,connection,dismissed); }
+                    try { response[0]=0; status = probe(uri,connection,dismissed,response); }
                     finally { PROBE_ACTIVE.set(false); }
                 } else {
                     status = t("A check is already running. Try again in a moment.",
@@ -162,6 +183,7 @@ final class ServerHealth {
                 activity.runOnUiThread(() -> {
                     if (!usable() || !pending.isShowing()) return;
                     pending.dismiss();
+                    if (response[0]>=0 && value.equals(value(slot))) latest = new Check(scope,slot,response[0]);
                     report(slot, result);
                 });
             });
@@ -170,7 +192,7 @@ final class ServerHealth {
         }
     }
 
-    private String probe(URI uri, java.util.concurrent.atomic.AtomicReference<HttpURLConnection> holder, AtomicBoolean dismissed) {
+    private String probe(URI uri, java.util.concurrent.atomic.AtomicReference<HttpURLConnection> holder, AtomicBoolean dismissed, int[] response) {
         HttpURLConnection connection = null;
         long start = SystemClock.elapsedRealtime();
         try {
@@ -185,6 +207,7 @@ final class ServerHealth {
             if (dismissed.get()) return "";
             int status = connection.getResponseCode();
             if (status < 100 || status > 599) return t("The server did not return an HTTP status.", "השרת לא החזיר קוד מצב HTTP.");
+            response[0] = status;
             String message = status >= 200 && status < 300 ? t("Healthy", "תקין")
                     : status >= 300 && status < 400 ? t("Redirect skipped", "ההפניה לא בוצעה")
                     : status == 405 || status == 501 ? t("HEAD unsupported. Configure a health route that supports HEAD.",

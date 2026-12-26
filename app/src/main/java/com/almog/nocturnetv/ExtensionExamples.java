@@ -47,7 +47,36 @@ final class ExtensionExamples {
                 new JSONObject().put("steps", new JSONArray()
                         .put(new JSONObject().put("action", "wallpaper").put("value", "dusk"))
                         .put(new JSONObject().put("action", "ambient").put("value", "analog")))));
+        list.add(example("sample.launchersearch", "Launcher Search Phrases", "ביטויי חיפוש במשגר",
+                "Find launcher screens using alternate English and Hebrew phrases.",
+                "מצאו מסכים במשגר בעזרת ביטויים חלופיים בעברית ובאנגלית.",
+                "search", "search.aliases", new JSONObject().put("aliases", new JSONArray()
+                        .put(alias("Switch rooms", "החלפת חדרים", "spaces"))
+                        .put(alias("Daily rules", "כללים יומיים", "routines"))
+                        .put(alias("Room previews", "תצוגות מקדימות של חדרים", "gallery"))
+                        .put(alias("Arrange widgets", "סידור רכיבים", "editor"))
+                        .put(alias("Local service overview", "סקירת שירותים מקומיים", "server-status"))
+                        .put(alias("Smart home menu", "תפריט בית חכם", "home-assistant"))
+                        .put(alias("Launcher repair", "תיקון המשגר", "recovery"))
+                        .put(alias("Album artwork stage", "במת עטיפות אלבומים", "music")))));
+        list.add(example("sample.integrations", "Integration Shortcuts", "קיצורי שילובים",
+                "Review shortcuts to local server status, Home Assistant, Music Stage and Jellyfin connection settings.",
+                "בדקו קיצורים למצב השרת המקומי, ל־Home Assistant, לבמת המוזיקה ולהגדרות החיבור ל־Jellyfin.",
+                "integrations", "integrations.review", new JSONObject().put("operations", new JSONArray()
+                        .put("server-status").put("home-assistant").put("music").put("jellyfin-connection"))));
+        list.add(example("sample.quietnight", "Quiet Night Routine", "שגרת לילה שקט",
+                "Review a night wallpaper and clock routine for when the network is available and media is idle.",
+                "בדקו שגרת טפט ושעון ליליים כשהרשת זמינה ואין מדיה מתנגנת.",
+                "routine", "routine.create",
+                new JSONObject().put("steps", new JSONArray()
+                        .put(new JSONObject().put("action", "wallpaper").put("value", "obsidian"))
+                        .put(new JSONObject().put("action", "ambient").put("value", "black")))
+                        .put("conditions", new JSONObject().put("network", "available").put("playback", "idle"))));
         return list;
+    }
+
+    private static JSONObject alias(String phrase, String phraseHe, String destination) throws JSONException {
+        return new JSONObject().put("phrase", phrase).put("phraseHe", phraseHe).put("destination", destination);
     }
 
     static ExtensionRegistry.Package updateFor(ExtensionRegistry.Package installed) throws JSONException {
@@ -65,8 +94,14 @@ final class ExtensionExamples {
 
     private static ExtensionRegistry.Package example(String id, String name, String nameHe, String description,
             String descriptionHe, String type, String capability, JSONObject payload) throws JSONException {
-        return ExtensionRegistry.parse(new JSONObject().put("schema", 1).put("version", 1).put("minLauncherBuild",
-                "routine".equals(type) ? 39 : java.util.Arrays.asList("theme", "ambient", "widgets").contains(type) ? 31 : 33)
+        int minimum;
+        switch (type) {
+            case "search": case "integrations": minimum = 41; break;
+            case "routine": minimum = payload.has("conditions") ? 41 : 39; break;
+            case "theme": case "ambient": case "widgets": minimum = 31; break;
+            default: minimum = 33;
+        }
+        return ExtensionRegistry.parse(new JSONObject().put("schema", 1).put("version", 1).put("minLauncherBuild", minimum)
                 .put("id", id).put("name", name).put("nameHe", nameHe).put("description", description)
                 .put("descriptionHe", descriptionHe).put("type", type).put("capability", capability)
                 .put("payload", payload).toString());

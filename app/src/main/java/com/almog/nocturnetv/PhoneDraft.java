@@ -124,14 +124,16 @@ final class PhoneDraft {
         JSONObject raw=request.getJSONObject("layout");
         require(raw.toString().length()<=24000);
         layout=HomeLayouts.Layout.read(raw);
-        for (String field : new String[]{"titles","stacks","colors","opacity"}) {
+        for (String field : new String[]{"titles","stacks","colors","opacity","intervals"}) {
             if (!raw.has(field)) continue;
             JSONObject map = raw.getJSONObject(field);
             require(map.length() <= HomeLayouts.MODULES.size());
             for (Iterator<String> keys = map.keys(); keys.hasNext();) {
                 String key = keys.next();
                 require(layout.modules.contains(key));
-                if (field.equals("colors") || field.equals("opacity")) {
+                if (field.equals("intervals")) {
+                    require(map.get(key) instanceof String && map.getString(key).equals(layout.intervals.get(key)));
+                } else if (field.equals("colors") || field.equals("opacity")) {
                     Map<String,String> selected = field.equals("colors") ? layout.colors : layout.opacity;
                     require(map.get(key) instanceof String && map.getString(key).equals(selected.get(key)));
                 } else if (field.equals("titles")) {
@@ -156,6 +158,7 @@ final class PhoneDraft {
         for (Iterator<String> it=folders.keys(); it.hasNext();) tokens.add("folder:"+it.next());
         HomeLayouts.Layout old = layouts.snapshot(name);
         if (old != null) for (String key : layout.modules) {
+            if (!raw.has("intervals") && old.intervals.containsKey(key)) layout.intervals.put(key,old.intervals.get(key));
             if (!raw.has("colors") && old.colors.containsKey(key)) layout.colors.put(key,old.colors.get(key));
             if (!raw.has("opacity") && old.opacity.containsKey(key)) layout.opacity.put(key,old.opacity.get(key));
         }

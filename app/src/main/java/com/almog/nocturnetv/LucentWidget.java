@@ -155,6 +155,74 @@ final class LucentWidget extends LinearLayout {
     private TextView heading(String label) { return line(label, roomy ? 13 : 11, tint, true); }
     private TextView value(String text) { return line(text, roomy ? 20 : 15, primary, true); }
 
+    private long refreshMillis;
+    void refreshEvery(String seconds) {
+        if (HomeLayouts.Layout.SECONDS.contains(seconds)) refreshMillis=Long.parseLong(seconds)*1000;
+    }
+    private long frequency(long fallback) { return refreshMillis==0 ? fallback : refreshMillis; }
+
+    void actionSummary(String valueText, String hint) {
+        addView(heading(title));
+        addView(value(valueText));
+        if (roomy && !hint.isEmpty()) addView(detail(hint));
+    }
+
+    void serverStatus() {
+        timed(() -> {
+            removeAllViews();
+            addView(heading(title));
+            String last = ServerHealth.lastStatus(getContext(),he);
+            TextView status = line(last,wide ? 15 : 13,primary,true);
+            status.setSingleLine(false);
+            status.setMaxLines(2);
+            addView(status);
+            if (roomy) addView(detail(t("Open local endpoints","פתיחת כתובות מקומיות")));
+        },frequency(5000));
+    }
+
+    void localAddress() {
+        timed(() -> {
+            removeAllViews();
+            String found = null;
+            try {
+                ConnectivityManager manager = getContext().getSystemService(ConnectivityManager.class);
+                Network active = manager == null ? null : manager.getActiveNetwork();
+                android.net.LinkProperties link = active == null ? null : manager.getLinkProperties(active);
+                if (link!=null) for (android.net.LinkAddress item : link.getLinkAddresses()) {
+                    java.net.InetAddress address = item.getAddress();
+                    if (address instanceof java.net.Inet4Address && !address.isLoopbackAddress()
+                            && !address.isLinkLocalAddress()) { found = address.getHostAddress(); break; }
+                }
+            } catch (SecurityException ignored) { }
+            if (found == null) empty(t("No local IPv4 address","אין כתובת IPv4 מקומית"));
+            else {
+                addView(heading(title));
+                TextView address = line(found,wide ? 19 : 14,primary,true);
+                address.setTextDirection(TEXT_DIRECTION_LTR);
+                addView(address);
+                if (roomy) addView(detail(t("Active network","הרשת הפעילה")));
+            }
+        },frequency(30000));
+    }
+
+    void cpu() {
+        int count = Runtime.getRuntime().availableProcessors();
+        String architecture = Build.SUPPORTED_ABIS.length==0 ? "" : Build.SUPPORTED_ABIS[0];
+        actionSummary(Integer.toString(count)+t(" available CPUs"," מעבדים זמינים"),architecture);
+    }
+
+    void photo(android.app.Activity activity,java.util.concurrent.Executor worker, boolean animate) {
+        if (preview) { empty(t("Imported wallpapers","טפטים מיובאים")); return; }
+        addView(heading(title));
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(activity);
+        TextView message = detail(t("Import a wallpaper","ייבאו טפט"));
+        frame.addView(message);
+        AmbientSlideshow slideshow = new AmbientSlideshow(activity,profile,worker,animate,refreshMillis);
+        slideshow.setOnPhotoVisible(() -> message.setVisibility(GONE));
+        frame.addView(slideshow,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        addView(frame,new LayoutParams(-1,0,1));
+    }
+
     void empty(String message) {
         addView(heading(title));
         TextView hint = line(message, roomy ? 15 : 13, primary, true);
@@ -490,7 +558,7 @@ final class LucentWidget extends LinearLayout {
                     addView(detail(t("Thermal load", "עומס חום") + "  ·  " + level));
                 } catch (RuntimeException unavailable) { }
             }
-        }, 120_000);
+        }, frequency(120_000));
     }
 
     void weather(LucentWeather service, String key) {

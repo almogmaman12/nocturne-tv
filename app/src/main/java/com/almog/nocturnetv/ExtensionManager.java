@@ -115,10 +115,14 @@ final class ExtensionManager {
     }
 
     private void review(ExtensionRegistry.Package item, Runnable onChanged) {
+        String next = "search".equals(item.type)
+                ? t("Enable it from the installed list to add its search phrases.",
+                        "כדי להוסיף את ביטויי החיפוש, הפעילו את ההרחבה מרשימת המותקנות.")
+                : t("Enable it from the installed list to use it.",
+                        "כדי להשתמש בהרחבה, הפעילו אותה מרשימת המותקנות.");
         show(new AlertDialog.Builder(activity).setTitle(item.title(hebrew))
-                .setView(detailsView(item, details(item) + "\n\n" + t(
-                        "Install or update this package? Apply it separately from the installed list.",
-                        "להתקין או לעדכן את ההרחבה? לאחר מכן אפשר להחיל אותה מרשימת המותקנות.")))
+                .setView(detailsView(item, details(item) + "\n\n"
+                        + t("Install or update this package?", "להתקין או לעדכן את ההרחבה?") + " " + next))
                 .setPositiveButton(t("Install or update", "התקנה או עדכון"), (dialog, which) -> {
                     try {
                         if (registry.install(item)) {
@@ -132,15 +136,17 @@ final class ExtensionManager {
     }
 
     private void installedDetails(ExtensionRegistry.Package item) {
-        show(new AlertDialog.Builder(activity).setTitle(item.title(hebrew))
-                .setView(detailsView(item, details(item) + "\n\n" + t("Existing applied settings stay in place when you disable or remove the package.",
-                        "הגדרות שכבר הוחלו יישארו בעת השבתת ההרחבה או הסרתה.")))
-                .setPositiveButton(item.enabled ? t("Apply", "החלה") : t("Enable", "הפעלה"), (dialog, which) -> {
-                    if (item.enabled) apply.accept(item);
-                    else changeEnabled(item, true);
-                })
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle(item.title(hebrew))
+                .setView(detailsView(item, details(item)))
                 .setNeutralButton(t("Manage", "ניהול"), (dialog, which) -> manage(item))
-                .setNegativeButton(t("Back", "חזרה"), (dialog, which) -> showInstalled("")));
+                .setNegativeButton(t("Back", "חזרה"), (dialog, which) -> showInstalled(""));
+        if (!item.enabled)
+            builder.setPositiveButton(t("Enable", "הפעלה"), (dialog, which) -> changeEnabled(item, true));
+        else if ("integrations".equals(item.type))
+            builder.setPositiveButton(t("Review shortcuts", "בדיקת קיצורים"), (dialog, which) -> apply.accept(item));
+        else if (!"search".equals(item.type))
+            builder.setPositiveButton(t("Apply", "החלה"), (dialog, which) -> apply.accept(item));
+        show(builder);
     }
 
     private void manage(ExtensionRegistry.Package item) {
@@ -256,6 +262,8 @@ final class ExtensionManager {
         if ("wallpapers".equals(type)) return t("Wallpaper collection", "אוסף טפטים");
         if ("controls".equals(type)) return t("Control Center preset", "תבנית מרכז הבקרה");
         if ("routine".equals(type)) return t("Routine template", "תבנית שגרה");
+        if ("search".equals(type)) return t("Search provider", "ספק חיפוש");
+        if ("integrations".equals(type)) return t("Integration shortcuts", "קיצורי שילובים");
         return t("Widget arrangement", "סידור רכיבים");
     }
 
@@ -322,6 +330,7 @@ final class ExtensionManager {
 
     private String details(ExtensionRegistry.Package item) {
         String change;
+        String capability = t("Capability on Apply", "הרשאה בעת החלה");
         switch (item.type) {
             case "theme": change = t("Change appearance in the current Space.", "שינוי העיצוב במרחב הנוכחי."); break;
             case "ambient": change = t("Change the Ambient style in the current Space.", "שינוי סגנון תצוגת האווירה במרחב הנוכחי."); break;
@@ -341,9 +350,22 @@ final class ExtensionManager {
                         + "\n" + choices(item.payload.optJSONArray("tiles"), true);
                 break;
             case "routine":
-                change = t("Open a new disabled routine for review and saving. Applying the template opens the editor.",
-                        "פתיחת שגרה חדשה ומושבתת לבדיקה ולשמירה. החלת התבנית פותחת את העורך.")
-                        + "\n" + routineLabels(item.payload.optJSONArray("steps"));
+                change = t("Review a new disabled manual routine in the editor before saving.",
+                        "בדיקת שגרה ידנית חדשה ומושבתת בעורך לפני השמירה.")
+                        + "\n" + routineLabels(item.payload.optJSONArray("steps"))
+                        + conditionLabels(item.payload.optJSONObject("conditions"));
+                break;
+            case "search":
+                capability = t("Capability when enabled", "הרשאה כשההרחבה פעילה");
+                change = t("Add local search phrases for these launcher screens.",
+                        "הוספת ביטויי חיפוש מקומיים למסכי המשגר הבאים.")
+                        + "\n" + searchLabels(item);
+                break;
+            case "integrations":
+                capability = t("Shortcuts available for review", "קיצורים זמינים לבדיקה");
+                change = t("Review these built-in integration shortcuts and select one to continue.",
+                        "בדקו את קיצורי השילובים המובנים ובחרו קיצור להמשך.")
+                        + "\n" + integrationLabels(item);
                 break;
             default: change = t("Add an arrangement of existing widgets to the layout library.",
                     "הוספת סידור של רכיבים קיימים לספריית הפריסות.");
@@ -351,7 +373,35 @@ final class ExtensionManager {
         return item.description(hebrew) + "\n\n" + category(item.type) + "   ·   "
                 + t("Version ", "גרסה ") + item.version + "\n" + item.id
                 + "\n" + t("Launcher build required · ", "גרסת משגר נדרשת · ") + item.minLauncherBuild + "\n\n"
-                + t("Capability on Apply", "הרשאה בעת החלה") + "\n" + change;
+                + capability + "\n" + change;
+    }
+
+    private String searchLabels(ExtensionRegistry.Package item) {
+        List<String> labels = new ArrayList<>();
+        try {
+            for (ExtensionRegistry.SearchAlias alias : item.searchAliases())
+                labels.add(alias.phrase(hebrew) + "  ·  " + alias.destination.title(hebrew));
+        } catch (JSONException invalid) { return t("Preview unavailable", "תצוגה מקדימה אינה זמינה"); }
+        return android.text.TextUtils.join("\n", labels);
+    }
+
+    private String integrationLabels(ExtensionRegistry.Package item) {
+        List<String> labels = new ArrayList<>();
+        try {
+            for (ExtensionRegistry.IntegrationOperation operation : item.integrationOperations())
+                labels.add(operation.title(hebrew));
+        } catch (JSONException invalid) { return t("Preview unavailable", "תצוגה מקדימה אינה זמינה"); }
+        return android.text.TextUtils.join("\n", labels);
+    }
+
+    private String conditionLabels(JSONObject conditions) {
+        if (conditions == null) return "";
+        List<String> labels = new ArrayList<>();
+        if (conditions.has("network")) labels.add("available".equals(conditions.optString("network"))
+                ? t("Network available", "הרשת זמינה") : t("Network unavailable", "הרשת אינה זמינה"));
+        if (conditions.has("playback")) labels.add("playing".equals(conditions.optString("playback"))
+                ? t("Media playing", "מדיה מתנגנת") : t("No media playing", "אין מדיה מתנגנת"));
+        return "\n\n" + t("Conditions", "תנאים") + "\n" + android.text.TextUtils.join("\n", labels);
     }
 
     private String routineLabels(JSONArray steps) {

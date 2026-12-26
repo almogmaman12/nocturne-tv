@@ -56,10 +56,59 @@ public final class DeviceLab extends Instrumentation {
             p.set("lucentAmbientStyle","photos");
             p.set("ambientPhotosInterval","15");
         }
+        String sourceLayout = new HomeLayouts(c).activeName();
+        String sourceSettings = new Profile(c).json();
         android.content.Intent intent = new android.content.Intent(c,MainActivity.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if (Arrays.asList("catalog","actions","tiles","tileopen").contains(screen)) {
+            java.lang.reflect.Method edit=MainActivity.class.getDeclaredMethod("beginHomeEdit");
+            java.lang.reflect.Method gallery=MainActivity.class.getDeclaredMethod("choosePersonalWidgets",String.class);
+            java.lang.reflect.Method render=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
+            java.lang.reflect.Field preview=MainActivity.class.getDeclaredField("layoutPreview");
+            edit.setAccessible(true); gallery.setAccessible(true); render.setAccessible(true); preview.setAccessible(true);
+            runOnMainSync(() -> {
+                try {
+                    if ("tiles".equals(screen) || "tileopen".equals(screen)) {
+                        HomeLayouts.Layout layout = new HomeLayouts.Layout();
+                        String[] keys = {"spaces","routines","controls","cpu","server","sensor","music","photos","storage"};
+                        for (int i=0;i<keys.length;i++) {
+                            layout.modules.add(keys[i]);
+                            layout.cells.put(keys[i],new HomeGrid.Cell(i%3*6,i/3*2,6,2));
+                        }
+                        preview.set(activity,layout);
+                        render.invoke(activity,"home","widget:spaces");
+                    } else {
+                        edit.invoke(activity);
+                        gallery.invoke(activity,"catalog".equals(screen) ? "" : "actions");
+                    }
+                } catch (Exception failed) { throw new AssertionError(failed); }
+            });
+            waitForIdleSync();
+            if ("tileopen".equals(screen)) {
+                android.os.SystemClock.sleep(950);
+                java.lang.reflect.Field targets=MainActivity.class.getDeclaredField("focusTargets");
+                targets.setAccessible(true);
+                java.util.concurrent.atomic.AtomicBoolean invoked = new java.util.concurrent.atomic.AtomicBoolean();
+                runOnMainSync(() -> {
+                    try {
+                        android.view.View tile=(android.view.View)((java.util.Map<?,?>)targets.get(activity)).get("widget:spaces");
+                        if (tile==null || !tile.requestFocus() || !tile.hasFocus()) return;
+                        int ok=android.view.KeyEvent.KEYCODE_DPAD_CENTER;
+                        tile.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,ok));
+                        invoked.set(tile.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,ok)));
+                    } catch (ReflectiveOperationException failed) { throw new AssertionError(failed); }
+                });
+                waitForIdleSync();
+                check(invoked.get(),"Space widget D-pad select");
+            }
+            android.os.SystemClock.sleep(6500);
+            check(sourceLayout.equals(new HomeLayouts(c).activeName()),"preview cannot change saved layout");
+            check(sourceSettings.equals(new Profile(c).json()),"preview cannot change settings");
+            runOnMainSync(activity::finish);
+            return;
+        }
         if ("profile".equals(screen) || "restore".equals(screen)) {
             ProfileBackups copies = new ProfileBackups(c);
             String current = LocalProfiles.current(c);
@@ -172,12 +221,13 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);
                 return;
             }
+            check(screen.isEmpty(),"unknown lab scenario");
             // Earlier interrupted runs can leave isolated Space files behind. Avoid an occupied slot.
             while (LocalProfiles.names(c).size() < 8 && c.getSharedPreferences("lucent_spaces_p"
                     + LocalProfiles.names(c).size(),0).contains("spaces")) {

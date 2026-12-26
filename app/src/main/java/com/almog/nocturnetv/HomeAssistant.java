@@ -34,6 +34,11 @@ final class HomeAssistant {
     private final SharedPreferences store;
     private final String profile;
 
+    static boolean configured(Context context) {
+        return context.getSharedPreferences("nocturne_home_assistant"+LocalProfiles.suffix(context),
+                Context.MODE_PRIVATE).contains(CONFIG);
+    }
+
     static void show(Activity activity, boolean hebrew, Executor worker, Consumer<AlertDialog> style) {
         new HomeAssistant(activity, hebrew, worker, style).menu();
     }
