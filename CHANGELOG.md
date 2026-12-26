@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 15 · build 47 · 0eTEMP
+
+Native video wallpaper accepts bounded silent H.264 clips. Optional album art follows compatible active playback. Both layers keep a static fallback. APK SHA-256 3609F6E0320C8D74C46F62ADB81230321C50B480D0CBB5601F9866D6CB07FF55.
+
 ## Horizon developer preview 14 · build 46 · 090c162
 
 Unified local search with the command catalog, added recent search controls, labeled app switching, remote arrow routing, notification management and optional source-only history. APK SHA-256 D6C42641625926B970A1CB43E4E989D23D95CF84313552D26AE62B98C8C6E378.

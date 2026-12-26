@@ -456,18 +456,18 @@ H12-018 | Wallpaper favorites. | Not started
 H12-019 | Import and export. | In development
 H12-020 | Per-profile wallpapers. | Implemented
 H12-021 | Per-Space wallpapers. | Implemented
-H12-022 | Album-art wallpapers. | Not started
+H12-022 | Album-art wallpapers. | Implemented
 H12-023 | Photo slideshow. | Implemented
-H12-024 | Animated wallpapers. | In development
-H12-025 | Video wallpapers using efficient native playback. | Not started
+H12-024 | Animated wallpapers. | Implemented
+H12-025 | Video wallpapers using efficient native playback. | Device verified
 H12-026 | Video and animated wallpapers must include: | Not started
-H12-027 | Performance limits. | In development
-H12-028 | Resolution limits where necessary. | In development
-H12-029 | Pause when not visible. | In development
-H12-030 | No unnecessary background decoding. | In development
-H12-031 | Static fallback. | In development
-H12-032 | Low-memory handling. | In development
-H12-033 | Optional disable controls. | In development
+H12-027 | Performance limits. | Host tested
+H12-028 | Resolution limits where necessary. | Host tested
+H12-029 | Pause when not visible. | Device verified
+H12-030 | No unnecessary background decoding. | Implemented
+H12-031 | Static fallback. | Device verified
+H12-032 | Low-memory handling. | Device verified
+H12-033 | Optional disable controls. | Device verified
 H12-034 | Provide a curated selection of original or appropriately licensed visual presets. | Implemented
 
 ## 13. Complete Theme Studio
@@ -1285,3 +1285,11 @@ H15-024, H17-002–022. A separate csr_explorer code audit mapped H12–14 to cu
 Unified local search with the command catalog, added recent search controls, labeled app switching, remote arrow routing, notification management and optional source-only history.
 
 1,722 Java checks, 29 Node tests, integration, SDK and both builds passed. The csr_builder tested the journal. The lab verified Remote Right from Home to Search, a Hebrew query returning Spaces, the permission-off Notification Center in English, and the Hebrew switcher with labels. The final alignment and permission copy adjustment was host built after the screenshots. In-place 44 to 46 verified installed bytes, signature, retained install time, default Home and Projectivy. Physical phone pairing, notification history with live traffic and actual snooze/dismissal have not been exercised. No owner notifications were changed.
+
+## Build 47 · 0eTEMP
+
+H12-022/024–033. No audio playback or TV system settings were changed.
+
+Native video wallpaper accepts bounded silent H.264 clips. Optional album art follows compatible active playback. Both layers keep a static fallback.
+
+1,769 Java checks, 29 Node tests, integration and offline SDK fixtures and both signed APKs passed. The csr_builder supplied the lifecycle view and limit tests. The isolated English TV lab validated, imported and played a generated silent four-second gradient. It verified reduced-motion fallback, first frame, hide, resume and a simulated low-memory callback, then removed its test clip. The clip was absent from the production APK. The Android document picker and live album mode require separate verification. Production remains at 46 pending the next combined update.

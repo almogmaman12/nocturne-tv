@@ -71,3 +71,11 @@ Search finds visible apps by display name, original name or Android package. It 
 Notifications are grouped by app. Open a record on the TV to read it. Manage a clearable notification to dismiss it or ask Android to snooze it for 15 minutes. Local history is optional. With access granted, it can retain up to 60 app IDs and posting times in the current Space. Entries expire after seven days and are purged on use. Turning history off erases it. Clearing history keeps the feature on. Neither operation dismisses Android notifications.
 
 במרכז ההתראות בחרו **היסטוריה מקומית** להפעלה או לכיבוי. נשמרים רק מקור ההתראה והזמן, עד 60 רשומות למשך שבעה ימים. כיבוי מוחק את ההיסטוריה. פעולות ניהול התראה זמינות בשלט הטלוויזיה. במסך החיפוש ניתן לעצור שמירת חיפושים או לנקות את הרשימה.
+
+## Video and album artwork
+
+Use **Appearance → Video and album artwork**. Choose an MP4 with one H.264 video track and no audio or subtitle tracks. Local clips are limited to 32 MiB, 90 seconds, 1080p and 30 fps. Imports are checked before publication. Choose Play saved silent clip after import. Static wallpaper turns the layer off while keeping the clip. Reduced motion, low memory and performance settings can keep the still image visible. The video stops when Home loses focus. Duplicating a Space copies its clip. Portable configuration backups do not include videos.
+
+Album mode shows artwork during active playback when the source supplies a suitable image. It requires Android notification access and visible capsule details. Nocturne does not save album art to disk.
+
+בהגדרות המראה בחרו **וידאו ועטיפות אלבומים**. אפשר לייבא קובץ MP4 מקומי ללא שמע ולבחור בניגון הסרטון השמור. במצב הפחתת תנועה יישאר הטפט הרגיל. עטיפת אלבום מוצגת בזמן ניגון בלבד ובהתאם להרשאת המדיה.
