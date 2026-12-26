@@ -51,3 +51,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 38 · 0230951
 
 742 Java checks including 23 folder hierarchy assertions, integrations and 14 Node tests passed. English and Hebrew lab folders inspected, Hebrew slideshow changed photos at 15 seconds. Adjusted clipping and animated Back. Signed APK installed over 37, matching certificate and pulled digest, Home and fallback verified. Folder depth is intentionally limited. Verify ongoing focus across folder and editor transitions.
+
+## Build 39 · 5496fba
+
+826 Java checks, integration fixtures, 14 Node tests and offline SDK checks passed. Production APK matched the original signing certificate and the installed bytes, retained the original installation time and resolved as Home. The isolated lab initially raced app discovery. After waiting for a visible app, English and Hebrew trials passed template activation, review, D-pad save, disabled persistence, shortcut prioritization and removal. Hebrew sensor menu inspected. Actual confirmed external launch, live TLS sensor access and real phone testing remain open.

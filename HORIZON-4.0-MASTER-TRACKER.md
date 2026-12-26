@@ -296,8 +296,8 @@ H8-031 | Change wallpaper. | Implemented
 H8-032 | Activate a Space. | Implemented
 H8-033 | Change visible widgets. | Not started
 H8-034 | Change Ambient configuration. | Implemented
-H8-035 | Change Control Center shortcuts. | Not started
-H8-036 | Open an application when explicitly configured and supported. | Not started
+H8-035 | Change Control Center shortcuts. | Device verified
+H8-036 | Open an application when explicitly configured and supported. | Host tested
 H8-037 | Provide a visual routine editor, condition builder, schedule preview, enable/disable controls, and local execution history. | Host tested
 H8-038 | Do not allow routines to power off, reboot, or put the television into standby. | Host tested
 
@@ -589,7 +589,7 @@ H15-048 | If physical phone interaction is required, complete everything else fi
 H15-049 | Home server integrations | Not started
 H15-050 | Add optional integrations for: | Not started
 H15-051 | Jellyfin. | Implemented
-H15-052 | Home Assistant. | Not started
+H15-052 | Home Assistant. | Host tested
 H15-053 | Local server status. | Implemented
 H15-054 | Configurable HTTP/HTTPS health endpoints. | Implemented
 H15-055 | Local network services. | Not started
@@ -776,7 +776,7 @@ H20-026 | Test recovery using disposable fixtures and profiles rather than destr
 ID | Requirement | Implementation
 ---|---|---
 H21-001 | Build a complete modular extension ecosystem. | In development
-H21-002 | The goal is to make Nocturne extensible without modifying its core for every new feature. | Not started
+H21-002 | The goal is to make Nocturne extensible without modifying its core for every new feature. | In development
 H21-003 | Start with a safe declarative extension architecture. | Host tested
 H21-004 | Implement: | Not started
 H21-005 | Versioned extension manifest. | Host tested
@@ -785,13 +785,13 @@ H21-007 | Compatibility requirements. | Host tested
 H21-008 | Capability declarations. | Host tested
 H21-009 | Permission model. | Host tested
 H21-010 | Extension validation. | Host tested
-H21-011 | Extension installation. | Host tested
-H21-012 | Enable and disable. | Host tested
-H21-013 | Uninstallation. | Host tested
+H21-011 | Extension installation. | Device verified
+H21-012 | Enable and disable. | Device verified
+H21-013 | Uninstallation. | Device verified
 H21-014 | Local extension management. | Host tested
 H21-015 | Extension settings. | Not started
 H21-016 | Extension error isolation. | Not started
-H21-017 | Extension recovery. | Implemented
+H21-017 | Extension recovery. | Device verified
 H21-018 | Developer diagnostics. | Host tested
 H21-019 | Extension documentation. | Host tested
 H21-020 | Example extensions. | Host tested
@@ -807,7 +807,7 @@ H21-029 | Control Center tiles. | Host tested
 H21-030 | Search providers. | Not started
 H21-031 | Space presets. | Host tested
 H21-032 | Ambient presets. | Host tested
-H21-033 | Routine actions. | Not started
+H21-033 | Routine actions. | In development
 H21-034 | Routine conditions. | Not started
 H21-035 | Supported integration adapters. | Not started
 H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Host tested
@@ -823,8 +823,8 @@ H21-045 | Screenshots. | Not started
 H21-046 | Compatibility indicators. | Implemented
 H21-047 | Permissions. | Implemented
 H21-048 | Version information. | Implemented
-H21-049 | Enable/disable controls. | Implemented
-H21-050 | Manual updates. | Implemented
+H21-049 | Enable/disable controls. | Device verified
+H21-050 | Manual updates. | Device verified
 H21-051 | Error messages. | Implemented
 H21-052 | Provide a complete developer guide and working sample extensions. | Host tested
 
@@ -1221,3 +1221,11 @@ H11-002, H14 · folder and Ambient specialists with coordinator
 One level of nested launcher folders and opt-in local wallpaper slideshow. Parent deletion leaves child folders at top level. Only active Spaces of the same profile can contribute photos.
 
 742 Java checks including 23 folder hierarchy assertions, integrations and 14 Node tests passed. English and Hebrew lab folders inspected, Hebrew slideshow changed photos at 15 seconds. Adjusted clipping and animated Back. Signed APK installed over 37, matching certificate and pulled digest, Home and fallback verified. Folder depth is intentionally limited. Verify ongoing focus across folder and editor transitions.
+
+## Build 39 · 5496fba
+
+H8-035–038, H15-052, H21-011–013/017/033/049–050. The routine adapter currently covers wallpaper and Ambient steps only.
+
+Routine windows now have schedule previews. Manual app opens require confirmation and a focused Home. Shortcut actions keep the other pins and stop at capacity. The Evening Scene extension opens a disabled draft. Optional Home Assistant reads one sensor on demand.
+
+826 Java checks, integration fixtures, 14 Node tests and offline SDK checks passed. Production APK matched the original signing certificate and the installed bytes, retained the original installation time and resolved as Home. The isolated lab initially raced app discovery. After waiting for a visible app, English and Hebrew trials passed template activation, review, D-pad save, disabled persistence, shortcut prioritization and removal. Hebrew sensor menu inspected. Actual confirmed external launch, live TLS sensor access and real phone testing remain open.

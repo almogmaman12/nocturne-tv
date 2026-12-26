@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 7 · build 39 · 5496fba
+
+Routine windows now have schedule previews. Manual app opens require confirmation and a focused Home. Shortcut actions keep the other pins and stop at capacity. The Evening Scene extension opens a disabled draft. Optional Home Assistant reads one sensor on demand. APK SHA-256 12564E5D7DCF939D71D54DE41842554F490445E9E6888285DABB3D4AB566EC78.
+
 ## Horizon developer preview 6 · build 38 · 0230951
 
 One level of nested launcher folders and opt-in local wallpaper slideshow. Parent deletion leaves child folders at top level. Only active Spaces of the same profile can contribute photos. APK SHA-256 92E95B746B8144718D5F41AAC9F261ED1BC8EAA42C747838F0CEDCEF65385A10.
