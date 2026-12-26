@@ -538,9 +538,9 @@ H14-020 | Ambient mode must not turn off the television or change system power b
 
 ID | Requirement | Implementation
 ---|---|---
-H15-001 | Complete the Phone Companion and connected ecosystem. | Not started
+H15-001 | Complete the Phone Companion and connected ecosystem. | In development
 H15-002 | The companion must communicate directly with the TV over the local network without requiring a continuously running PC or paid cloud service. | Implemented
-H15-003 | Improve the existing companion rather than starting over unnecessarily. | Not started
+H15-003 | Improve the existing companion rather than starting over unnecessarily. | Implemented
 H15-004 | Implement: | Not started
 H15-005 | Secure QR pairing. | Implemented
 H15-006 | Explicit TV approval. | Implemented
@@ -564,7 +564,7 @@ H15-023 | Remote navigation. | Implemented
 H15-024 | D-pad controls. | Implemented
 H15-025 | Gestures. | Implemented
 H15-026 | Launcher search. | Implemented
-H15-027 | Application launching. | Not started
+H15-027 | Application launching. | Host tested
 H15-028 | Home editing. | Implemented
 H15-029 | Widget dragging. | Implemented
 H15-030 | Widget resizing. | Implemented
@@ -576,15 +576,15 @@ H15-035 | Wallpaper uploads. | Implemented
 H15-036 | Theme editing. | Implemented
 H15-037 | Space management. | Implemented
 H15-038 | Profile management. | Implemented
-H15-039 | Routine management. | Not started
+H15-039 | Routine management. | Host tested
 H15-040 | Control Center editing. | Implemented
 H15-041 | Music controls. | Implemented
 H15-042 | Backup and restore. | Not started
 H15-043 | Live launcher preview. | Implemented
 H15-044 | Device diagnostics. | Not started
-H15-045 | Do not bypass Android security restrictions to control other applications. | Not started
-H15-046 | Clearly distinguish launcher-only remote control from system-wide capabilities. | Not started
-H15-047 | Do not weaken authentication or TLS security simply to make pairing easier. | Not started
+H15-045 | Do not bypass Android security restrictions to control other applications. | Host tested
+H15-046 | Clearly distinguish launcher-only remote control from system-wide capabilities. | Implemented
+H15-047 | Do not weaken authentication or TLS security simply to make pairing easier. | Implemented
 H15-048 | If physical phone interaction is required, complete everything else first and provide a concise verification checklist. | Not started
 H15-049 | Home server integrations | Not started
 H15-050 | Add optional integrations for: | Not started
@@ -661,11 +661,11 @@ H17-022 | Respect Android permissions and user privacy. | Not started
 
 ID | Requirement | Implementation
 ---|---|---
-H18-001 | Build an exceptional music experience. | Not started
+H18-001 | Build an exceptional music experience. | In development
 H18-002 | My related projects: | Not started
 H18-003 | Inspect these repositories to understand their playback, lyrics, synchronization, animation, and visual capabilities. | Investigating
 H18-004 | Implement: | Not started
-H18-005 | Expanded system-wide Now Playing. | Not started
+H18-005 | Expanded system-wide Now Playing. | Implemented
 H18-006 | Full-screen music player. | Implemented
 H18-007 | Compact music player. | Implemented
 H18-008 | Home music widget. | Implemented
@@ -683,25 +683,25 @@ H18-019 | Music-focused Ambient mode. | Implemented
 H18-020 | Music Space. | Implemented
 H18-021 | Phone Companion playback controls. | Implemented
 H18-022 | Dynamic music indicators. | Implemented
-H18-023 | Graceful handling of missing metadata. | Not started
-H18-024 | Correct behavior during track changes. | Not started
-H18-025 | Spotv integration | Not started
+H18-023 | Graceful handling of missing metadata. | Host tested
+H18-024 | Correct behavior during track changes. | Implemented
+H18-025 | Spotv integration | Blocked
 H18-026 | Investigate and design a real optional integration with Spotv. | Investigating
 H18-027 | Do not assume that its existing launcher activity provides a lyrics API. | Not started
 H18-028 | If an integration interface is required, design a documented, versioned, permission-aware contract for: | Investigating
-H18-029 | Current track identity. | Not started
-H18-030 | Playback position. | Investigating
-H18-031 | Playback state. | Investigating
-H18-032 | Lyrics availability. | Investigating
-H18-033 | Line timing. | Investigating
-H18-034 | Word timing. | Investigating
-H18-035 | Letter timing where genuine data exists. | Investigating
+H18-029 | Current track identity. | Host tested
+H18-030 | Playback position. | Host tested
+H18-031 | Playback state. | Host tested
+H18-032 | Lyrics availability. | Host tested
+H18-033 | Line timing. | Host tested
+H18-034 | Word timing. | Host tested
+H18-035 | Letter timing where genuine data exists. | Host tested
 H18-036 | Reuse existing lyrics logic where technically appropriate and permitted. | Not started
-H18-037 | Do not fabricate synchronization timestamps. | Not started
-H18-038 | Do not modify my other repositories without separate permission. If changes are necessary there, prepare the required interface specification and integration instructions while implementing the Nocturne side. | Not started
-H18-039 | Add an optional beautiful full-screen lyrics experience inspired by the quality of my existing music projects. | Not started
-H18-040 | Ensure that all media features respect Android media-session capabilities. | Not started
-H18-041 | Do not represent unsupported Spotify operations as functional. | Not started
+H18-037 | Do not fabricate synchronization timestamps. | Host tested
+H18-038 | Do not modify my other repositories without separate permission. If changes are necessary there, prepare the required interface specification and integration instructions while implementing the Nocturne side. | Implemented
+H18-039 | Add an optional beautiful full-screen lyrics experience inspired by the quality of my existing music projects. | Implemented
+H18-040 | Ensure that all media features respect Android media-session capabilities. | Implemented
+H18-041 | Do not represent unsupported Spotify operations as functional. | Implemented
 
 ## 19. Profiles, privacy, and accessibility
 
@@ -1253,3 +1253,11 @@ H15-034, H16-003–007/017–018/021. No changes to the owner’s artwork or act
 Companion can replace one visible app banner after preview and confirmation. The TV checks the current Space and artwork revision, re-encodes the image and atomically replaces the selected banner. Control Center offers ordered launcher and system tiles, three styles and a compatibility path for legacy tile lists.
 
 1,258 Java checks, 19 Node tests, integrations and offline SDK passed. APK signature matched the existing app. The isolated TV lab verified real JPEG decoding, replacement, rejection of stale or invalid inputs and reload without changing foreground focus. Production installation deferred during active playback on Build 41. Physical Companion and Control Center review pending.
+
+## Build 43 · c960a11
+
+H15-027/039/045–047, H16-003–007, H18-013/017/023–041. Timed lyrics support is conditional on the provider in SPOTV-CONTRACT.md.
+
+The Companion manages disabled routine drafts and can ask the TV to open visible apps. TV confirmation is required. Players identify inactive, stopped and failed sessions and suppress stale progress.
+
+1,332 Java checks, 29 Node tests, integration and SDK fixtures passed. Both APKs verified. The original signer and installed SHA-256 matched after an in-place 41 to 43 update. First install time, Home and Projectivy were retained. On the Hebrew Home screen, Android reported NONE and the widget changed to לא פעיל without the old progress bar. Build 42 Control Center in Hebrew and tile picker in English also passed on the TV lab. The csr_builder and csr_reviewer covered routine drafts and app launch behavior. Physical pairing, live launch approval, real transport and a timed Spotv source remain unverified.

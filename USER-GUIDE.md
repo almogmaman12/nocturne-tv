@@ -38,3 +38,11 @@ Quick controls → Extensions offers six examples. Review the capability and req
 ## Search shortcuts
 
 Type part of a name or category in Quick controls → Command palette (בקרה מהירה ← לוח פקודות). Words can appear in either order. Settings appear when you type or pin one. Opening a setting focuses its row. Opening a routine offers actions. A widget enters a Home draft where you can add it or change its options before saving. Close the phone session first to edit widgets on TV.
+
+## Companion editing and launch requests
+
+On the TV open Phone companion, scan the local QR code and compare the numbers before approving. Use **Apps** to preview a new app banner, then save it to the current Space. An old draft cannot overwrite a newer banner. Use **Remote → Open an app** while Home is visible. Confirm on the phone and then choose Open with the TV remote within 30 seconds. Cancel leaves the session available. Opening the app ends this session and discards unsaved edits. Save work first.
+
+In **Routines**, create a disabled manual or scheduled rule, review the days, local time, conditions and action order, and save. Set up app events and app-opening rules on TV. Enabling and executing a rule require the TV. Disable before editing or deleting a rule. Routine changes are saved separately from Home edits.
+
+במסך הבית פתחו את חיבור הטלפון, סרקו את הקוד והשוו את הספרות לפני האישור. לשינוי תמונה בחרו אפליקציה ואשרו שמירה במרחב הנוכחי. לפתיחת אפליקציה מהטלפון אשרו את הבקשה בשלט הטלוויזיה בתוך 30 שניות. הפתיחה מסיימת את החיבור. שמרו תחילה שינויים חשובים. שגרה חדשה נשמרת מושבתת. יש להפעיל אותה בטלוויזיה.

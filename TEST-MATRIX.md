@@ -67,3 +67,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 42 · 0a3b292
 
 1,258 Java checks, 19 Node tests, integrations and offline SDK passed. APK signature matched the existing app. The isolated TV lab verified real JPEG decoding, replacement, rejection of stale or invalid inputs and reload without changing foreground focus. Production installation deferred during active playback on Build 41. Physical Companion and Control Center review pending.
+
+## Build 43 · c960a11
+
+1,332 Java checks, 29 Node tests, integration and SDK fixtures passed. Both APKs verified. The original signer and installed SHA-256 matched after an in-place 41 to 43 update. First install time, Home and Projectivy were retained. On the Hebrew Home screen, Android reported NONE and the widget changed to לא פעיל without the old progress bar. Build 42 Control Center in Hebrew and tile picker in English also passed on the TV lab. The csr_builder and csr_reviewer covered routine drafts and app launch behavior. Physical pairing, live launch approval, real transport and a timed Spotv source remain unverified.

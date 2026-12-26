@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 11 · build 43 · c960a11
+
+The Companion manages disabled routine drafts and can ask the TV to open visible apps. TV confirmation is required. Players identify inactive, stopped and failed sessions and suppress stale progress. APK SHA-256 BDF344EEEA6187351F4F6FB2748AFB3E68BBD838D59ACD261C6BFBD52A433591.
+
 ## Horizon developer preview 10 · build 42 · 0a3b292
 
 Companion can replace one visible app banner after preview and confirmation. The TV checks the current Space and artwork revision, re-encodes the image and atomically replaces the selected banner. Control Center offers ordered launcher and system tiles, three styles and a compatibility path for legacy tile lists. APK SHA-256 5208BB3D94F4E5205B4712AEDCCA6A496B27FB8F0E15CC38D3A665A04CE3DACA.
