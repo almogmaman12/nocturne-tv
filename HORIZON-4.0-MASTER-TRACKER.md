@@ -270,7 +270,7 @@ H8-005 | Local usage-pattern analysis. | Implemented
 H8-006 | Frequently used application recommendations. | Implemented
 H8-007 | Intelligent folder suggestions. | Implemented
 H8-008 | Automatic application categorization. | Implemented
-H8-009 | Smart folders. | Not started
+H8-009 | Smart folders. | Host tested
 H8-010 | Widget recommendations. | Not started
 H8-011 | Contextual Control Center shortcuts. | Not started
 H8-012 | Personalized Home greetings. | Implemented
@@ -410,24 +410,24 @@ ID | Requirement | Implementation
 ---|---|---
 H11-001 | Implement: | Not started
 H11-002 | Nested folders. | Device verified
-H11-003 | Smart folders. | Not started
+H11-003 | Smart folders. | Host tested
 H11-004 | Custom folder icons. | Implemented
 H11-005 | Folder cover images. | Implemented
 H11-006 | Folder colors. | Implemented
-H11-007 | Folder appearance presets. | Not started
+H11-007 | Folder appearance presets. | Host tested
 H11-008 | Application aliases. | Implemented
 H11-009 | Custom banners. | Implemented
 H11-010 | Application hiding. | Implemented
-H11-011 | Application sorting. | Not started
-H11-012 | Recently installed applications. | Not started
+H11-011 | Application sorting. | Host tested
+H11-012 | Recently installed applications. | Host tested
 H11-013 | Frequently used applications. | Implemented
-H11-014 | Folder pinning. | Not started
-H11-015 | Dock folder customization. | Not started
+H11-014 | Folder pinning. | Host tested
+H11-015 | Dock folder customization. | Implemented
 H11-016 | Application usage statistics where permitted. | Implemented
 H11-017 | Improved automatic grouping. | Implemented
 H11-018 | Preview and approval of bulk organization changes. | Implemented
-H11-019 | Reliable undo. | Not started
-H11-020 | Automatic organization must never silently destroy manual organization. | Not started
+H11-019 | Reliable undo. | Host tested
+H11-020 | Automatic organization must never silently destroy manual organization. | Host tested
 
 ## 12. Complete Wallpaper Studio
 
@@ -1269,3 +1269,11 @@ H16-019–020, H19-010–015 and H19-020–025. Removal is reversible and retain
 Profiles now support a private Home, a separate guest app grid, optional local PINs, and reversible removal from the picker. Privacy and Guest are optional Control Center tiles. Files and reserved slots survive removal.
 
 1,486 Java checks and 29 Node tests passed, along with integration, SDK, both signed builds and whitespace checks. The isolated TV lab passed temporary PIN creation, wrong and right PIN checks, phone exclusion and removal. Direct Activity dispatch failed to move focus. Sending a real arrow through the focused test window passed in the Hebrew guest grid and English private view, with profile and layout unchanged. The csr_builder and csr_reviewer covered the verifier and lifecycle. The in-place update retained Home, original install time and Projectivy. The installed binary matched the signed build. Full numeric keypad navigation remains unverified. No PIN was created on the owner profile.
+
+## Build 45 · 7012dce
+
+H8-009, H11-003/007/011–012/014–015/019–020. Folder pins within the library are independent of the saved dock order.
+
+Add smart folders with preview, manual-first membership, reversible sorting, recent installations, library pins and folder appearance choices. Local profile backups include the new settings.
+
+1,555 Java checks, 29 Node tests, integration and SDK fixtures, signed production and lab builds passed. The csr_builder covered smart membership and 65 new fixtures. Hebrew smart-folder options and English library sorting opened on the TV lab with settings and saved layout unchanged. Production 44 stays on the TV until the next combined update. Rule application and sorting are host tested.

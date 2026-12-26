@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 13 · build 45 · 7012dce
+
+Add smart folders with preview, manual-first membership, reversible sorting, recent installations, library pins and folder appearance choices. Local profile backups include the new settings. APK SHA-256 3438F96FDECFB448913502DB1F63AA60577A190DDEFF121FBD678FF9A60352D2.
+
 ## Horizon developer preview 12 · build 44 · 57dbe33
 
 Profiles now support a private Home, a separate guest app grid, optional local PINs, and reversible removal from the picker. Privacy and Guest are optional Control Center tiles. Files and reserved slots survive removal. APK SHA-256 21D96A10858E3E7B91E0706B90BBD82B048F1D28394F15FBA9CF055172252493.

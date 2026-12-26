@@ -75,3 +75,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 44 · 57dbe33
 
 1,486 Java checks and 29 Node tests passed, along with integration, SDK, both signed builds and whitespace checks. The isolated TV lab passed temporary PIN creation, wrong and right PIN checks, phone exclusion and removal. Direct Activity dispatch failed to move focus. Sending a real arrow through the focused test window passed in the Hebrew guest grid and English private view, with profile and layout unchanged. The csr_builder and csr_reviewer covered the verifier and lifecycle. The in-place update retained Home, original install time and Projectivy. The installed binary matched the signed build. Full numeric keypad navigation remains unverified. No PIN was created on the owner profile.
+
+## Build 45 · 7012dce
+
+1,555 Java checks, 29 Node tests, integration and SDK fixtures, signed production and lab builds passed. The csr_builder covered smart membership and 65 new fixtures. Hebrew smart-folder options and English library sorting opened on the TV lab with settings and saved layout unchanged. Production 44 stays on the TV until the next combined update. Rule application and sorting are host tested.

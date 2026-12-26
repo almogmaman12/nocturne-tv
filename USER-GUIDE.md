@@ -57,3 +57,9 @@ From Profiles choose **Privacy and guests**. Add Privacy mode or Guest mode to y
 * **Remove another profile from the picker** is reversible. The profile must be inactive and cannot be Home. The TV retains the files and slot. Use **Restore a removed profile** to show it again. A protected profile needs its PIN for removal or restoration.
 
 בפרופילים בחרו **פרטיות ואורחים**. מצב פרטיות מסתיר את הבית. מצב אורח מציג אפליקציות ללא תיעוד הפעלות במשגר. חשבונות Android והאפליקציות נשארים משותפים. הקוד המקומי מגן רק על פרופיל המשגר. הקלידו 4 עד 8 ספרות פעמיים ושמרו את הקוד בנפרד. אין איפוס לקוד שנשכח. הסרה מרשימת הבחירה שומרת את הקבצים לשחזור.
+
+## Smart folders and sorting
+
+Open a folder, choose Edit folder and select **Smart folder**. Review extra matches before applying. Your manual picks stay first. Favorite apps, recent launches, installations in the last 30 days and Android app categories update as the library changes. Frequent apps require local suggestions. Hold Select on a match to keep it as a manual pick. Choose Manual only to stop matching without changing your picks.
+
+Use **Folder appearance** for a mosaic, first-app poster or initial. Automatic uses an imported cover if available. Pin to top moves a folder earlier in its current list. Add to dock opens Home editing, where you can position the folder and save or cancel. Under All apps, Sort apps changes the library only. My order restores the manual app order. Hidden apps stay out of smart results.
