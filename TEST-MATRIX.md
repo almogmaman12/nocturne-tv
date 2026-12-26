@@ -71,3 +71,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 43 · c960a11
 
 1,332 Java checks, 29 Node tests, integration and SDK fixtures passed. Both APKs verified. The original signer and installed SHA-256 matched after an in-place 41 to 43 update. First install time, Home and Projectivy were retained. On the Hebrew Home screen, Android reported NONE and the widget changed to לא פעיל without the old progress bar. Build 42 Control Center in Hebrew and tile picker in English also passed on the TV lab. The csr_builder and csr_reviewer covered routine drafts and app launch behavior. Physical pairing, live launch approval, real transport and a timed Spotv source remain unverified.
+
+## Build 44 · 57dbe33
+
+1,486 Java checks and 29 Node tests passed, along with integration, SDK, both signed builds and whitespace checks. The isolated TV lab passed temporary PIN creation, wrong and right PIN checks, phone exclusion and removal. Direct Activity dispatch failed to move focus. Sending a real arrow through the focused test window passed in the Hebrew guest grid and English private view, with profile and layout unchanged. The csr_builder and csr_reviewer covered the verifier and lifecycle. The in-place update retained Home, original install time and Projectivy. The installed binary matched the signed build. Full numeric keypad navigation remains unverified. No PIN was created on the owner profile.

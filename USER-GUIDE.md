@@ -46,3 +46,14 @@ On the TV open Phone companion, scan the local QR code and compare the numbers b
 In **Routines**, create a disabled manual or scheduled rule, review the days, local time, conditions and action order, and save. Set up app events and app-opening rules on TV. Enabling and executing a rule require the TV. Disable before editing or deleting a rule. Routine changes are saved separately from Home edits.
 
 במסך הבית פתחו את חיבור הטלפון, סרקו את הקוד והשוו את הספרות לפני האישור. לשינוי תמונה בחרו אפליקציה ואשרו שמירה במרחב הנוכחי. לפתיחת אפליקציה מהטלפון אשרו את הבקשה בשלט הטלוויזיה בתוך 30 שניות. הפתיחה מסיימת את החיבור. שמרו תחילה שינויים חשובים. שגרה חדשה נשמרת מושבתת. יש להפעיל אותה בטלוויזיה.
+
+## Privacy, guests and local PINs
+
+From Profiles choose **Privacy and guests**. Add Privacy mode or Guest mode to your Control Center if you use them often. Disconnect the phone before switching.
+
+* **Privacy mode** covers Home, widgets and notifications. Use Return to profile or choose another profile. With no PIN, anyone using the remote can return.
+* **Guest mode** shows installed apps by their Android names. Nocturne skips launch history, suggestions and routines. Android accounts, app data, and Android’s own controls stay shared. Guests can see launchable apps, including apps hidden on a personal Home. Choose End guest mode to leave.
+* **Set a local profile PIN** uses the TV keypad. Enter four to eight digits twice. Keep a separate record. There is no forgotten PIN recovery. The PIN applies after changing profiles, activating the curtain or restarting the launcher process. Returning from another app normally keeps your active profile open. To remove a PIN, enter it again in this menu. Neither the PIN nor its verifier is exported.
+* **Remove another profile from the picker** is reversible. The profile must be inactive and cannot be Home. The TV retains the files and slot. Use **Restore a removed profile** to show it again. A protected profile needs its PIN for removal or restoration.
+
+בפרופילים בחרו **פרטיות ואורחים**. מצב פרטיות מסתיר את הבית. מצב אורח מציג אפליקציות ללא תיעוד הפעלות במשגר. חשבונות Android והאפליקציות נשארים משותפים. הקוד המקומי מגן רק על פרופיל המשגר. הקלידו 4 עד 8 ספרות פעמיים ושמרו את הקוד בנפרד. אין איפוס לקוד שנשכח. הסרה מרשימת הבחירה שומרת את הקבצים לשחזור.

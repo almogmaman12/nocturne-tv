@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 12 · build 44 · 57dbe33
+
+Profiles now support a private Home, a separate guest app grid, optional local PINs, and reversible removal from the picker. Privacy and Guest are optional Control Center tiles. Files and reserved slots survive removal. APK SHA-256 21D96A10858E3E7B91E0706B90BBD82B048F1D28394F15FBA9CF055172252493.
+
 ## Horizon developer preview 11 · build 43 · c960a11
 
 The Companion manages disabled routine drafts and can ask the TV to open visible apps. TV confirmation is required. Players identify inactive, stopped and failed sessions and suppress stale progress. APK SHA-256 BDF344EEEA6187351F4F6FB2748AFB3E68BBD838D59ACD261C6BFBD52A433591.

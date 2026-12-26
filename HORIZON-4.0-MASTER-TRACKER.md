@@ -620,8 +620,8 @@ H16-015 | Routine shortcuts. | Implemented
 H16-016 | Phone Companion access. | Implemented
 H16-017 | Home Assistant shortcuts. | Host tested
 H16-018 | Server status. | Host tested
-H16-019 | Privacy mode. | Not started
-H16-020 | Guest mode. | Not started
+H16-019 | Privacy mode. | Host tested
+H16-020 | Guest mode. | Host tested
 H16-021 | Configurable appearance. | Host tested
 H16-022 | Only expose real system controls supported by Android and the device. | Implemented
 H16-023 | Unsupported controls should be clearly explained or omitted. | Implemented
@@ -718,20 +718,20 @@ H19-006 | Independent themes. | Host tested
 H19-007 | Independent application organization. | Host tested
 H19-008 | Profile-specific integrations where practical. | In development
 H19-009 | Profile switching. | Device verified
-H19-010 | Guest mode. | Not started
-H19-011 | Privacy mode. | Not started
-H19-012 | Optional local profile PIN protection. | Not started
+H19-010 | Guest mode. | Device verified
+H19-011 | Privacy mode. | Device verified
+H19-012 | Optional local profile PIN protection. | Implemented
 H19-013 | Profile export and import. | Host tested
-H19-014 | Safe profile deletion. | Not started
-H19-015 | A launcher-level PIN must not be described as system-level Android security. | Not started
+H19-014 | Safe profile deletion. | Host tested
+H19-015 | A launcher-level PIN must not be described as system-level Android security. | Implemented
 H19-016 | Accessibility: | Not started
 H19-017 | Large text. | Implemented
 H19-018 | High contrast. | Implemented
 H19-019 | Reduced motion. | Host tested
-H19-020 | Clear focus indicators. | Not started
-H19-021 | Remote-only navigation. | Not started
+H19-020 | Clear focus indicators. | Implemented
+H19-021 | Remote-only navigation. | Implemented
 H19-022 | Consistent Back behavior. | Not started
-H19-023 | Accessible labels. | Not started
+H19-023 | Accessible labels. | Implemented
 H19-024 | Hebrew and English. | In development
 H19-025 | Complete RTL and LTR verification. | In development
 H19-026 | Readability from normal television viewing distance. | Not started
@@ -1261,3 +1261,11 @@ H15-027/039/045–047, H16-003–007, H18-013/017/023–041. Timed lyrics suppor
 The Companion manages disabled routine drafts and can ask the TV to open visible apps. TV confirmation is required. Players identify inactive, stopped and failed sessions and suppress stale progress.
 
 1,332 Java checks, 29 Node tests, integration and SDK fixtures passed. Both APKs verified. The original signer and installed SHA-256 matched after an in-place 41 to 43 update. First install time, Home and Projectivy were retained. On the Hebrew Home screen, Android reported NONE and the widget changed to לא פעיל without the old progress bar. Build 42 Control Center in Hebrew and tile picker in English also passed on the TV lab. The csr_builder and csr_reviewer covered routine drafts and app launch behavior. Physical pairing, live launch approval, real transport and a timed Spotv source remain unverified.
+
+## Build 44 · 57dbe33
+
+H16-019–020, H19-010–015 and H19-020–025. Removal is reversible and retains the slot. This is launcher privacy only. Guest mode does not restrict Android accounts or apps.
+
+Profiles now support a private Home, a separate guest app grid, optional local PINs, and reversible removal from the picker. Privacy and Guest are optional Control Center tiles. Files and reserved slots survive removal.
+
+1,486 Java checks and 29 Node tests passed, along with integration, SDK, both signed builds and whitespace checks. The isolated TV lab passed temporary PIN creation, wrong and right PIN checks, phone exclusion and removal. Direct Activity dispatch failed to move focus. Sending a real arrow through the focused test window passed in the Hebrew guest grid and English private view, with profile and layout unchanged. The csr_builder and csr_reviewer covered the verifier and lifecycle. The in-place update retained Home, original install time and Projectivy. The installed binary matched the signed build. Full numeric keypad navigation remains unverified. No PIN was created on the owner profile.

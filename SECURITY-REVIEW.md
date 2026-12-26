@@ -26,3 +26,9 @@ Independent review identified six risks in Build 40 development. The implementat
 App artwork is restricted to known, visible installed targets and the current Space. JPEG input is size checked and re-encoded at a maximum dimension of 640 pixels. A scoped revision prevents stale saves. Requests to open an app require a local TV decision with Cancel focused and a 30-second limit. While the prompt is visible, PhoneLink blocks remote input and mutations. An approved app launch ends the foreground session. The browser treats a lost session as disconnected and makes no claim that a target opened.
 
 Routine updates require a current profile and revision. Reviewed drafts always save disabled. The browser can disable an existing rule or delete a disabled rule with confirmation. Execution, enabling, app launches inside routines and app-return triggers remain on TV. Host tests cover stale input, unsupported actions, invalid conditions, approvals in the browser and connection loss. The physical phone workflow remains unverified.
+
+## Profile gate in build 44
+
+An optional launcher PIN uses a per-profile random salt and a versioned PBKDF2-HMAC-SHA256 verifier in separate private preferences. Failed attempts trigger a persisted delay. The numeric keypad uses a secure window. PIN derivation runs on a worker. Successful entry requires an uninterrupted foreground transition. Profile files, histories, integrations and the Home view stay outside locked and guest startup. The phone cannot switch to a protected or covered profile.
+
+This is a local launcher privacy feature. It does not protect Android accounts or applications. Guest mode lists launchable Android apps by their original labels. Neither guest access nor the profile PIN offers parental restrictions. A profile stays unlocked while using other apps unless locked or switched. Keep the PIN safe. Removal requires the current PIN. The recovery archives exclude access records.
