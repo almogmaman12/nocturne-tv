@@ -32,7 +32,7 @@ public final class ExtensionFixtures {
         JSONObject sample = file("launcher-search.horizon.json");
         ExtensionRegistry.Package provider = ExtensionRegistry.parse(sample.toString());
         rejects(new JSONObject(sample.toString()).put("minLauncherBuild", 40).toString());
-        rejects(new JSONObject(sample.toString()).put("minLauncherBuild", 42).toString());
+        rejects(new JSONObject(sample.toString()).put("minLauncherBuild", ExtensionRegistry.ADAPTER_BUILD+1).toString());
         rejects(new JSONObject(sample.toString()).put("capability", "integrations.review").toString());
         for (Object destination : new Object[]{"https://server", "../gallery", "open-app", "serverStatus", true}) {
             JSONObject bad = new JSONObject(sample.toString());

@@ -62,6 +62,20 @@ public final class DeviceLab extends Instrumentation {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if (screen.equals("controls") || screen.equals("controlpicker")) {
+            java.lang.reflect.Method method=MainActivity.class.getDeclaredMethod(
+                    screen.equals("controls") ? "showControlCenter" : "editControlTiles");
+            method.setAccessible(true);
+            runOnMainSync(() -> {
+                try { method.invoke(activity); } catch (Exception failed) { throw new AssertionError(failed); }
+            });
+            waitForIdleSync();
+            android.os.SystemClock.sleep(6500);
+            check(sourceLayout.equals(new HomeLayouts(c).activeName()),"panel preserves layout");
+            check(sourceSettings.equals(new Profile(c).json()),"panel preserves settings");
+            runOnMainSync(activity::finish);
+            return;
+        }
         if (Arrays.asList("catalog","actions","tiles","tileopen").contains(screen)) {
             java.lang.reflect.Method edit=MainActivity.class.getDeclaredMethod("beginHomeEdit");
             java.lang.reflect.Method gallery=MainActivity.class.getDeclaredMethod("choosePersonalWidgets",String.class);
@@ -202,6 +216,36 @@ public final class DeviceLab extends Instrumentation {
             Context c = getTargetContext();
             check("com.almog.nocturnetv.lab".equals(c.getPackageName()),"test package only");
             check("en".equals(language) || "he".equals(language),"language");
+            if ("banner".equals(screen)) {
+                String id="lab.disposable.banner";
+                String initial=PhoneAppArtwork.revision(c,id);
+                java.io.File temp=java.io.File.createTempFile("art-trial-",".jpg",c.getFilesDir());
+                try {
+                    writePhoto(c,temp,R.drawable.lucent_porcelain);
+                    byte[] data=java.nio.file.Files.readAllBytes(temp.toPath());
+                    byte[] before=PhoneAppArtwork.prepare(android.util.Base64.encodeToString(data,android.util.Base64.NO_WRAP));
+                    writePhoto(c,temp,R.drawable.lucent_tideline);
+                    byte[] next=PhoneAppArtwork.prepare(android.util.Base64.encodeToString(
+                            java.nio.file.Files.readAllBytes(temp.toPath()),android.util.Base64.NO_WRAP));
+                    check(!Arrays.equals(before,next),"distinct app banners");
+                    PhoneAppArtwork.save(c,id,initial,before);
+                    String revision=PhoneAppArtwork.revision(c,id);
+                    PhoneAppArtwork.save(c,id,revision,next);
+                    try {
+                        PhoneAppArtwork.save(c,id,revision,before);
+                        throw new AssertionError("stale banner accepted");
+                    } catch (java.io.IOException correct) { check(true,"blocked stale banner"); }
+                    check(Arrays.equals(next,java.nio.file.Files.readAllBytes(LocalArtwork.appArtwork(c,id).toPath())),"newer banner intact");
+                    try {
+                        PhoneAppArtwork.prepare("dGVzdA==");
+                        throw new AssertionError("non-image accepted");
+                    } catch (java.io.IOException correct) { check(true,"blocked invalid payload"); }
+                    check(LocalArtwork.customApp(c,id)!=null,"visible JPEG");
+                } finally { temp.delete(); }
+                report.putString("stream","PASS isolated JPEG decode, replace, stale rejection and reload");
+                finish(-1,report);
+                return;
+            }
             if ("artwork".equals(screen)) {
                 check(!LocalProfiles.suffix(c).isEmpty(),"lab trial required");
                 ArtworkRecovery photos=new ArtworkRecovery(c);
@@ -221,7 +265,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

@@ -20,7 +20,7 @@ import org.json.JSONTokener;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    private static final int ADAPTER_BUILD = 41;
+    static final int ADAPTER_BUILD = 42;
     private static final int MAX_ALIASES = 12;
     private static final Pattern ALIAS_PHRASE = Pattern.compile(
             "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}\\p{Zs}\\p{Pd}'’׳״]*");

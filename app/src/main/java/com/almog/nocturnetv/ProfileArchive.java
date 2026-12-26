@@ -27,7 +27,7 @@ final class ProfileArchive {
             "lucentIslandPrivacy", "dynamicArtwork", "focus", "performance", "hero", "status", "lucentAgenda",
             "lucentSuggestions", "smartDock", "lucentMedia", "eclipseMedia", "module.network",
             "module.performance", "module.ambient", "lucentAutoFolder", "favoritesInitialized",
-            "tileOrderCustom", "shortcutsConfigured", "ambientPhotosAllSpaces"};
+            "tileOrderCustom", "controlCatalog", "shortcutsConfigured", "ambientPhotosAllSpaces"};
     private static final String[][] OPTIONS = {
             {"lucentDockWidth", "full", "compact", "frameless", "square", "adaptive"},
             {"lucentAmbientStyle", "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos"},
@@ -42,8 +42,7 @@ final class ProfileArchive {
             "lucentFolderExclusions", AppFolders.KNOWN};
     private static final List<String> ROWS = Arrays.asList("favorites", "apps", "resume", "next", "movies",
             "shows", "recent", "module:network", "module:performance", "module:ambient");
-    private static final List<String> TILES = Arrays.asList("wifi", "bluetooth", "display", "audio",
-            "network", "android", "installed", "dream", "ambient");
+    private static final List<String> TILES = ControlTiles.ALL;
 
     private ProfileArchive() {}
 
@@ -458,6 +457,7 @@ final class ProfileArchive {
         if (Arrays.asList(FLAGS).contains(key)) return value instanceof Boolean;
         if (!(value instanceof String)) return false;
         String text = (String) value;
+        if ("controlStyle".equals(key)) return ControlTiles.STYLES.contains(text);
         if ("wallpaper".equals(key)) return builtinWallpaper(text);
         if ("dimmingLevel".equals(key))
             return text.matches("[0-9]{2,3}") && Integer.parseInt(text) >= 45 && Integer.parseInt(text) <= 190;

@@ -36,7 +36,13 @@ final class LocalArtwork {
     }
 
     private static Bitmap importImage(Context context, Uri uri, File target, int limit) throws IOException {
-        Bitmap image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.getContentResolver(), uri),
+        Bitmap image = decodeImage(context, uri, limit);
+        writeImage(image, target);
+        return image;
+    }
+
+    private static Bitmap decodeImage(Context context, Uri uri, int limit) throws IOException {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.getContentResolver(), uri),
                 (decoder, info, source) -> {
                     int width = info.getSize().getWidth();
                     int height = info.getSize().getHeight();
@@ -47,6 +53,9 @@ final class LocalArtwork {
                     decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                     decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
                 });
+    }
+
+    private static void writeImage(Bitmap image, File target) throws IOException {
         AtomicFile file = new AtomicFile(target);
         FileOutputStream output = file.startWrite();
         try {
@@ -56,7 +65,6 @@ final class LocalArtwork {
             file.failWrite(output);
             throw failure;
         }
-        return image;
     }
 
     static File appDirectory(Context context, String suffix) {
@@ -89,12 +97,19 @@ final class LocalArtwork {
 
     static void importApp(Context context, String id, Uri uri) throws IOException {
         File destination = appArtwork(context, id);
-        File parent = destination.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create artwork folder");
-        importImage(context, uri, destination, 640);
+        Bitmap image = decodeImage(context, uri, 640);
+        try {
+            synchronized (LocalArtwork.class) {
+                File parent = destination.getParentFile();
+                if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create artwork folder");
+                writeImage(image, destination);
+            }
+        } finally {
+            image.recycle();
+        }
     }
 
-    static boolean restoreApp(Context context, String id) {
+    static synchronized boolean restoreApp(Context context, String id) {
         AtomicFile marker = new AtomicFile(appArtwork(context,id));
         try {
             FileOutputStream stream = marker.startWrite();

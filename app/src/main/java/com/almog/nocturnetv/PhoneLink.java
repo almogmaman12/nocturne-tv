@@ -23,7 +23,7 @@ final class PhoneLink implements AutoCloseable {
         void reconnected();
         void ready(Bitmap code, String address, String fingerprint);
         void approve(String digits, Runnable accept, Runnable remember);
-        JSONObject command(JSONObject request) throws Exception;
+        JSONObject command(JSONObject request, byte[] appBanner) throws Exception;
         void stopped(boolean error);
     }
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -275,9 +275,20 @@ final class PhoneLink implements AutoCloseable {
                 }
                 ui.removeCallbacks(timeout); ui.postDelayed(timeout,900000);
             } else {
+                final byte[] appBanner;
+                if ("app-art-save".equals(data.optString("op"))) {
+                    try {
+                        if (!(data.opt("jpeg") instanceof String)) throw new IOException();
+                        appBanner = PhoneAppArtwork.prepare(data.getString("jpeg"));
+                        data.remove("jpeg");
+                    } catch (IOException | RuntimeException invalid) {
+                        reply(peer,409,new byte[0]);
+                        return;
+                    }
+                } else appBanner = null;
                 FutureTask<JSONObject> task = new FutureTask<>(() -> {
                     if (!authorized(ip, auth)) throw new IOException();
-                    return host.command(data);
+                    return host.command(data,appBanner);
                 });
                 ui.post(task);
                 try { result = task.get(8,TimeUnit.SECONDS); }

@@ -7,6 +7,7 @@ main{max-width:690px;margin:auto;padding:24px 17px 140px}header,.row,footer,nav,
 .cell{position:absolute;border-radius:10px;background:#17243b80;backdrop-filter:blur(8px);font-size:clamp(10px,2.5vw,14px);min-height:0;padding:2px;touch-action:none;user-select:none;overflow:hidden;line-height:1.1;transition:background .2s}.cell.chosen{border:1.5px solid var(--ice);box-shadow:0 0 0 2px #c1f5ff55}.cell.bad{background:#a44a55}.rail{margin:10px auto;padding:5px 12px;border-radius:18px;background:#18203280;display:flex;gap:4px;justify-content:center;font-size:11px;width:max-content;max-width:95%;align-items:center;border:1px solid var(--line)}.dock{width:93%;padding:5px;border-radius:12px}.dock b{background:#101827a6;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px;padding:9px 2px;font-size:10px}nav{overflow-x:auto;scrollbar-width:none;margin:14px -2px;padding:2px 0}nav button{white-space:nowrap;font-size:14px;flex-shrink:0;border-radius:24px}.row{flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.spread{margin:6px 0}.pair{margin-top:12vh}.code{font-size:47px;letter-spacing:.1em;font-variant-numeric:tabular-nums}footer{position:fixed;z-index:4;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(96%,650px);background:#162237ed;backdrop-filter:blur(30px);padding:9px;gap:6px;margin:0;justify-content:center}footer button{padding:10px;font-size:14px}#message{position:fixed;bottom:92px;left:5%;width:90%;text-align:center;background:#253c52;border-radius:18px;padding:12px;z-index:5;box-shadow:0 4px 20px #0004}#message:empty,[hidden]{display:none!important}a{color:var(--ice)}.muted{color:#bdcce0;font-size:13px}.danger{color:#ffbfc0}.count{font-size:26px}.tile{flex:1 1 42%}.title{display:block;margin:14px 0 4px}.screen.light{background:#b8ced9}.screen.light .cell{color:#122437;background:#f1f6ffcc}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px auto;max-width:285px}.pad button{height:62px;font-size:23px;border-radius:22px}.touch{touch-action:none;user-select:none;display:grid;place-items:center;height:198px;margin:16px 0;border-radius:30px;background:radial-gradient(ellipse at 30% 0%,#a7ddff26,transparent 80%),#0002;border:1px solid var(--line)}.pad button:active,.touch:active{background:#b0ddff42;transform:scale(.98)}button:focus-visible{outline:2px solid var(--ice)}.mode{display:flex;gap:8px}.mode button{flex:1}button{transition:background .16s,transform .14s}footer[hidden]{display:none!important}
 .pad,.code,input[type="range"]{direction:ltr}header .row{justify-content:flex-end}.brand{white-space:nowrap}
+.banner-review{display:block;max-width:100%;max-height:260px;margin:10px auto;border-radius:12px;object-fit:contain}.banner-target{overflow-wrap:anywhere}
 </style></head><body><main><header><bdi class="brand" dir="ltr">◒ NOCTURNE</bdi><div class="row"><span id="connection" role="status">Local pairing</span><button id="language" type="button">עברית</button></div></header>
 <div id="pair" class="pair"><h1 id="pairTitle">Connect to Lucent</h1><p id="instruction">Scan the QR code on your TV.</p><div class="code" id="digits" dir="ltr"></div></div>
 <div id="editor" hidden><div class="spread"><h1 id="heading">Your Home</h1><small id="owner"></small></div><div id="screen" class="screen"></div><nav id="nav"></nav><section id="content"></section>
@@ -54,6 +55,21 @@ const hebrew={
   "Remove widget": "הסרת יישומון",
   "Add widgets": "הוספת יישומונים",
   "Your apps": "היישומים שלכם",
+  "App banners": "כרזות לאפליקציות",
+  "Save a banner for one app in this Space. Layout edits are saved separately.": "שמרו כרזה לאפליקציה אחת במרחב הזה. שינויי הפריסה נשמרים בנפרד.",
+  "Choose an app": "בחירת אפליקציה",
+  "Checking the banner on TV…": "בודקים את הכרזה בטלוויזיה…",
+  "App banner image": "תמונה לכרזת האפליקציה",
+  "Preparing the image…": "מכינים את התמונה…",
+  "JPEG, PNG or WebP, up to 16 MB.": "קובץ JPEG, PNG או WebP, עד 16 מ״ב.",
+  "Banner preview": "תצוגה מקדימה של הכרזה",
+  "Save banner on TV": "שמירת הכרזה בטלוויזיה",
+  "Discard banner": "ביטול שינוי הכרזה",
+  "Saving the banner…": "שומרים את הכרזה…",
+  "Banner saved on TV": "הכרזה נשמרה בטלוויזיה",
+  "Could not read the app banner. Finish any TV preview and refresh with Cancel if the TV changed.": "לא ניתן לקרוא את כרזת האפליקציה. סיימו את התצוגה המקדימה בטלוויזיה ורעננו באמצעות ״ביטול״ אם בוצעו שינויים בטלוויזיה.",
+  "The TV rejected the banner. Check the app and Space, then select the app again.": "הטלוויזיה דחתה את הכרזה. בדקו את האפליקציה והמרחב ובחרו שוב את האפליקציה.",
+  "The save could not be verified. Check the banner on TV before trying again.": "לא ניתן לאמת את השמירה. בדקו את הכרזה בטלוויזיה לפני ניסיון נוסף.",
   "Search apps": "חיפוש יישומים",
   "Use up to 40 characters": "אפשר להזין עד 40 תווים",
   "Tap a name to edit it. Names and favorites apply on Save.": "הקישו על שם לעריכה. שמות ומועדפים יעודכנו לאחר השמירה.",
@@ -247,13 +263,18 @@ function applyLanguage(){
 }
 let previewLanguage='';
 let token=location.hash.slice(1),base,draft,historyBack=[],future=[],tab='Home',selection='',toastTimer,busy=false,previewing=false;
+let bannerEdit=null;
 history.replaceState(null,'','/');
 function notify(s){$('message').textContent=tr(s);clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('message').textContent='',4200)}
 async function call(data,auth='Bearer '+token){
  let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','Authorization':auth},body:JSON.stringify(data),credentials:'omit',cache:'no-store'});
- if(!res.ok)throw Error(res.status===409?'Check the name, available space and TV settings. Refresh with Cancel if the TV changed.':'Connection expired or denied. Scan a new code.');return res.json()
+ if(!res.ok){
+  let error=Error(res.status===409?'Check the name, available space and TV settings. Refresh with Cancel if the TV changed.':'Connection expired or denied. Scan a new code.');
+  error.status=res.status;throw error;
+ }
+ return res.json()
 }
-function lock(msg){$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;setConnection('Disconnected');$('digits').textContent='';$('pair').hidden=false;setInstruction(msg)}
+function lock(msg){$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;bannerEdit=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;setConnection('Disconnected');$('digits').textContent='';$('pair').hidden=false;setInstruction(msg)}
 const b64=data=>btoa(String.fromCharCode(...new Uint8Array(data)));
 async function browserKey(create){
  const db=await new Promise((resolve,reject)=>{
@@ -292,7 +313,7 @@ async function pair(){
  try{let key=keys?b64(await crypto.subtle.exportKey('spki',keys.publicKey)):'';
  token=(await call({pair:digits,key})).session;await connected()}catch(e){lock('Pairing ended. Open Phone companion on the TV and scan again.')}
 }
-function reset(state){base=state;stackPreview.clear();draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
+function reset(state){base=state;bannerEdit=null;stackPreview.clear();draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
 function change(fn){let before=copy(draft);fn();if(JSON.stringify(before)!==JSON.stringify(draft)){historyBack.push(before);if(historyBack.length>16)historyBack.shift();future=[]}draw()}
 function btn(parent,title,fn,cls){
  let b=el('button',title,cls);
@@ -302,7 +323,7 @@ function btn(parent,title,fn,cls){
 }
 function box(title){let p=el('div',null,'panel');if(title)p.append(el('h2',title));$('content').append(p);return p}
 function field(p,label,value,fn,max=32){let l=el('label',label,'title'),i=el('input');i.dir='auto';i.value=value;i.maxLength=max;i.onchange=()=>{let v=i.value.trim();setTimeout(()=>fn(v),0)};l.append(i);p.append(l);return i}
-function select(p,label,values,selected,fn){let s=el('select');for(let [v,text] of Object.entries(values)){let o=el('option',text);o.value=v;s.append(o)}s.value=selected;s.onchange=()=>fn(s.value);let l=el('label',label,'title');l.append(s);p.append(l)}
+function select(p,label,values,selected,fn){let s=el('select');for(let [v,text] of Object.entries(values)){let o=el('option',text);o.value=v;s.append(o)}s.value=selected;s.onchange=()=>fn(s.value);let l=el('label',label,'title');l.append(s);p.append(l);return s}
 function choices(p,label,obj,key,values){select(p,label,Object.fromEntries(values.map(v=>[v,tr(v||'Default')])),obj[key],v=>change(()=>obj[key]=v))}
 function toggle(p,text,obj,key){let l=el('label',text,'spread'),i=el('input');i.type='checkbox';i.checked=obj[key];i.onchange=()=>change(()=>obj[key]=i.checked);l.append(i);p.append(l)}
 const grid=()=>draft.layout.cells,cell=k=>grid()[k]?.split(',').map(Number),rows=()=>Math.max(6,...draft.layout.modules.map(k=>cell(k)[1]+cell(k)[3]));
@@ -472,6 +493,115 @@ function spacePanel(){
   }catch{notify(bilingual('Choose a valid Space file and a name up to 32 characters.','בחרו קובץ מרחב תקין ושם באורך עד 32 תווים.'))}
  };
 }
+function redrawAppBanners(){
+ if(tab==='Apps'&&draft)draw();
+}
+async function chooseBannerApp(id){
+ if(busy||!draft)return;
+ const state=base;
+ bannerEdit=Object.hasOwn(state.apps,id)?{id,state}:null;
+ const edit=bannerEdit;
+ redrawAppBanners();
+ if(!edit)return;
+ try{
+  const {artRevision}=await call({op:'app-art-revision',id,revision:state.revision});
+  if(typeof artRevision!=='string'||!artRevision)throw Error();
+  if(bannerEdit===edit)edit.artRevision=artRevision;
+ }catch{
+  if(bannerEdit!==edit)return;
+  bannerEdit=null;
+  notify('Could not read the app banner. Finish any TV preview and refresh with Cancel if the TV changed.');
+ }
+ redrawAppBanners();
+}
+async function encodeAppBanner(file){
+ if(!file||file.size<12||file.size>16000000)throw Error();
+ const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ const jpeg=header[0]===255&&header[1]===216&&header[2]===255;
+ const png=[137,80,78,71,13,10,26,10].every((byte,i)=>header[i]===byte);
+ const webp=String.fromCharCode(...header.slice(0,4))==='RIFF'&&String.fromCharCode(...header.slice(8,12))==='WEBP';
+ if(!jpeg&&!png&&!webp)throw Error();
+ const image=await createImageBitmap(file);
+ try{
+  if(!image.width||!image.height)throw Error();
+  const scale=Math.min(1,640/Math.max(image.width,image.height));
+  const canvas=el('canvas');
+  canvas.width=Math.max(1,Math.round(image.width*scale));
+  canvas.height=Math.max(1,Math.round(image.height*scale));
+  canvas.getContext('2d',{alpha:false}).drawImage(image,0,0,canvas.width,canvas.height);
+  const prefix='data:image/jpeg;base64,';
+  const photo=canvas.toDataURL('image/jpeg',.86);
+  if(!photo.startsWith(prefix)||photo.length<=prefix.length||photo.length-prefix.length>600000)throw Error();
+  return photo.slice(prefix.length);
+ }finally{image.close()}
+}
+async function reviewBanner(file,edit){
+ if(!file||edit!==bannerEdit||edit.encoding||busy)return;
+ edit.jpeg='';
+ edit.encoding=true;
+ redrawAppBanners();
+ try{
+  edit.jpeg=await encodeAppBanner(file);
+ }catch{
+  if(edit===bannerEdit)notify('Choose a smaller JPEG, PNG or WebP.');
+ }finally{
+  edit.encoding=false;
+  if(edit===bannerEdit)redrawAppBanners();
+ }
+}
+async function saveAppBanner(edit){
+ if(busy||bannerEdit!==edit||base!==edit.state||!edit.jpeg||!edit.artRevision)return;
+ const {id,artRevision,jpeg,state}=edit;
+ const app=state.apps[id],space=state.space;
+ if(!confirm(bilingual('Save this banner for '+app+' ('+id+') in '+space+'?',
+     'לשמור את הכרזה עבור '+app+' ('+id+') במרחב '+space+'?')))return;
+ busy=true;
+ edit.saving=true;
+ redrawAppBanners();
+ try{
+  await call({op:'app-art-save',id,revision:state.revision,artRevision,jpeg});
+  if(bannerEdit===edit)notify('Banner saved on TV');
+ }catch(error){
+  if(bannerEdit===edit)notify(error.status===409?
+    'The TV rejected the banner. Check the app and Space, then select the app again.':
+    'The save could not be verified. Check the banner on TV before trying again.');
+ }finally{
+  busy=false;
+  if(bannerEdit===edit){bannerEdit=null;redrawAppBanners()}
+ }
+}
+function appBannerPanel(){
+ if(base.appArtwork!==true||!Object.keys(base.apps).length)return;
+ const edit=bannerEdit,p=box(tr('App banners'));
+ p.append(el('small',tr('Save a banner for one app in this Space. Layout edits are saved separately.')));
+ const appPicker=select(p,tr('Choose an app'),{'':tr('Select…'),...base.apps},edit?.id||'',chooseBannerApp);
+ if(!edit)return;
+ appPicker.disabled=!!edit.saving;
+ if(!edit.artRevision||edit.encoding||edit.saving){
+  const status=el('small',tr(edit.saving?'Saving the banner…':edit.encoding?'Preparing the image…':'Checking the banner on TV…'));
+  status.setAttribute('role','status');
+  p.append(status);
+ }else{
+  const input=el('input');
+  input.type='file';input.accept='image/jpeg,image/png,image/webp';
+  input.setAttribute('aria-label',tr('App banner image'));
+  input.onchange=()=>reviewBanner(input.files[0],edit);
+  p.append(input,el('small',tr('JPEG, PNG or WebP, up to 16 MB.')));
+  if(edit.jpeg){
+   const target=el('small',base.apps[edit.id]+' · '+base.space,'banner-target');
+   const packageName=el('small',edit.id,'banner-target');
+   packageName.dir='ltr';
+   const image=el('img',null,'banner-review');
+   image.src='data:image/jpeg;base64,'+edit.jpeg;
+   image.alt=tr('Banner preview');
+   p.append(target,packageName,image);
+   btn(p,tr('Save banner on TV'),()=>saveAppBanner(edit),'primary');
+  }
+ }
+ if(!edit.saving)btn(p,tr('Discard banner'),()=>{
+  if(bannerEdit===edit){bannerEdit=null;redrawAppBanners()}
+ });
+}
 function draw(){
  $('nativePreview')?.remove();
  let d=draft.layout,s=draft.settings;$('heading').textContent=tr(tab);$('owner').textContent=[base.profile,base.space,draft.name].filter(Boolean).join(' · ');drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
@@ -502,6 +632,7 @@ function draw(){
   }),'danger')}
   p=box(tr('Add widgets'));let r=el('div',null,'row');for(let k in base.widgets)if(!d.modules.includes(k))btn(r,'＋ '+base.widgets[k],()=>locate(k,4,2),'tile');p.append(r);
  }else if(tab==='Apps'){
+  appBannerPanel();
   p=box(tr('Your apps'));let query=el('input');query.type='search';query.dir='auto';query.placeholder=tr('Search apps');p.append(query);
   let list=el('div');p.append(list);s.names??={};s.stars??=copy(base.settings.stars);
   function populate(){
@@ -608,6 +739,7 @@ async function run(op,extra={}){
   else if(op==='space-export')downloadSpace(result.file);
   else if(op==='space-restore'){
     base=result;
+    bannerEdit=null;
     draw();
     notify(bilingual('Space restored','המרחב שוחזר'));
   }

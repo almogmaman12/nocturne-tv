@@ -88,7 +88,7 @@ public final class MainActivity extends Activity {
     private static final String PROJECTIVY_HOME = PROJECTIVY + ".ui.home.MainActivity";
     private static final String AERIAL = "com.neilturner.aerialviews";
     private static final String[] HOME_ROWS = {"favorites", "apps", "resume", "next", "movies", "shows", "recent"};
-    private static final String[] QUICK_KEYS = {"wifi", "bluetooth", "display", "audio", "network", "android", "installed", "dream", "ambient"};
+    private static final String[] QUICK_KEYS = ControlTiles.ALL.toArray(new String[0]);
     private static final String[] QUICK_ACTIONS = {Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_BLUETOOTH_SETTINGS,
             Settings.ACTION_DISPLAY_SETTINGS, Settings.ACTION_SOUND_SETTINGS, null, Settings.ACTION_SETTINGS,
             Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_DREAM_SETTINGS, null};
@@ -1304,7 +1304,7 @@ public final class MainActivity extends Activity {
                 styleLucentDialog(pairingDialog);
                 pairingDialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
             }
-            @Override public JSONObject command(JSONObject request) throws Exception { return phoneCommand(request); }
+            @Override public JSONObject command(JSONObject request,byte[] banner) throws Exception { return phoneCommand(request,banner); }
             @Override public void stopped(boolean error) {
                 phone = null;
                 if (pairingDialog != null) pairingDialog.dismiss();
@@ -1367,7 +1367,7 @@ public final class MainActivity extends Activity {
         preferences.put("names",names).put("stars",new org.json.JSONArray(stars));
         LocalSpaces catalog = new LocalSpaces(this);
         phoneRevision = phoneVersion();
-        return new JSONObject().put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
+        return new JSONObject().put("appArtwork",!profile.readOnly()).put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
                 .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
                 .put("space",catalog.current()).put("spaces",new org.json.JSONArray(catalog.names()))
@@ -1377,7 +1377,7 @@ public final class MainActivity extends Activity {
                 .put("ram",info.availMem/1048576).put("build",getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode());
     }
 
-    private JSONObject phoneCommand(JSONObject request) throws Exception {
+    private JSONObject phoneCommand(JSONObject request,byte[] banner) throws Exception {
         PhoneDraft.require(!phoneClosing && phone != null && resumed && !editingHome && !safe());
         String op = request.getString("op");
         if ("state".equals(op)) return phoneState();
@@ -1450,6 +1450,19 @@ public final class MainActivity extends Activity {
             performSearch(query); return new JSONObject();
         }
         PhoneDraft.require(phoneVersion().equals(phoneRevision) && phoneRevision.equals(request.getString("revision")));
+        if ("app-art-revision".equals(op) || "app-art-save".equals(op)) {
+            PhoneDraft.require(hasWindowFocus() && phonePreview==null && layoutPreview==null && previewPreset==null
+                    && !profile.readOnly() && request.opt("id") instanceof String);
+            String id = request.getString("id");
+            PhoneDraft.require(id.matches("[A-Za-z0-9_.]{1,210}") && routineHost.apps().containsKey(id));
+            PhoneDraft.require(getPackageManager().getActivityInfo(apps.get(id).component,0).enabled);
+            if ("app-art-revision".equals(op))
+                return new JSONObject().put("artRevision",PhoneAppArtwork.revision(this,id));
+            PhoneDraft.require(request.opt("artRevision") instanceof String && banner!=null);
+            PhoneAppArtwork.save(this,id,request.getString("artRevision"),banner);
+            scanApps();
+            return new JSONObject();
+        }
         if ("profile".equals(op) || op.startsWith("space-")) {
             PhoneDraft.require(hasWindowFocus());
             LocalSpaces spaces = new LocalSpaces(this);
@@ -1491,7 +1504,7 @@ public final class MainActivity extends Activity {
         if (input.has("tiles")) {
             List<String> tiles = PhoneDraft.ids(input.getJSONArray("tiles"),supported,quickTiles(),QUICK_KEYS.length);
             List<String> wide = PhoneDraft.ids(input.getJSONArray("wideTiles"),supported,profile.list("wideTiles"),QUICK_KEYS.length);
-            if (!tiles.equals(quickTiles())) draft.settings.put("controlTiles",new org.json.JSONArray(tiles)).put("tileOrderCustom",true);
+            if (!tiles.equals(quickTiles())) draft.settings.put("controlTiles",new org.json.JSONArray(tiles)).put("tileOrderCustom",true).put("controlCatalog",true);
             if (!wide.equals(profile.list("wideTiles"))) draft.settings.put("wideTiles",new org.json.JSONArray(wide));
         }
         if (input.has("order")) {
@@ -4839,39 +4852,76 @@ public final class MainActivity extends Activity {
     }
 
     private List<String> quickTiles() {
-        List<String> items=new ArrayList<>();
-        if (profile.enabled("tileOrderCustom",false)) {
-            for (String key : profile.list("controlTiles")) {
-                int i=Arrays.asList(QUICK_KEYS).indexOf(key);
-                if (i>=0 && quickAvailable(i) && !items.contains(key)) items.add(key);
-            }
-        } else {
-            for(int i=0;i<QUICK_KEYS.length;i++) if(quickAvailable(i) &&
-                    !Arrays.asList("network","android","installed","dream").contains(QUICK_KEYS[i]))items.add(QUICK_KEYS[i]);
-        }
-        return items;
+        List<String> supported = new ArrayList<>();
+        for (int i=0; i<QUICK_KEYS.length; i++) if (quickAvailable(i)) supported.add(QUICK_KEYS[i]);
+        return ControlTiles.visible(profile.list("controlTiles"),profile.enabled("tileOrderCustom",false),
+                profile.enabled("controlCatalog",false),supported);
+    }
+
+    private void saveControlTiles(List<String> order, List<String> wide) {
+        try {
+            List<String> large = new ArrayList<>(wide);
+            large.retainAll(order);
+            profile.importJson(new JSONObject(profile.json())
+                    .put("controlTiles",new org.json.JSONArray(order))
+                    .put("wideTiles",new org.json.JSONArray(large))
+                    .put("tileOrderCustom",true).put("controlCatalog",true).toString());
+            editControlTiles();
+        } catch (org.json.JSONException invalid) { toast(t("Cannot save tiles","שמירת האריחים נכשלה")); }
     }
 
     private void editControlTiles() {
-        List<String> order=quickTiles(), wide=profile.list("wideTiles");
-        List<String> labels=new ArrayList<>();
-        List<Runnable> actions=new ArrayList<>();
-        for(int i=0;i<QUICK_KEYS.length;i++) {
-            if(!quickAvailable(i)) continue;
-            String key=QUICK_KEYS[i];
-            labels.add((order.contains(key)?(order.indexOf(key)+1)+"    ":"+    ")+quickLabel(key));
-            actions.add(()->{
-                if(!order.contains(key)) {
-                    order.add(key);profile.setList("controlTiles",order);profile.set("tileOrderCustom",true);editControlTiles();return;
+        List<String> order = quickTiles(), wide = profile.list("wideTiles");
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(t("Preview Control Center","תצוגה מקדימה של מרכז הבקרה"));
+        actions.add(this::showControlCenter);
+        labels.add(t("Tile appearance","מראה האריחים"));
+        actions.add(() -> menu(t("Tile appearance","מראה האריחים"),Arrays.asList(t("Glass","זכוכית"),
+                t("Compact","קומפקטי"),t("Outline","מסגרת")),Arrays.asList(
+                () -> setControlStyle("glass"),() -> setControlStyle("compact"),() -> setControlStyle("outline"))));
+        List<String> options = new ArrayList<>(order);
+        for (int i=0;i<QUICK_KEYS.length;i++) if (quickAvailable(i) && !options.contains(QUICK_KEYS[i])) options.add(QUICK_KEYS[i]);
+        for (String key : options) {
+            int pos = order.indexOf(key);
+            labels.add((pos>=0 ? (pos+1)+"    " : "+    ")+quickLabel(key)
+                    +(pos>=0 && wide.contains(key) ? t("  ·  Full width","  ·  רוחב מלא") : ""));
+            actions.add(() -> {
+                if (pos<0) { saveControlTiles(ControlTiles.reposition(order,key,order.size()),wide); return; }
+                List<String> choices = new ArrayList<>();
+                List<Runnable> changes = new ArrayList<>();
+                if (pos>0) {
+                    choices.add(t("Move up","הזזה למעלה"));
+                    changes.add(() -> saveControlTiles(ControlTiles.reposition(order,key,pos-1),wide));
                 }
-                menu(quickLabel(key),Arrays.asList(t("Move to first","העברה להתחלה"),
-                        wide.contains(key)?t("Half width","חצי רוחב"):t("Full width","רוחב מלא"),t("Remove","הסרה")),
-                        Arrays.asList(()->{order.remove(key);order.add(0,key);profile.setList("controlTiles",order);profile.set("tileOrderCustom",true);editControlTiles();},
-                                ()->{profile.membership("wideTiles",key,!wide.contains(key));editControlTiles();},
-                                ()->{order.remove(key);profile.setList("controlTiles",order);profile.set("tileOrderCustom",true);editControlTiles();}));
+                if (pos+1<order.size()) {
+                    choices.add(t("Move down","הזזה למטה"));
+                    changes.add(() -> saveControlTiles(ControlTiles.reposition(order,key,pos+1),wide));
+                }
+                choices.add(t("Choose position","בחירת מיקום"));
+                changes.add(() -> {
+                    List<String> rows=new ArrayList<>();
+                    List<Runnable> moves=new ArrayList<>();
+                    for (int i=0;i<order.size();i++) {
+                        int target=i;
+                        rows.add((i+1)+"    "+quickLabel(order.get(i))+(pos==i?"  ✓":""));
+                        moves.add(() -> saveControlTiles(ControlTiles.reposition(order,key,target),wide));
+                    }
+                    menu(quickLabel(key),rows,moves);
+                });
+                choices.add(wide.contains(key)?t("Half width","חצי רוחב"):t("Full width","רוחב מלא"));
+                changes.add(() -> { if (!wide.remove(key)) wide.add(key); saveControlTiles(order,wide); });
+                choices.add(t("Remove","הסרה"));
+                changes.add(() -> { order.remove(key); saveControlTiles(order,wide); });
+                menu(quickLabel(key),choices,changes);
             });
         }
         menu(t("Control Center tiles","אריחי מרכז הבקרה"),labels,actions);
+    }
+
+    private void setControlStyle(String style) {
+        profile.set("controlStyle",style);
+        showControlCenter();
     }
 
     private void typographyStudio() {
@@ -4982,29 +5032,6 @@ public final class MainActivity extends Activity {
                 actions.add(() -> launchApp(app));
             }
         }
-        if (isLucent() && !safe()) {
-            labels.add(t("Phone companion", "חיבור טלפון"));
-            keys.add("phone");
-            actions.add(this::managePhone);
-            labels.add(t("Now Playing", "מתנגן עכשיו"));
-            keys.add("media");
-            actions.add(() -> render("playing",null));
-            labels.add(t("Spaces", "מרחבים"));
-            keys.add("spaces");
-            actions.add(this::spacePicker);
-            labels.add(t("Routines", "שגרות"));
-            keys.add("routines");
-            actions.add(this::showRoutines);
-            labels.add(t("Extensions", "הרחבות"));
-            keys.add("extensions");
-            actions.add(this::extensions);
-            labels.add(t("Command palette", "לוח פקודות"));
-            keys.add("commands");
-            actions.add(this::commands);
-            labels.add(t("Full-screen player","נגן במסך מלא"));
-            keys.add("stage");
-            actions.add(this::musicStage);
-        }
         labels.add(t("Appearance", "מראה"));
         keys.add("appearance");
         actions.add(() -> {
@@ -5014,6 +5041,7 @@ public final class MainActivity extends Activity {
             } else render("appearance", null);
         });
         boolean lucent = isLucent() && !safe();
+        String tileStyle = profile.get("controlStyle","glass");
         int columns = lucent ? 2 : 3;
         if (lucent) {
             if (activeMedia()!=null) panel.addView(new PlayerPanel(true),new LinearLayout.LayoutParams(-1,-2));
@@ -5042,9 +5070,18 @@ public final class MainActivity extends Activity {
             focusTargets.remove(id);
             if (lucent) {
                 button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                button.setBackground(lucentActionStyle());
+                button.setMaxLines(2);
+                button.setEllipsize(TextUtils.TruncateAt.END);
+                button.setBackground(controlTileStyle(tileStyle));
                 int resource;
                 switch (keys.get(i)) {
+                    case "sensor": resource = android.R.drawable.ic_menu_compass; break;
+                    case "server": resource = android.R.drawable.ic_menu_upload; break;
+                    case "profiles": resource = android.R.drawable.ic_menu_myplaces; break;
+                    case "themes": case "wallpapers": resource = android.R.drawable.ic_menu_gallery; break;
+                    case "routines": resource = android.R.drawable.ic_menu_recent_history; break;
+                    case "commands": resource = android.R.drawable.ic_menu_search; break;
+                    case "editor": resource = android.R.drawable.ic_menu_edit; break;
                     case "spaces": resource = android.R.drawable.ic_menu_view; break;
                     case "phone": resource = android.R.drawable.ic_menu_share; break;
                     case "media": resource = android.R.drawable.ic_media_play; break;
@@ -5060,7 +5097,7 @@ public final class MainActivity extends Activity {
                 button.setCompoundDrawablesRelative(icon, null, null, null);
                 button.setCompoundDrawablePadding(dp(8));
             }
-            LinearLayout.LayoutParams size = lucent ? new LinearLayout.LayoutParams(0, dp(single ? 48 : 52), 1)
+            LinearLayout.LayoutParams size = lucent ? new LinearLayout.LayoutParams(0, dp("compact".equals(tileStyle) ? 42 : single ? 48 : 52), 1)
                     : new LinearLayout.LayoutParams(dp(166), dp(58));
             size.setMargins(dp(3), dp(3), dp(3), dp(3));
             line.addView(button, size);
@@ -5082,6 +5119,18 @@ public final class MainActivity extends Activity {
         }
         if (first != null) first.requestFocus();
         if (lucent) animateLucentOverlay(panel, origin);
+    }
+
+    private StateListDrawable controlTileStyle(String style) {
+        if (!"outline".equals(style)) return lucentActionStyle();
+        StateListDrawable states = new StateListDrawable();
+        GradientDrawable focus = shape(lucentLight ? 0xffe8eff4 : 0xff344c60,12);
+        focus.setStroke(dp(2),lucentLight ? 0xff345476 : 0xffc5e5ff);
+        GradientDrawable idle = shape(lucentLight ? 0x32ffffff : 0x30101c26,12);
+        idle.setStroke(dp(1),lucentLight ? 0x70345476 : 0x60c5e5ff);
+        states.addState(new int[]{android.R.attr.state_focused},focus);
+        states.addState(new int[]{},idle);
+        return states;
     }
 
     private void addLucentVolume(LinearLayout panel) {
@@ -5137,6 +5186,21 @@ public final class MainActivity extends Activity {
 
     private String quickLabel(String key) {
         switch (key) {
+            case "phone": return t("Phone companion","חיבור טלפון");
+            case "media": return t("Now Playing","מתנגן עכשיו");
+            case "spaces": return t("Spaces","מרחבים");
+            case "routines": return t("Routines","שגרות");
+            case "extensions": return t("Extensions","הרחבות");
+            case "commands": return t("Command palette","לוח פקודות");
+            case "stage": return t("Full-screen player","נגן במסך מלא");
+            case "profiles": return t("Profiles","פרופילים");
+            case "themes": return t("Theme Studio","סטודיו ערכות עיצוב");
+            case "dashboard": return t("Device information","מידע על המכשיר");
+            case "server": return t("Server status","מצב שרת");
+            case "sensor": return "Home Assistant";
+            case "recovery": return t("Recovery Center","מרכז שחזור");
+            case "editor": return t("Edit Home","עריכת הבית");
+            case "wallpapers": return t("Wallpaper Studio","סטודיו טפטים");
             case "wifi": return t("Wi-Fi", "רשת אלחוטית");
             case "bluetooth": return t("Bluetooth and remotes", "Bluetooth ושלטים");
             case "display": return t("Display", "תצוגה");
@@ -5150,13 +5214,31 @@ public final class MainActivity extends Activity {
     }
 
     private boolean quickAvailable(int index) {
+        if (index<0 || index>=QUICK_KEYS.length) return false;
+        if (index>=QUICK_ACTIONS.length) return isLucent() && !safe();
         String action = QUICK_ACTIONS[index];
         if (action == null || Settings.ACTION_SETTINGS.equals(action)) return true;
         return new Intent(action).resolveActivity(getPackageManager()) != null;
     }
 
     private void openQuick(int index) {
+        if (!quickAvailable(index)) return;
         switch (QUICK_KEYS[index]) {
+            case "phone": managePhone(); break;
+            case "media": render("playing",null); break;
+            case "spaces": spacePicker(); break;
+            case "routines": showRoutines(); break;
+            case "extensions": extensions(); break;
+            case "commands": commands(); break;
+            case "stage": musicStage(); break;
+            case "profiles": profilePicker(); break;
+            case "themes": showThemeStudio(); break;
+            case "dashboard": render("dashboard",null); break;
+            case "server": serverHealth(); break;
+            case "sensor": homeAssistant(); break;
+            case "recovery": recoveryCenter(); break;
+            case "editor": beginHomeEdit(); break;
+            case "wallpapers": showWallpaperStudio(); break;
             case "network":
                 alert(quickLabel("network"), networkDetails());
                 break;
@@ -7043,7 +7125,7 @@ public final class MainActivity extends Activity {
                                     profile.importJson(new JSONObject(profile.json())
                                             .put("controlTiles",new org.json.JSONArray(available))
                                             .put("wideTiles",new org.json.JSONArray(large))
-                                            .put("tileOrderCustom",true).toString());
+                                            .put("tileOrderCustom",true).put("controlCatalog",false).toString());
                                     showControlCenter();
                                 } catch (org.json.JSONException invalid) { toast(t("Cannot save tiles","שמירת האריחים נכשלה")); }
                             }).show();

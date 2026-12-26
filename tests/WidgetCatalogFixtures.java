@@ -39,6 +39,17 @@ public final class WidgetCatalogFixtures {
         check(find("no matching results").isEmpty());
         check(find("music").contains("music"));
         check(find("כתובת ip").contains("ip"));
+        List<String> legacy = Arrays.asList("network","audio","network","obsolete");
+        List<String> supported = Arrays.asList("network","audio","spaces","phone","themes","profiles");
+        check(ControlTiles.visible(legacy,true,false,supported).equals(Arrays.asList("network","audio","phone","spaces")));
+        check(ControlTiles.visible(legacy,true,true,supported).equals(Arrays.asList("network","audio")));
+        check(ControlTiles.visible(Collections.emptyList(),true,true,supported).isEmpty());
+        check(ControlTiles.visible(legacy,false,false,supported).equals(Arrays.asList("audio","phone","spaces")));
+        for (String key : ControlTiles.ALL) {
+            List<String> placed = ControlTiles.reposition(ControlTiles.ALL,key,2);
+            check(placed.get(2).equals(key) && placed.size()==ControlTiles.ALL.size());
+            check(ControlTiles.reposition(placed,key,0).get(0).equals(key));
+        }
         System.out.println("Widget catalog checks passed: "+checks);
     }
 }
