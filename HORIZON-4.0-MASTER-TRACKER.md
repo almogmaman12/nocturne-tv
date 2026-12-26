@@ -436,39 +436,39 @@ H11-020 | Automatic organization must never silently destroy manual organization
 ID | Requirement | Implementation
 ---|---|---
 H12-001 | Implement: | Not started
-H12-002 | Local wallpaper library. | Not started
-H12-003 | Wallpaper collections. | Not started
-H12-004 | Personal photo collections. | Not started
+H12-002 | Local wallpaper library. | In development
+H12-003 | Wallpaper collections. | In development
+H12-004 | Personal photo collections. | In development
 H12-005 | Wallpaper rotation. | Implemented
-H12-006 | Scheduled wallpapers. | Not started
-H12-007 | Image cropping. | Not started
-H12-008 | Position and scaling. | Not started
-H12-009 | Saturation. | Not started
-H12-010 | Contrast. | Not started
-H12-011 | Exposure. | Not started
-H12-012 | Blur. | Not started
-H12-013 | Dimming. | Not started
-H12-014 | Color temperature. | Not started
-H12-015 | Gradient overlays. | Not started
-H12-016 | Vignette. | Not started
-H12-017 | Live previews. | Not started
+H12-006 | Scheduled wallpapers. | In development
+H12-007 | Image cropping. | In development
+H12-008 | Position and scaling. | Implemented
+H12-009 | Saturation. | Implemented
+H12-010 | Contrast. | Implemented
+H12-011 | Exposure. | Implemented
+H12-012 | Blur. | Implemented
+H12-013 | Dimming. | Implemented
+H12-014 | Color temperature. | Implemented
+H12-015 | Gradient overlays. | Implemented
+H12-016 | Vignette. | Implemented
+H12-017 | Live previews. | Implemented
 H12-018 | Wallpaper favorites. | Not started
-H12-019 | Import and export. | Not started
+H12-019 | Import and export. | In development
 H12-020 | Per-profile wallpapers. | Implemented
 H12-021 | Per-Space wallpapers. | Implemented
 H12-022 | Album-art wallpapers. | Not started
-H12-023 | Photo slideshow. | Not started
-H12-024 | Animated wallpapers. | Not started
+H12-023 | Photo slideshow. | Implemented
+H12-024 | Animated wallpapers. | In development
 H12-025 | Video wallpapers using efficient native playback. | Not started
 H12-026 | Video and animated wallpapers must include: | Not started
-H12-027 | Performance limits. | Not started
-H12-028 | Resolution limits where necessary. | Not started
-H12-029 | Pause when not visible. | Not started
-H12-030 | No unnecessary background decoding. | Not started
-H12-031 | Static fallback. | Not started
-H12-032 | Low-memory handling. | Not started
-H12-033 | Optional disable controls. | Not started
-H12-034 | Provide a curated selection of original or appropriately licensed visual presets. | Not started
+H12-027 | Performance limits. | In development
+H12-028 | Resolution limits where necessary. | In development
+H12-029 | Pause when not visible. | In development
+H12-030 | No unnecessary background decoding. | In development
+H12-031 | Static fallback. | In development
+H12-032 | Low-memory handling. | In development
+H12-033 | Optional disable controls. | In development
+H12-034 | Provide a curated selection of original or appropriately licensed visual presets. | Implemented
 
 ## 13. Complete Theme Studio
 
@@ -477,31 +477,31 @@ H12-034 | Provide a curated selection of original or appropriately licensed visu
 ID | Requirement | Implementation
 ---|---|---
 H13-001 | Implement: | Not started
-H13-002 | Theme creation. | Not started
-H13-003 | Theme editing. | Not started
-H13-004 | Theme duplication. | Not started
-H13-005 | Theme previews. | Not started
-H13-006 | Theme gallery. | Not started
-H13-007 | Theme import and export. | Not started
-H13-008 | Custom accent colors. | Not started
-H13-009 | Dynamic wallpaper-derived colors. | Not started
-H13-010 | Album-art-derived colors. | Not started
-H13-011 | Background colors. | Not started
-H13-012 | Surface colors. | Not started
-H13-013 | Text colors. | Not started
-H13-014 | Glass opacity. | Not started
-H13-015 | Corner radius. | Not started
-H13-016 | Focus indicators. | Not started
-H13-017 | Typography. | Not started
-H13-018 | Font size. | Not started
-H13-019 | Widget styling. | Not started
-H13-020 | Dock styling. | Not started
-H13-021 | Navigation styling. | Not started
-H13-022 | Light, dark, and adaptive appearance. | Not started
-H13-023 | Scheduled themes. | Not started
-H13-024 | Per-Space themes. | Not started
-H13-025 | Per-profile themes. | Not started
-H13-026 | Add several distinctive premium presets while preserving the original Lucent themes. | Not started
+H13-002 | Theme creation. | Implemented
+H13-003 | Theme editing. | Implemented
+H13-004 | Theme duplication. | Implemented
+H13-005 | Theme previews. | Implemented
+H13-006 | Theme gallery. | Implemented
+H13-007 | Theme import and export. | In development
+H13-008 | Custom accent colors. | In development
+H13-009 | Dynamic wallpaper-derived colors. | In development
+H13-010 | Album-art-derived colors. | In development
+H13-011 | Background colors. | In development
+H13-012 | Surface colors. | In development
+H13-013 | Text colors. | In development
+H13-014 | Glass opacity. | Implemented
+H13-015 | Corner radius. | Implemented
+H13-016 | Focus indicators. | In development
+H13-017 | Typography. | Implemented
+H13-018 | Font size. | Implemented
+H13-019 | Widget styling. | Implemented
+H13-020 | Dock styling. | Implemented
+H13-021 | Navigation styling. | Implemented
+H13-022 | Light, dark, and adaptive appearance. | Implemented
+H13-023 | Scheduled themes. | In development
+H13-024 | Per-Space themes. | Implemented
+H13-025 | Per-profile themes. | Implemented
+H13-026 | Add several distinctive premium presets while preserving the original Lucent themes. | Implemented
 H13-027 | Add Typography Studio and Sound Studio. | Implemented
 H13-028 | Sound Studio should include optional navigation sounds, confirmation sounds, volume controls, sound presets, and the ability to disable all interface sounds. | Implemented
 
@@ -511,26 +511,26 @@ H13-028 | Sound Studio should include optional navigation sounds, confirmation s
 
 ID | Requirement | Implementation
 ---|---|---
-H14-001 | Build a complete personalized Ambient system. | Not started
+H14-001 | Build a complete personalized Ambient system. | In development
 H14-002 | Include: | Not started
-H14-003 | Minimal clock. | Not started
-H14-004 | Analog clock. | Not started
-H14-005 | Weather dashboard. | Not started
-H14-006 | Music artwork. | Not started
-H14-007 | Music visual experience. | Not started
+H14-003 | Minimal clock. | Implemented
+H14-004 | Analog clock. | Implemented
+H14-005 | Weather dashboard. | Implemented
+H14-006 | Music artwork. | Implemented
+H14-007 | Music visual experience. | In development
 H14-008 | Photo slideshow. | Device verified
 H14-009 | Wallpaper gallery. | Not started
-H14-010 | Calendar dashboard. | Not started
-H14-011 | Personal information dashboard. | Not started
-H14-012 | Night appearance. | Not started
-H14-013 | Custom Ambient layouts. | Not started
-H14-014 | Per-Space Ambient settings. | Not started
-H14-015 | Scheduled appearance. | Not started
-H14-016 | Configurable transitions. | Not started
+H14-010 | Calendar dashboard. | Implemented
+H14-011 | Personal information dashboard. | In development
+H14-012 | Night appearance. | Implemented
+H14-013 | Custom Ambient layouts. | In development
+H14-014 | Per-Space Ambient settings. | Implemented
+H14-015 | Scheduled appearance. | In development
+H14-016 | Configurable transitions. | In development
 H14-017 | Configurable information density. | Not started
-H14-018 | Burn-in mitigation. | Not started
-H14-019 | Low-resource rendering. | Not started
-H14-020 | Ambient mode must not turn off the television or change system power behavior. | Not started
+H14-018 | Burn-in mitigation. | Implemented
+H14-019 | Low-resource rendering. | In development
+H14-020 | Ambient mode must not turn off the television or change system power behavior. | Implemented
 
 ## 15. Nocturne 3.4 — Connected
 
@@ -561,7 +561,7 @@ H15-020 | Safe handling of local HTTPS certificates. | Implemented
 H15-021 | Native Android companion option if necessary and practical. | Not started
 H15-022 | Companion features: | Not started
 H15-023 | Remote navigation. | Implemented
-H15-024 | D-pad controls. | Implemented
+H15-024 | D-pad controls. | Device verified
 H15-025 | Gestures. | Implemented
 H15-026 | Launcher search. | Implemented
 H15-027 | Application launching. | Host tested
@@ -633,27 +633,27 @@ H16-023 | Unsupported controls should be clearly explained or omitted. | Impleme
 ID | Requirement | Implementation
 ---|---|---
 H17-001 | Implement: | Not started
-H17-002 | Notification Center improvements. | Not started
+H17-002 | Notification Center improvements. | Implemented
 H17-003 | Per-application notification filters. | Host tested
 H17-004 | Notification grouping. | Host tested
-H17-005 | Optional local notification history. | Not started
-H17-006 | Privacy-sensitive previews. | Not started
-H17-007 | Supported notification actions. | Not started
-H17-008 | Clear history. | Not started
-H17-009 | Notification indicators. | Not started
-H17-010 | Dynamic Island-style launcher overlay. | In development
+H17-005 | Optional local notification history. | Host tested
+H17-006 | Privacy-sensitive previews. | Implemented
+H17-007 | Supported notification actions. | Implemented
+H17-008 | Clear history. | Host tested
+H17-009 | Notification indicators. | Device verified
+H17-010 | Dynamic Island-style launcher overlay. | Implemented
 H17-011 | Media and notification status indicators. | Implemented
-H17-012 | Universal local search. | Not started
+H17-012 | Universal local search. | Device verified
 H17-013 | Command Palette. | Implemented
 H17-014 | Searchable settings. | Implemented
 H17-015 | Searchable widgets. | Implemented
 H17-016 | Searchable Spaces. | Implemented
 H17-017 | Searchable routines. | Implemented
-H17-018 | Recent search history. | Not started
-H17-019 | Application aliases. | Not started
-H17-020 | Improved App Switcher. | Not started
-H17-021 | Do not persist sensitive notification content by default. | Not started
-H17-022 | Respect Android permissions and user privacy. | Not started
+H17-018 | Recent search history. | Implemented
+H17-019 | Application aliases. | Implemented
+H17-020 | Improved App Switcher. | Device verified
+H17-021 | Do not persist sensitive notification content by default. | Host tested
+H17-022 | Respect Android permissions and user privacy. | Implemented
 
 ## 18. Nocturne 3.5 — Resonance
 
@@ -1277,3 +1277,11 @@ H8-009, H11-003/007/011–012/014–015/019–020. Folder pins within the librar
 Add smart folders with preview, manual-first membership, reversible sorting, recent installations, library pins and folder appearance choices. Local profile backups include the new settings.
 
 1,555 Java checks, 29 Node tests, integration and SDK fixtures, signed production and lab builds passed. The csr_builder covered smart membership and 65 new fixtures. Hebrew smart-folder options and English library sorting opened on the TV lab with settings and saved layout unchanged. Production 44 stays on the TV until the next combined update. Rule application and sorting are host tested.
+
+## Build 46 · 090c162
+
+H15-024, H17-002–022. A separate csr_explorer code audit mapped H12–14 to current renderer, Studio, LucentThemes, TypographyStudio, LucentSounds and AmbientSlideshow. Partial collection, video, custom color and Ambient work remains explicit.
+
+Unified local search with the command catalog, added recent search controls, labeled app switching, remote arrow routing, notification management and optional source-only history.
+
+1,722 Java checks, 29 Node tests, integration, SDK and both builds passed. The csr_builder tested the journal. The lab verified Remote Right from Home to Search, a Hebrew query returning Spaces, the permission-off Notification Center in English, and the Hebrew switcher with labels. The final alignment and permission copy adjustment was host built after the screenshots. In-place 44 to 46 verified installed bytes, signature, retained install time, default Home and Projectivy. Physical phone pairing, notification history with live traffic and actual snooze/dismissal have not been exercised. No owner notifications were changed.

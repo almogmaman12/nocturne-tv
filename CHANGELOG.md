@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 14 · build 46 · 090c162
+
+Unified local search with the command catalog, added recent search controls, labeled app switching, remote arrow routing, notification management and optional source-only history. APK SHA-256 D6C42641625926B970A1CB43E4E989D23D95CF84313552D26AE62B98C8C6E378.
+
 ## Horizon developer preview 13 · build 45 · 7012dce
 
 Add smart folders with preview, manual-first membership, reversible sorting, recent installations, library pins and folder appearance choices. Local profile backups include the new settings. APK SHA-256 3438F96FDECFB448913502DB1F63AA60577A190DDEFF121FBD678FF9A60352D2.

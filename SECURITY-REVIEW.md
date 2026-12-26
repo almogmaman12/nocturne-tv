@@ -2,7 +2,7 @@
 
 - The installed build 28 and update 29 verify with the same signing certificate. No new permissions. No change to Projectivy or Home assignment.
 - Before 29 all profiles shared one opt-in recommendation history. The original Home retains the legacy counts, which may include launches by other profiles. Reset suggestion history from Home to discard them. New profiles have independent counts. Turning suggestions off suppresses ranking, recording and the frequent-apps widget data.
-- Notification filters store package identifiers in profile settings. Only active records are queried. Opening an item checks access again. Notification text stays out of preferences and the phone draft. Local profile settings backups can include package IDs and search history. Keep them private.
+- Notification filters store package identifiers in profile settings. Active records are queried for display. Optional local history is described below. Opening an item checks access again. Notification text stays out of preferences and the phone draft. Local profile settings backups can include package IDs and search history. Keep them private.
 - Companion uses an explicit foreground HTTPS listener. Only language preference is added to browser storage by localization. Existing pairing checks and session lifetimes remain. Verify trust, expiry, revocation and stale writes with a physical phone before release.
 - Global cleartext remains permitted for existing configured Jellyfin endpoints. Inventory all URL construction and redirect paths before tightening. Never send tokens to a different origin. This review has not established that every client enforces this property.
 - No deliberate power, sleep or network disruption. No credential, raw log, screenshot, APK or signing material belongs in Git.
@@ -32,3 +32,9 @@ Routine updates require a current profile and revision. Reviewed drafts always s
 An optional launcher PIN uses a per-profile random salt and a versioned PBKDF2-HMAC-SHA256 verifier in separate private preferences. Failed attempts trigger a persisted delay. The numeric keypad uses a secure window. PIN derivation runs on a worker. Successful entry requires an uninterrupted foreground transition. Profile files, histories, integrations and the Home view stay outside locked and guest startup. The phone cannot switch to a protected or covered profile.
 
 This is a local launcher privacy feature. It does not protect Android accounts or applications. Guest mode lists launchable Android apps by their original labels. Neither guest access nor the profile PIN offers parental restrictions. A profile stays unlocked while using other apps unless locked or switched. Keep the PIN safe. Removal requires the current PIN. The recovery archives exclude access records.
+
+## Notification history and remote navigation in build 46
+
+Notification history is off by default and separate for each Space. Enabling it records only the Android app ID and posting time. Text, titles, notification keys, images and intents are never retained in that history. Up to 60 entries are saved. Records older than seven days are excluded and removed on access. Disabling clears the list. The journal is excluded from portable transfers. Locked, guest and safe modes skip collection. Source filters and hidden apps are excluded from recording.
+
+Only the TV can operate the Notification Center. Open, snooze and dismissal recheck the active record. Supported management functions require a clearable notification. A paired phone can navigate Nocturne. Remote app selection on Home routes through the TV confirmation dialog, and no remote command can confirm a local prompt.

@@ -63,3 +63,11 @@ From Profiles choose **Privacy and guests**. Add Privacy mode or Guest mode to y
 Open a folder, choose Edit folder and select **Smart folder**. Review extra matches before applying. Your manual picks stay first. Favorite apps, recent launches, installations in the last 30 days and Android app categories update as the library changes. Frequent apps require local suggestions. Hold Select on a match to keep it as a manual pick. Choose Manual only to stop matching without changing your picks.
 
 Use **Folder appearance** for a mosaic, first-app poster or initial. Automatic uses an imported cover if available. Pin to top moves a folder earlier in its current list. Add to dock opens Home editing, where you can position the folder and save or cancel. Under All apps, Sort apps changes the library only. My order restores the manual app order. Hidden apps stay out of smart results.
+
+## Search and notifications
+
+Search finds visible apps by display name, original name or Android package. It also searches commands, folders, Spaces, settings, routines and widget titles. Under an empty search field, stop saving searches or clear the recent list. The app switcher puts an active player first, followed by recent apps and favorites.
+
+Notifications are grouped by app. Open a record on the TV to read it. Manage a clearable notification to dismiss it or ask Android to snooze it for 15 minutes. Local history is optional. With access granted, it can retain up to 60 app IDs and posting times in the current Space. Entries expire after seven days and are purged on use. Turning history off erases it. Clearing history keeps the feature on. Neither operation dismisses Android notifications.
+
+במרכז ההתראות בחרו **היסטוריה מקומית** להפעלה או לכיבוי. נשמרים רק מקור ההתראה והזמן, עד 60 רשומות למשך שבעה ימים. כיבוי מוחק את ההיסטוריה. פעולות ניהול התראה זמינות בשלט הטלוויזיה. במסך החיפוש ניתן לעצור שמירת חיפושים או לנקות את הרשימה.
