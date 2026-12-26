@@ -59,3 +59,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 40 · 86a9cb4
 
 948 Java checks, integration fixtures, offline SDK and 14 Node tests passed on the staged tree. Original signer, installed APK hash, version, first install time and Home resolution verified. English local copy list and Hebrew restore exercised in an earlier isolated lab build. The lab created a new profile, verified its language, disabled rules, Space and widget title, and checked the original selection and data. A repeat lab operation was declined by automatic review. After independent review, host tests covered filter retention, skipped orphan slots, failed commits, clock rollback, changed copies and wrong-type component fallback. External document picker, timeout behavior and post-review restore on TV remain unverified.
+
+## Build 41 · f579429
+
+1,206 Java checks, integration fixtures, 14 Node tests and offline SDK passed on the staged source. Inspected the Hebrew gallery and nine-tile layout, English filtered results and the Space picker opened via a focused widget D-pad event in the isolated lab. Preview settings and layout selection unchanged. Confirmed APK identity, installed bytes, first install time and default Home. Manual server results, integration packages, Companion interval round trips and all widget sizes still need broader physical verification.

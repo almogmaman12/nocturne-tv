@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 9 · build 41 · f579429
+
+Thirty bilingual widget types, search by title and category, nine new actions or readouts, configurable local refresh intervals, and ten SDK examples. Enabled search aliases map to built-in launcher actions. Integration packages open a review menu. Optional network and playback conditions keep imported routines disabled. APK SHA-256 908EE56D27CC98C522A78568760393DA755BF1FDC2F531E35AA4B95C7F9314F5.
+
 ## Horizon developer preview 8 · build 40 · 86a9cb4
 
 Recovery Center saves up to three profile configurations, including archived Spaces, supported preferences, layouts, widgets, folders, themes and disabled routines. Import validates a bounded checksum envelope and stages data in a new unused slot. Images, accounts, private notes and extensions remain separate. APK SHA-256 3255D198554DA2E76C536042FDA6E7BC414A7DA4E5206CB841F4A7E37D194FA6.

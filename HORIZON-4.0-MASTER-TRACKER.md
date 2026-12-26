@@ -354,7 +354,7 @@ H9-040 | Make Spaces optional so users who prefer a single Home screen can conti
 
 ID | Requirement | Implementation
 ---|---|---
-H10-001 | Build a complete modular widget architecture. | Not started
+H10-001 | Build a complete modular widget architecture. | In development
 H10-002 | Improve the existing widgets and add: | Not started
 H10-003 | Digital clock. | Implemented
 H10-004 | Analog clock. | Implemented
@@ -364,7 +364,7 @@ H10-007 | Weather. | Implemented
 H10-008 | Weather forecast. | Implemented
 H10-009 | Now Playing. | Implemented
 H10-010 | Album artwork. | Implemented
-H10-011 | Music controls. | Not started
+H10-011 | Music controls. | Implemented
 H10-012 | Recently used applications. | Implemented
 H10-013 | Favorite applications. | Implemented
 H10-014 | Application folders. | Implemented
@@ -372,35 +372,35 @@ H10-015 | Application shortcuts. | Implemented
 H10-016 | Continue Watching. | Implemented
 H10-017 | Recently added Jellyfin content. | Implemented
 H10-018 | Network status. | Implemented
-H10-019 | IP address. | Not started
+H10-019 | IP address. | Host tested
 H10-020 | Storage usage. | Implemented
 H10-021 | RAM usage. | Implemented
-H10-022 | CPU information where available. | Not started
+H10-022 | CPU information where available. | Host tested
 H10-023 | Temperature where available. | Not started
-H10-024 | Server status. | Not started
+H10-024 | Server status. | Host tested
 H10-025 | Countdown. | Implemented
 H10-026 | Custom text. | Implemented
-H10-027 | Photo slideshow. | Not started
-H10-028 | Smart Home shortcuts. | Not started
-H10-029 | Space switcher. | Not started
-H10-030 | Routine shortcuts. | Not started
-H10-031 | Quick settings. | Not started
+H10-027 | Photo slideshow. | Host tested
+H10-028 | Smart Home shortcuts. | Host tested
+H10-029 | Space switcher. | Device verified
+H10-030 | Routine shortcuts. | Host tested
+H10-031 | Quick settings. | Host tested
 H10-032 | Implement: | Not started
 H10-033 | Multiple widget sizes. | Implemented
 H10-034 | Individual appearance settings. | Host tested
 H10-035 | Custom colors. | Host tested
-H10-036 | Refresh intervals. | Not started
-H10-037 | Interactive widgets. | Implemented
+H10-036 | Refresh intervals. | Host tested
+H10-037 | Interactive widgets. | Device verified
 H10-038 | Widget stacks. | Device verified
 H10-039 | Stack switching. | Implemented
 H10-040 | Preview thumbnails. | Implemented
-H10-041 | Categorized widget gallery. | Implemented
-H10-042 | Searchable widget gallery. | Not started
+H10-041 | Categorized widget gallery. | Device verified
+H10-042 | Searchable widget gallery. | Host tested
 H10-043 | Per-widget transparency. | Host tested
 H10-044 | Configurable titles. | Device verified
 H10-045 | Profile and Space compatibility. | Implemented
 H10-046 | Graceful unavailable-data states. | Not started
-H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Not started
+H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Implemented
 
 ## 11. Advanced application organization
 
@@ -602,29 +602,29 @@ H15-057 | All integrations must remain optional. | Not started
 
 ID | Requirement | Implementation
 ---|---|---
-H16-001 | Build a modular Control Center. | Not started
+H16-001 | Build a modular Control Center. | In development
 H16-002 | Implement: | Not started
-H16-003 | Custom tile positioning. | Not started
-H16-004 | Tile resizing. | Not started
-H16-005 | Tile reordering. | Not started
+H16-003 | Custom tile positioning. | Implemented
+H16-004 | Tile resizing. | Implemented
+H16-005 | Tile reordering. | Implemented
 H16-006 | Multiple tile styles. | Not started
-H16-007 | Application shortcuts. | Not started
-H16-008 | Media controls. | Not started
-H16-009 | Network information. | Not started
-H16-010 | System information. | Not started
-H16-011 | Theme switching. | Not started
-H16-012 | Space switching. | Not started
-H16-013 | Profile switching. | Not started
-H16-014 | Ambient shortcuts. | Not started
-H16-015 | Routine shortcuts. | Not started
-H16-016 | Phone Companion access. | Not started
+H16-007 | Application shortcuts. | Implemented
+H16-008 | Media controls. | Implemented
+H16-009 | Network information. | Implemented
+H16-010 | System information. | Implemented
+H16-011 | Theme switching. | Implemented
+H16-012 | Space switching. | Implemented
+H16-013 | Profile switching. | Implemented
+H16-014 | Ambient shortcuts. | Implemented
+H16-015 | Routine shortcuts. | Implemented
+H16-016 | Phone Companion access. | Implemented
 H16-017 | Home Assistant shortcuts. | Not started
 H16-018 | Server status. | Not started
 H16-019 | Privacy mode. | Not started
 H16-020 | Guest mode. | Not started
 H16-021 | Configurable appearance. | Not started
-H16-022 | Only expose real system controls supported by Android and the device. | Not started
-H16-023 | Unsupported controls should be clearly explained or omitted. | Not started
+H16-022 | Only expose real system controls supported by Android and the device. | Implemented
+H16-023 | Unsupported controls should be clearly explained or omitted. | Implemented
 
 ## 17. Notification and discovery experience
 
@@ -804,12 +804,12 @@ H21-026 | Themes. | Host tested
 H21-027 | Wallpaper collections. | Host tested
 H21-028 | Icon and banner packs. | Not started
 H21-029 | Control Center tiles. | Host tested
-H21-030 | Search providers. | Not started
+H21-030 | Search providers. | Host tested
 H21-031 | Space presets. | Host tested
 H21-032 | Ambient presets. | Host tested
 H21-033 | Routine actions. | In development
-H21-034 | Routine conditions. | Not started
-H21-035 | Supported integration adapters. | Not started
+H21-034 | Routine conditions. | Host tested
+H21-035 | Supported integration adapters. | Host tested
 H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Host tested
 H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Host tested
 H21-038 | If advanced executable extensions are considered, perform a separate security and Android compatibility assessment before implementing them. | Not started
@@ -1237,3 +1237,11 @@ H19-003–009/013, H20-003/006/010/013–019/025–026. Follow BACKUP-RECOVERY.m
 Recovery Center saves up to three profile configurations, including archived Spaces, supported preferences, layouts, widgets, folders, themes and disabled routines. Import validates a bounded checksum envelope and stages data in a new unused slot. Images, accounts, private notes and extensions remain separate.
 
 948 Java checks, integration fixtures, offline SDK and 14 Node tests passed on the staged tree. Original signer, installed APK hash, version, first install time and Home resolution verified. English local copy list and Hebrew restore exercised in an earlier isolated lab build. The lab created a new profile, verified its language, disabled rules, Space and widget title, and checked the original selection and data. A repeat lab operation was declined by automatic review. After independent review, host tests covered filter retention, skipped orphan slots, failed commits, clock rollback, changed copies and wrong-type component fallback. External document picker, timeout behavior and post-review restore on TV remain unverified.
+
+## Build 41 · f579429
+
+H10-011/019/022/024/027–031/036–042, H21-030/034–035. Aliases are local, and integration shortcuts have no direct service or account control.
+
+Thirty bilingual widget types, search by title and category, nine new actions or readouts, configurable local refresh intervals, and ten SDK examples. Enabled search aliases map to built-in launcher actions. Integration packages open a review menu. Optional network and playback conditions keep imported routines disabled.
+
+1,206 Java checks, integration fixtures, 14 Node tests and offline SDK passed on the staged source. Inspected the Hebrew gallery and nine-tile layout, English filtered results and the Space picker opened via a focused widget D-pad event in the isolated lab. Preview settings and layout selection unchanged. Confirmed APK identity, installed bytes, first install time and default Home. Manual server results, integration packages, Companion interval round trips and all widget sizes still need broader physical verification.

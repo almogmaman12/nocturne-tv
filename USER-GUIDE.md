@@ -1,5 +1,9 @@
 # Horizon preview · evaluation guide
 
+## Find a widget
+
+Choose Edit Home → Widgets → Search widgets. Search in English or Hebrew, including a custom widget title. The Actions group opens Spaces, manual routines, controls, local servers, Home Assistant and the music player. Server status displays the last manual result in this session. It makes no background requests. To change how often local status is redrawn, edit a supported widget and choose its refresh interval. The CPU count is the number available to Android. The temperature card shows weather.
+
 ## Recover a profile
 
 Open **Profile backups** in the profile picker or Recovery Center. Save on TV for a local copy, or use a document provider for export. Restore to a new profile and review disabled routines before enabling them. See [Backup and recovery](BACKUP-RECOVERY.md) for exclusions and failure handling.
