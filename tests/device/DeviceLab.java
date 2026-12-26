@@ -60,6 +60,30 @@ public final class DeviceLab extends Instrumentation {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("profile".equals(screen) || "restore".equals(screen)) {
+            ProfileBackups copies = new ProfileBackups(c);
+            String current = LocalProfiles.current(c);
+            String original = new Profile(c).json();
+            copies.save();
+            byte[] data = copies.read(copies.list().get(0));
+            ProfileArchive.Preview preview = ProfileArchive.inspect(data);
+            check(preview.sourceName.equals(current) && preview.spaceCount>=2,"profile preview");
+            if ("restore".equals(screen)) {
+                check(!LocalProfiles.names(c).contains("Recovered"),"disposable restore already exists");
+                int id = ProfileArchive.importAsNew(c,data,"Recovered");
+                check(id>0 && current.equals(LocalProfiles.current(c)),"original stays active");
+                check(original.equals(new Profile(c).json()),"original data retained");
+                check(LocalProfiles.select(c,"Recovered",false),"activate restored profile");
+                try {
+                    check(new LocalSpaces(c).names().contains("Library"),"restored Space");
+                    check(language.equals(new Profile(c).get("language","")),"restored language");
+                    for (RoutineEngine.Rule rule : new RoutineEngine(c).rules()) check(!rule.enabled,"safe restore");
+                    check(new LocalSpaces(c).select("Library"),"select recovered Space");
+                    HomeLayouts.Layout layout = new HomeLayouts(c).active();
+                    check(layout != null && "Studio".equals(layout.titles.get("date")),"recovered widget");
+                } finally { check(LocalProfiles.select(c,current,false),"return to source profile"); }
+            }
+        }
         boolean template = "template".equals(screen);
         int before = new RoutineEngine(c).rules().size();
         ExtensionRegistry registry = new ExtensionRegistry(c);
@@ -90,6 +114,7 @@ public final class DeviceLab extends Instrumentation {
             });
         }
         java.lang.reflect.Method open=template ? MainActivity.class.getDeclaredMethod("applyExtension",ExtensionRegistry.Package.class)
+                : ("profile".equals(screen) || "restore".equals(screen)) ? MainActivity.class.getDeclaredMethod("profileBackups")
                 : "sensor".equals(screen) ? MainActivity.class.getDeclaredMethod("homeAssistant")
                 : "folders".equals(screen)
                 ?MainActivity.class.getDeclaredMethod("openFolder",String.class)
@@ -147,7 +172,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

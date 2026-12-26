@@ -17,7 +17,7 @@ import org.json.JSONTokener;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    private static final int ADAPTER_BUILD = 39;
+    private static final int ADAPTER_BUILD = 40;
     private static final int MAX_STORE_CHARS = 2 * MAX_BYTES * MAX_PACKAGES + 4_096;
     private static final String STORE_KEY = "registry";
     private static final String[][] THEME_OPTIONS = {

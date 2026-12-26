@@ -209,8 +209,8 @@ final class LocalSpaces {
     /** Folder covers are shared files. Keep them while any configuration references them. */
     boolean referencesArt(String token) {
         if (token == null || !token.matches("[a-f0-9]{32}")) return true;
-        int profiles = LocalProfiles.names(context).size();
-        for (int profile = 0; profile < profiles; profile++) {
+        // Include unpublished slots too. Interrupted imports can still reference a cover.
+        for (int profile = 0; profile <= 7; profile++) {
             String owner = profile == 0 ? "" : "_p" + profile;
             State state = read(preferences("lucent_spaces", owner));
             if (!state.valid) return true;

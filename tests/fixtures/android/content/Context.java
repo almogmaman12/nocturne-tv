@@ -10,4 +10,5 @@ public final class Context {
     public SharedPreferences getSharedPreferences(String name,int mode) {
         return stores.computeIfAbsent(name,n->new SharedPreferences());
     }
+    public boolean deleteSharedPreferences(String name) { return stores.remove(name) != null; }
 }

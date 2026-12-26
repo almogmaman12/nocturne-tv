@@ -232,6 +232,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) profileDocumentScope = state.getString("profileDocumentScope");
         profile = new Profile(this);
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
@@ -279,6 +280,7 @@ public final class MainActivity extends Activity {
         state.putString("focus", homeFocus);
         state.putString("search", search);
         state.putString("artworkTarget", artworkTarget);
+        state.putString("profileDocumentScope",profileDocumentScope);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -1159,6 +1161,19 @@ public final class MainActivity extends Activity {
                 "המרחב אינו זמין. בדקו את השם ואת שטח האחסון."));
     }
 
+    private String profileDocumentScope;
+
+    private ProfileBackupCenter profileBackupCenter() {
+        return new ProfileBackupCenter(this,rtl(),worker,this::styleLucentDialog,this::profilePicker);
+    }
+
+    private void profileBackups() {
+        if (phone != null) { managePhone(); return; }
+        if (editingHome || phonePreview != null) return;
+        profileDocumentScope = LocalProfiles.suffix(this);
+        profileBackupCenter().show();
+    }
+
     private void profilePicker() {
         if (phone != null) { managePhone(); return; }
         List<String> labels = new ArrayList<>();
@@ -1203,6 +1218,13 @@ public final class MainActivity extends Activity {
             size.setMargins(dp(4),dp(14),dp(4),dp(4));row.addView(person,size);
             if (!add && name.endsWith("✓")) selected=person;
         }
+        TextView backups = text(t("Profile backups","גיבוי פרופיל"),15,WHITE,true);
+        backups.setGravity(Gravity.CENTER);
+        backups.setPadding(dp(16),dp(12),dp(16),dp(12));
+        backups.setFocusable(true);
+        backups.setBackground(lucentActionStyle());
+        backups.setOnClickListener(v -> { dialog.dismiss(); profileBackups(); });
+        panel.addView(backups);
         dialog.show(); styleLucentDialog(dialog);
         dialog.getWindow().setLayout(dp(Math.min(690,Math.max(420,labels.size()*145+40))),-2);
         if (selected!=null) {selected.setFocusableInTouchMode(true);selected.requestFocus();}
@@ -4820,6 +4842,7 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("sound",style,t("Sound Studio","סטודיו צלילים"),this::soundStudio));
         catalog.add(new CommandPalette.Item("phone",tools,t("Phone companion","חיבור טלפון"),this::managePhone));
         catalog.add(new CommandPalette.Item("extensions",tools,t("Extensions","הרחבות"),this::extensions));
+        catalog.add(new CommandPalette.Item("profiles-backup",tools,t("Profile backups","גיבוי פרופיל"),this::profileBackups));
         catalog.add(new CommandPalette.Item("recovery",tools,t("Recovery Center","מרכז שחזור"),this::recoveryCenter));
         catalog.add(new CommandPalette.Item("ha",tools,"Home Assistant",this::homeAssistant));
         catalog.add(new CommandPalette.Item("server",tools,t("Local server status","מצב שרת מקומי"),this::serverHealth));
@@ -6105,7 +6128,7 @@ public final class MainActivity extends Activity {
 
     private void recoveryCenter() {
         if (phone != null) { managePhone(); return; }
-        if (!editingHome) new RecoveryCenter(this, rtl(), worker, this::styleLucentDialog).show();
+        if (!editingHome) new RecoveryCenter(this, rtl(), worker, this::styleLucentDialog, this::profileBackups).show();
     }
 
     private void renderTransfer() {
@@ -7004,6 +7027,14 @@ public final class MainActivity extends Activity {
         }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (request == ProfileBackupCenter.IMPORT || request == ProfileBackupCenter.EXPORT) {
+            boolean match = LocalProfiles.suffix(this).equals(profileDocumentScope);
+            profileDocumentScope = null;
+            if (match && !editingHome && phone == null && phonePreview == null)
+                profileBackupCenter().document(request,uri);
+            else toast(t("The active profile or session changed","הפרופיל הפעיל או החיבור השתנו"));
+            return;
+        }
         if (request == IMPORT_SPACE || request == EXPORT_SPACE || request == IMPORT_EXTENSION) {
             portableDocument(request,uri);
             return;
@@ -7421,6 +7452,18 @@ public final class MainActivity extends Activity {
         if (!isLucent() || safe() || surface == null) return;
         View decor = surface.getDecorView();
         decor.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        int titleId = getResources().getIdentifier("alertTitle","id","android");
+        View heading = titleId == 0 ? null : decor.findViewById(titleId);
+        if (heading instanceof TextView) {
+            heading.setLayoutDirection(decor.getLayoutDirection());
+            heading.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            ((TextView)heading).setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            ViewGroup.LayoutParams titleParams = heading.getLayoutParams();
+            if (titleParams != null) {
+                titleParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                heading.setLayoutParams(titleParams);
+            }
+        }
         surface.setBackgroundDrawable(lucentLight ? shape(0xfff3f1ed, 24) : lucentGlass(decor, 24, true));
         WindowManager.LayoutParams attributes = surface.getAttributes();
         attributes.dimAmount = .28f;

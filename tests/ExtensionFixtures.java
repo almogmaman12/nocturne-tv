@@ -62,7 +62,7 @@ public final class ExtensionFixtures {
 
         String theme = file(filenames[0]).toString();
         rejects(new JSONObject(theme).put("schema", 2).toString());
-        rejects(new JSONObject(theme).put("minLauncherBuild", 40).toString());
+        rejects(new JSONObject(theme).put("minLauncherBuild", 10000).toString());
         rejects(new JSONObject(theme).put("version", "2").toString());
         rejects(new JSONObject(theme).put("url", "https://example.invalid").toString());
         rejects(new JSONObject(theme).put("id", "../sample").toString());

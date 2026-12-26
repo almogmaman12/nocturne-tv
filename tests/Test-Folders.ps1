@@ -13,10 +13,10 @@ if (!$JsonJar) {
 if (!$JsonJar) { throw 'Specify a host org.json JAR using -JsonJar.' }
 $platform = Join-Path $Sdk 'platforms\android-34\android.jar'
 $source = Join-Path $PSScriptRoot '..\app\src\main\java\com\almog\nocturnetv'
-$inputs = @('HomeAssistantEndpoint.java','ArtworkRecovery.java','TimedLyrics.java','CommandSearch.java','ServerHealthEndpoint.java', 'RoutineEngine.java', 'ExtensionRegistry.java', 'ExtensionExamples.java', 'RecoveryStore.java', 'PlaybackMath.java', 'LucentMotion.java', 'LocalSuggestions.java', 'PhoneDraft.java', 'LocalProfiles.java', 'LocalSpaces.java', 'SpaceTransfer.java', 'SpacePreset.java', 'HomeGrid.java', 'HomeLayouts.java', 'FolderTree.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
+$inputs = @('ProfileArchive.java','ProfileBackups.java','HomeAssistantEndpoint.java','ArtworkRecovery.java','TimedLyrics.java','CommandSearch.java','ServerHealthEndpoint.java', 'RoutineEngine.java', 'ExtensionRegistry.java', 'ExtensionExamples.java', 'RecoveryStore.java', 'PlaybackMath.java', 'LucentMotion.java', 'LocalSuggestions.java', 'PhoneDraft.java', 'LocalProfiles.java', 'LocalSpaces.java', 'SpaceTransfer.java', 'SpacePreset.java', 'HomeGrid.java', 'HomeLayouts.java', 'FolderTree.java', 'AppFolders.java', 'FolderArt.java', 'Profile.java', 'LucentThemes.java', 'LocalArtwork.java') |
     ForEach-Object { Join-Path $source $_ }
 $inputs = @($inputs) + @(Join-Path $PSScriptRoot 'FolderFixtures.java')
-$inputs += @('HomeAssistantFixtures.java','FolderTreeFixtures.java','LyricsFixtures.java','RecoveryFixtures.java','ServerHealthFixtures.java', 'RoutineFixtures.java', 'ExtensionFixtures.java', 'SpaceFixtures.java','CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$inputs += @('ProfileArchiveFixtures.java','ProfileBackupFixtures.java','HomeAssistantFixtures.java','FolderTreeFixtures.java','LyricsFixtures.java','RecoveryFixtures.java','ServerHealthFixtures.java', 'RoutineFixtures.java', 'ExtensionFixtures.java', 'SpaceFixtures.java','CompanionFixtures.java','fixtures/android/content/Context.java','fixtures/android/content/SharedPreferences.java') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 New-Item -ItemType Directory -Force -Path $BuildDirectory | Out-Null
 & (Join-Path $Java 'bin\javac.exe') -encoding UTF-8 --release 8 -cp "$platform" -d $BuildDirectory @inputs
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile folder fixtures.' }
@@ -52,3 +52,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Folder tree fixtures failed.' }
 
 & (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.HomeAssistantFixtures
 if ($LASTEXITCODE -ne 0) { throw 'Home Assistant fixtures failed.' }
+
+& (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.ProfileArchiveFixtures
+if ($LASTEXITCODE -ne 0) { throw 'ProfileArchiveFixtures failed.' }
+
+& (Join-Path $Java 'bin\java.exe') -cp "$BuildDirectory;$JsonJar;$platform" com.almog.nocturnetv.ProfileBackupFixtures
+if ($LASTEXITCODE -ne 0) { throw 'ProfileBackupFixtures failed.' }
