@@ -1,6 +1,6 @@
 # Horizon continuation
 
-Build 40 adds configuration copies under Recovery Center. The device lab has already completed the one-time profile restore. Verify the Android document provider separately and prioritize widget discovery, interactive shortcuts, extensions, profile privacy and Companion controls.
+Build 47 (f71c6ee) passed the silent video lifecycle trial in the isolated TV package. Production 46 was installed in place. The next work is the photo library, Theme Studio, Ambient configuration, remaining automation and extension coverage, external dependency checks and independent release audit. Always check the latest verification in TEST-MATRIX.md for later upgrades.
 
 Use only main. Compare git status, git log, the upstream head, Android version, Home resolution and signing certificate. Read the latest build entry in CHANGELOG.md, TEST-MATRIX.md and HORIZON-4.0-MASTER-TRACKER.md first. A build number records a milestone and carries no final release approval.
 

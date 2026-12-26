@@ -1,6 +1,6 @@
 # Changelog
 
-## Horizon developer preview 15 · build 47 · 0eTEMP
+## Horizon developer preview 15 · build 47 · f71c6ee
 
 Native video wallpaper accepts bounded silent H.264 clips. Optional album art follows compatible active playback. Both layers keep a static fallback. APK SHA-256 3609F6E0320C8D74C46F62ADB81230321C50B480D0CBB5601F9866D6CB07FF55.
 

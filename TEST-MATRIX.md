@@ -84,6 +84,6 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 
 1,722 Java checks, 29 Node tests, integration, SDK and both builds passed. The csr_builder tested the journal. The lab verified Remote Right from Home to Search, a Hebrew query returning Spaces, the permission-off Notification Center in English, and the Hebrew switcher with labels. The final alignment and permission copy adjustment was host built after the screenshots. In-place 44 to 46 verified installed bytes, signature, retained install time, default Home and Projectivy. Physical phone pairing, notification history with live traffic and actual snooze/dismissal have not been exercised. No owner notifications were changed.
 
-## Build 47 · 0eTEMP
+## Build 47 · f71c6ee
 
 1,769 Java checks, 29 Node tests, integration and offline SDK fixtures and both signed APKs passed. The csr_builder supplied the lifecycle view and limit tests. The isolated English TV lab validated, imported and played a generated silent four-second gradient. It verified reduced-motion fallback, first frame, hide, resume and a simulated low-memory callback, then removed its test clip. The clip was absent from the production APK. The Android document picker and live album mode require separate verification. Production remains at 46 pending the next combined update.

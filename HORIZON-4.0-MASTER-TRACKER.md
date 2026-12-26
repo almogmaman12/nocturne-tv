@@ -1286,7 +1286,7 @@ Unified local search with the command catalog, added recent search controls, lab
 
 1,722 Java checks, 29 Node tests, integration, SDK and both builds passed. The csr_builder tested the journal. The lab verified Remote Right from Home to Search, a Hebrew query returning Spaces, the permission-off Notification Center in English, and the Hebrew switcher with labels. The final alignment and permission copy adjustment was host built after the screenshots. In-place 44 to 46 verified installed bytes, signature, retained install time, default Home and Projectivy. Physical phone pairing, notification history with live traffic and actual snooze/dismissal have not been exercised. No owner notifications were changed.
 
-## Build 47 · 0eTEMP
+## Build 47 · f71c6ee
 
 H12-022/024–033. No audio playback or TV system settings were changed.
 
