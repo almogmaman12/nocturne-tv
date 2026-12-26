@@ -63,3 +63,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 41 · f579429
 
 1,206 Java checks, integration fixtures, 14 Node tests and offline SDK passed on the staged source. Inspected the Hebrew gallery and nine-tile layout, English filtered results and the Space picker opened via a focused widget D-pad event in the isolated lab. Preview settings and layout selection unchanged. Confirmed APK identity, installed bytes, first install time and default Home. Manual server results, integration packages, Companion interval round trips and all widget sizes still need broader physical verification.
+
+## Build 42 · 0a3b292
+
+1,258 Java checks, 19 Node tests, integrations and offline SDK passed. APK signature matched the existing app. The isolated TV lab verified real JPEG decoding, replacement, rejection of stale or invalid inputs and reload without changing foreground focus. Production installation deferred during active playback on Build 41. Physical Companion and Control Center review pending.

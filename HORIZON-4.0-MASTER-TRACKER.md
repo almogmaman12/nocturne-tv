@@ -263,19 +263,19 @@ H7-033 | The result should feel premium, intentional, and comparable in polish t
 ID | Requirement | Implementation
 ---|---|---
 H8-001 | Create Lucent Intelligence, a fully local personalization and automation engine. | In development
-H8-002 | No paid AI services or cloud inference. | Not started
+H8-002 | No paid AI services or cloud inference. | Implemented
 H8-003 | Implement: | Not started
-H8-004 | Time-of-day application suggestions. | Not started
-H8-005 | Local usage-pattern analysis. | Not started
-H8-006 | Frequently used application recommendations. | Not started
-H8-007 | Intelligent folder suggestions. | Not started
-H8-008 | Automatic application categorization. | Not started
+H8-004 | Time-of-day application suggestions. | Implemented
+H8-005 | Local usage-pattern analysis. | Implemented
+H8-006 | Frequently used application recommendations. | Implemented
+H8-007 | Intelligent folder suggestions. | Implemented
+H8-008 | Automatic application categorization. | Implemented
 H8-009 | Smart folders. | Not started
 H8-010 | Widget recommendations. | Not started
 H8-011 | Contextual Control Center shortcuts. | Not started
-H8-012 | Personalized Home greetings. | Not started
+H8-012 | Personalized Home greetings. | Implemented
 H8-013 | Suggested layout improvements. | Not started
-H8-014 | Recently used application intelligence. | Not started
+H8-014 | Recently used application intelligence. | Implemented
 H8-015 | User-controlled recommendation history. | Host tested
 H8-016 | Explainable recommendations. | Host tested
 H8-017 | Ability to disable every intelligent feature. | Not started
@@ -413,19 +413,19 @@ H11-002 | Nested folders. | Device verified
 H11-003 | Smart folders. | Not started
 H11-004 | Custom folder icons. | Implemented
 H11-005 | Folder cover images. | Implemented
-H11-006 | Folder colors. | Not started
+H11-006 | Folder colors. | Implemented
 H11-007 | Folder appearance presets. | Not started
 H11-008 | Application aliases. | Implemented
 H11-009 | Custom banners. | Implemented
 H11-010 | Application hiding. | Implemented
 H11-011 | Application sorting. | Not started
 H11-012 | Recently installed applications. | Not started
-H11-013 | Frequently used applications. | Not started
+H11-013 | Frequently used applications. | Implemented
 H11-014 | Folder pinning. | Not started
 H11-015 | Dock folder customization. | Not started
-H11-016 | Application usage statistics where permitted. | Not started
-H11-017 | Improved automatic grouping. | Not started
-H11-018 | Preview and approval of bulk organization changes. | Not started
+H11-016 | Application usage statistics where permitted. | Implemented
+H11-017 | Improved automatic grouping. | Implemented
+H11-018 | Preview and approval of bulk organization changes. | Implemented
 H11-019 | Reliable undo. | Not started
 H11-020 | Automatic organization must never silently destroy manual organization. | Not started
 
@@ -557,12 +557,12 @@ H15-016 | Responsive mobile interface. | Implemented
 H15-017 | Hebrew and English. | Host tested
 H15-018 | Correct RTL support. | Host tested
 H15-019 | Installable web application where browser security requirements permit it. | Not started
-H15-020 | Safe handling of local HTTPS certificates. | Not started
+H15-020 | Safe handling of local HTTPS certificates. | Implemented
 H15-021 | Native Android companion option if necessary and practical. | Not started
 H15-022 | Companion features: | Not started
 H15-023 | Remote navigation. | Implemented
 H15-024 | D-pad controls. | Implemented
-H15-025 | Gestures. | Not started
+H15-025 | Gestures. | Implemented
 H15-026 | Launcher search. | Implemented
 H15-027 | Application launching. | Not started
 H15-028 | Home editing. | Implemented
@@ -571,7 +571,7 @@ H15-030 | Widget resizing. | Implemented
 H15-031 | Dock editing. | Implemented
 H15-032 | Folder editing. | Implemented
 H15-033 | Application renaming. | Implemented
-H15-034 | Application artwork uploads. | Not started
+H15-034 | Application artwork uploads. | Host tested
 H15-035 | Wallpaper uploads. | Implemented
 H15-036 | Theme editing. | Implemented
 H15-037 | Space management. | Implemented
@@ -604,10 +604,10 @@ ID | Requirement | Implementation
 ---|---|---
 H16-001 | Build a modular Control Center. | In development
 H16-002 | Implement: | Not started
-H16-003 | Custom tile positioning. | Implemented
-H16-004 | Tile resizing. | Implemented
-H16-005 | Tile reordering. | Implemented
-H16-006 | Multiple tile styles. | Not started
+H16-003 | Custom tile positioning. | Host tested
+H16-004 | Tile resizing. | Host tested
+H16-005 | Tile reordering. | Host tested
+H16-006 | Multiple tile styles. | Host tested
 H16-007 | Application shortcuts. | Implemented
 H16-008 | Media controls. | Implemented
 H16-009 | Network information. | Implemented
@@ -618,11 +618,11 @@ H16-013 | Profile switching. | Implemented
 H16-014 | Ambient shortcuts. | Implemented
 H16-015 | Routine shortcuts. | Implemented
 H16-016 | Phone Companion access. | Implemented
-H16-017 | Home Assistant shortcuts. | Not started
-H16-018 | Server status. | Not started
+H16-017 | Home Assistant shortcuts. | Host tested
+H16-018 | Server status. | Host tested
 H16-019 | Privacy mode. | Not started
 H16-020 | Guest mode. | Not started
-H16-021 | Configurable appearance. | Not started
+H16-021 | Configurable appearance. | Host tested
 H16-022 | Only expose real system controls supported by Android and the device. | Implemented
 H16-023 | Unsupported controls should be clearly explained or omitted. | Implemented
 
@@ -1245,3 +1245,11 @@ H10-011/019/022/024/027–031/036–042, H21-030/034–035. Aliases are local, a
 Thirty bilingual widget types, search by title and category, nine new actions or readouts, configurable local refresh intervals, and ten SDK examples. Enabled search aliases map to built-in launcher actions. Integration packages open a review menu. Optional network and playback conditions keep imported routines disabled.
 
 1,206 Java checks, integration fixtures, 14 Node tests and offline SDK passed on the staged source. Inspected the Hebrew gallery and nine-tile layout, English filtered results and the Space picker opened via a focused widget D-pad event in the isolated lab. Preview settings and layout selection unchanged. Confirmed APK identity, installed bytes, first install time and default Home. Manual server results, integration packages, Companion interval round trips and all widget sizes still need broader physical verification.
+
+## Build 42 · 0a3b292
+
+H15-034, H16-003–007/017–018/021. No changes to the owner’s artwork or active layout.
+
+Companion can replace one visible app banner after preview and confirmation. The TV checks the current Space and artwork revision, re-encodes the image and atomically replaces the selected banner. Control Center offers ordered launcher and system tiles, three styles and a compatibility path for legacy tile lists.
+
+1,258 Java checks, 19 Node tests, integrations and offline SDK passed. APK signature matched the existing app. The isolated TV lab verified real JPEG decoding, replacement, rejection of stale or invalid inputs and reload without changing foreground focus. Production installation deferred during active playback on Build 41. Physical Companion and Control Center review pending.

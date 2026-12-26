@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 10 · build 42 · 0a3b292
+
+Companion can replace one visible app banner after preview and confirmation. The TV checks the current Space and artwork revision, re-encodes the image and atomically replaces the selected banner. Control Center offers ordered launcher and system tiles, three styles and a compatibility path for legacy tile lists. APK SHA-256 5208BB3D94F4E5205B4712AEDCCA6A496B27FB8F0E15CC38D3A665A04CE3DACA.
+
 ## Horizon developer preview 9 · build 41 · f579429
 
 Thirty bilingual widget types, search by title and category, nine new actions or readouts, configurable local refresh intervals, and ten SDK examples. Enabled search aliases map to built-in launcher actions. Integration packages open a review menu. Optional network and playback conditions keep imported routines disabled. APK SHA-256 908EE56D27CC98C522A78568760393DA755BF1FDC2F531E35AA4B95C7F9314F5.
