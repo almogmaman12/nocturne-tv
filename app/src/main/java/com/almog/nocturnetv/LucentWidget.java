@@ -710,10 +710,10 @@ final class LucentWidget extends LinearLayout {
             main.addView(cover);
         }
         LinearLayout label = column();
-        String status = MediaSessions.playing(state) ? t("Playing", "מתנגן")
-                : state != null && state.getState() == PlaybackState.STATE_PAUSED ? t("Paused", "מושהה") : title;
-        label.addView(heading(wide ? app + "   ·   " + status : app));
-        label.addView(value(TextUtils.isEmpty(song) ? status : song.toString()));
+        String status = MediaSessions.status(state, he);
+        boolean hasTitle = !TextUtils.isEmpty(song);
+        label.addView(heading(hasTitle ? app + "   ·   " + status : status));
+        label.addView(value(hasTitle ? song.toString() : app));
         if (!TextUtils.isEmpty(artist)) label.addView(detail(artist.toString()));
         if (tall && !TextUtils.isEmpty(record)) label.addView(detail(record));
         if (MediaSessions.position(state, duration) >= 0) {

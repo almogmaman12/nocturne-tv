@@ -118,6 +118,7 @@ public final class MainActivity extends Activity {
     private HomeLayouts.Layout layoutPreview;
     private String phoneRevision;
     private boolean phoneClosing;
+    private AlertDialog pendingPhoneLaunch;
     private android.graphics.Bitmap uploadedPhoto;
     private boolean loadingPhoto;
     private Jellyfin jellyfin;
@@ -1307,6 +1308,8 @@ public final class MainActivity extends Activity {
             @Override public JSONObject command(JSONObject request,byte[] banner) throws Exception { return phoneCommand(request,banner); }
             @Override public void stopped(boolean error) {
                 phone = null;
+                if (pendingPhoneLaunch != null) pendingPhoneLaunch.dismiss();
+                pendingPhoneLaunch = null;
                 if (pairingDialog != null) pairingDialog.dismiss();
                 pairingDialog = null;
                 boolean reset = phonePreview != null;
@@ -1367,7 +1370,7 @@ public final class MainActivity extends Activity {
         preferences.put("names",names).put("stars",new org.json.JSONArray(stars));
         LocalSpaces catalog = new LocalSpaces(this);
         phoneRevision = phoneVersion();
-        return new JSONObject().put("appArtwork",!profile.readOnly()).put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
+        return new JSONObject().put("requestLaunch",true).put("appArtwork",!profile.readOnly()).put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
                 .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
                 .put("space",catalog.current()).put("spaces",new org.json.JSONArray(catalog.names()))
@@ -1377,10 +1380,49 @@ public final class MainActivity extends Activity {
                 .put("ram",info.availMem/1048576).put("build",getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode());
     }
 
+    private void requestPhoneLaunch(String id) throws Exception {
+        PhoneDraft.require(pendingPhoneLaunch == null && hasWindowFocus() && phonePreview==null
+                && layoutPreview==null && previewPreset==null && "home".equals(page));
+        App selected = apps.get(id);
+        PhoneDraft.require(selected!=null && routineHost.apps().containsKey(id)
+                && getPackageManager().getActivityInfo(selected.component,0).enabled);
+        String scope = LocalSpaces.suffix(this);
+        PhoneLink requester = phone;
+        AlertDialog prompt = new AlertDialog.Builder(this)
+                .setTitle(t("Open app from paired phone?","לפתוח אפליקציה לבקשת הטלפון המחובר?"))
+                .setMessage(selected.label+"\n"+selected.originalLabel+"  ·  "+id+"\n\n"
+                        +t("Opening the app ends this phone session.","פתיחת האפליקציה תסיים את החיבור לטלפון."))
+                .setNegativeButton(t("Cancel","ביטול"),null)
+                .setPositiveButton(t("Open","פתיחה"),(d,w) -> {
+                    if (phone!=requester || !requester.connected() || !resumed || safe() || editingHome
+                            || !scope.equals(LocalSpaces.suffix(this)) || !routineHost.apps().containsKey(id)
+                            || !selected.component.equals(apps.get(id).component)) return;
+                    launchApp(apps.get(id));
+                }).create();
+        pendingPhoneLaunch = prompt;
+        Runnable close = prompt::dismiss;
+        prompt.setOnDismissListener(d -> {
+            handler.removeCallbacks(close);
+            if (pendingPhoneLaunch == prompt) pendingPhoneLaunch = null;
+        });
+        prompt.show();
+        styleLucentDialog(prompt);
+        prompt.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        handler.postDelayed(close,30000);
+    }
+
     private JSONObject phoneCommand(JSONObject request,byte[] banner) throws Exception {
         PhoneDraft.require(!phoneClosing && phone != null && resumed && !editingHome && !safe());
         String op = request.getString("op");
         if ("state".equals(op)) return phoneState();
+        if ("launch-status".equals(op)) return new JSONObject().put("pending",pendingPhoneLaunch!=null);
+        PhoneDraft.require(pendingPhoneLaunch==null);
+        if (PhoneRoutines.handles(op)) {
+            boolean writable = !profile.readOnly() && hasWindowFocus() && phonePreview==null
+                    && layoutPreview==null && previewPreset==null;
+            return PhoneRoutines.command(request,routines,LocalProfiles.current(this),
+                    routineHost::options,routineHost.spaces(),writable);
+        }
         if("snapshot".equals(op)){
             PhoneDraft.require(phonePreview!=null && "home".equals(page) && hasWindowFocus());
             long now=android.os.SystemClock.elapsedRealtime();
@@ -1450,6 +1492,11 @@ public final class MainActivity extends Activity {
             performSearch(query); return new JSONObject();
         }
         PhoneDraft.require(phoneVersion().equals(phoneRevision) && phoneRevision.equals(request.getString("revision")));
+        if ("app-launch".equals(op)) {
+            PhoneDraft.require(request.opt("id") instanceof String && request.length()==3);
+            requestPhoneLaunch(request.getString("id"));
+            return new JSONObject().put("pending",true);
+        }
         if ("app-art-revision".equals(op) || "app-art-save".equals(op)) {
             PhoneDraft.require(hasWindowFocus() && phonePreview==null && layoutPreview==null && previewPreset==null
                     && !profile.readOnly() && request.opt("id") instanceof String);
@@ -4305,11 +4352,7 @@ public final class MainActivity extends Activity {
 
     private android.media.session.MediaController activeMedia() {
         List<android.media.session.MediaController> sessions = LucentNotificationAccess.sessions(this);
-        for (android.media.session.MediaController controller : sessions) {
-            android.media.session.PlaybackState state = controller.getPlaybackState();
-            if (state != null && state.getState() == android.media.session.PlaybackState.STATE_PLAYING) return controller;
-        }
-        return sessions.isEmpty() ? null : sessions.get(0);
+        return MediaSessions.active(sessions, null);
     }
 
     private String mediaTitle(android.media.session.MediaController controller) {
@@ -4320,7 +4363,7 @@ public final class MainActivity extends Activity {
             if (title != null && title.length() > 0) return title.toString();
         }
         App app = apps.get(controller.getPackageName());
-        return app == null ? t("Active media session", "הפעלת מדיה פעילה") : app.label;
+        return app == null ? t("Media session", "הפעלת מדיה") : app.label;
     }
 
     private void showMediaPermissionHelp() {
@@ -4429,7 +4472,7 @@ public final class MainActivity extends Activity {
             source.setTextColor(color);
             App app = c == null ? null : apps.get(c.getPackageName());
             source.setText(c == null ? "" : (app == null ? c.getPackageName() : app.label) + "   ·   " +
-                    (MediaSessions.playing(state) ? t("Playing","מתנגן") : t("Now Playing","מתנגן עכשיו")));
+                    MediaSessions.status(state, rtl()));
             track.setText(mediaTitle(c));
             List<String> details = new ArrayList<>();
             if (metadata!=null) for(String key : Arrays.asList(MediaMetadata.METADATA_KEY_ARTIST,MediaMetadata.METADATA_KEY_ALBUM)) {

@@ -313,16 +313,13 @@ final class MusicStage extends Dialog {
             shownLine = shownNext = -2;
             shownRange = null;
         }
-        if (lyrics == null || state == null || MediaSessions.position(state,duration) < 0
-                || state.getState() == PlaybackState.STATE_STOPPED
-                || state.getState() == PlaybackState.STATE_ERROR) lyricsOpen = false;
+        if (lyrics == null || state == null || MediaSessions.position(state,duration) < 0) lyricsOpen = false;
         applyLyricsVisibility();
     }
 
     private void applyLyricsVisibility() {
         PlaybackState state = authorized ? media.state() : null;
-        boolean available = lyrics != null && state != null && MediaSessions.position(state,duration) >= 0
-                && state.getState() != PlaybackState.STATE_STOPPED && state.getState() != PlaybackState.STATE_ERROR;
+        boolean available = lyrics != null && state != null && MediaSessions.position(state,duration) >= 0;
         if (!available) lyricsOpen = false;
         if (!available && lyricsToggle.hasFocus()) back.requestFocus();
         lyricsToggle.setVisibility(available ? View.VISIBLE : View.GONE);
@@ -530,23 +527,11 @@ final class MusicStage extends Dialog {
         timeline.setVisibility(known ? View.VISIBLE : View.INVISIBLE);
         if (known) timeline.setProgress((int) (1000.0 * position / duration));
         time.setText(known ? MediaSessions.clock(position) + "   /   " + MediaSessions.clock(duration) : "");
-        rate.setText(stateLabel(playback));
+        rate.setText(playback == null ? "" : MediaSessions.status(playback, rtl));
         if (lyricsOpen && lyrics != null && known) renderLyrics(position);
         if (known && MediaSessions.playing(playback) && position < duration)
             stage.postDelayed(ticker, lyricsOpen ? 50 : 1000);
         else if (authorized && lyrics != null) stage.postDelayed(ticker, 1000);
-    }
-
-    private String stateLabel(PlaybackState playback) {
-        if (playback == null) return "";
-        switch (playback.getState()) {
-            case PlaybackState.STATE_PLAYING: return t("Playing", "מתנגן");
-            case PlaybackState.STATE_PAUSED: return t("Paused", "מושהה");
-            case PlaybackState.STATE_BUFFERING: return t("Buffering", "ממתין לטעינה");
-            case PlaybackState.STATE_CONNECTING: return t("Connecting", "מתחבר");
-            case PlaybackState.STATE_STOPPED: return t("Stopped", "נעצר");
-            default: return "";
-        }
     }
 
     private void openAccess() {

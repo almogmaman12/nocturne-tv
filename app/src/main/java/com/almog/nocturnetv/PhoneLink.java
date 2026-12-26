@@ -314,6 +314,8 @@ final class PhoneLink implements AutoCloseable {
     }
 
     private boolean expired() { return SystemClock.elapsedRealtime() >= deadline; }
+    synchronized boolean connected() { return !closed && !expired() && session != null; }
+
     private synchronized boolean authorized(String ip, String auth) {
         return !closed && !expired() && session != null && ip.equals(client) && ("Bearer " + session).equals(auth);
     }

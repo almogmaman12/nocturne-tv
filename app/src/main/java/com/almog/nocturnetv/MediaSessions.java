@@ -92,8 +92,15 @@ final class MediaSessions {
         if (list.isEmpty()) return null;
         if (preferred != null) for (MediaController candidate : list)
             if (preferred.equals(candidate.getSessionToken())) return candidate;
-        for (MediaController candidate : list) if (playing(candidate.getPlaybackState())) return candidate;
-        return list.get(0);
+        MediaController best = list.get(0);
+        int highest = -1;
+        for (MediaController candidate : list) {
+            PlaybackState state = candidate.getPlaybackState();
+            int rank = state == null ? 0 : PlaybackMath.priority(state.getState());
+            if (rank > highest) { best = candidate; highest = rank; }
+            if (playing(state)) break;
+        }
+        return best;
     }
 
     List<MediaController> available() { return available; }
@@ -104,8 +111,12 @@ final class MediaSessions {
         return state != null && state.getState() == PlaybackState.STATE_PLAYING;
     }
 
+    static String status(PlaybackState state, boolean he) {
+        return PlaybackMath.status(state == null ? PlaybackState.STATE_NONE : state.getState(), he);
+    }
+
     static long position(PlaybackState state, long duration) {
-        if (state == null || state.getPosition() < 0 || duration <= 0) return -1;
+        if (state == null || !PlaybackMath.hasTimeline(state.getState()) || state.getPosition() < 0 || duration <= 0) return -1;
         long elapsed = state.getLastPositionUpdateTime() <= 0 ? 0 : SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime();
         return PlaybackMath.extrapolate(state.getPosition(), duration, elapsed, playing(state) ? state.getPlaybackSpeed() : 0);
     }

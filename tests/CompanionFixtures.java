@@ -1,6 +1,7 @@
 package com.almog.nocturnetv;
 
 import android.content.Context;
+import android.media.session.PlaybackState;
 import java.util.*;
 import org.json.*;
 
@@ -27,6 +28,18 @@ public final class CompanionFixtures {
         check("c1".equals(PlaybackMath.next(controllers,new String("b"),x->x.substring(0,1))));
         check("a1".equals(PlaybackMath.next(controllers,"c",x->x.substring(0,1))));
         check("a1".equals(PlaybackMath.next(controllers,"gone",x->x.substring(0,1))));
+        check(!PlaybackMath.hasTimeline(PlaybackState.STATE_NONE));
+        check(!PlaybackMath.hasTimeline(PlaybackState.STATE_ERROR));
+        check(!PlaybackMath.hasTimeline(PlaybackState.STATE_STOPPED));
+        check(!PlaybackMath.hasTimeline(PlaybackState.STATE_CONNECTING));
+        check(PlaybackMath.hasTimeline(PlaybackState.STATE_PAUSED));
+        check(PlaybackMath.hasTimeline(PlaybackState.STATE_PLAYING));
+        check(PlaybackMath.priority(PlaybackState.STATE_NONE) < PlaybackMath.priority(PlaybackState.STATE_PAUSED));
+        check(PlaybackMath.priority(PlaybackState.STATE_PAUSED) < PlaybackMath.priority(PlaybackState.STATE_PLAYING));
+        check(PlaybackMath.status(PlaybackState.STATE_NONE,false).equals("Inactive"));
+        check(PlaybackMath.status(PlaybackState.STATE_ERROR,true).equals("שגיאת הפעלה"));
+        check(PlaybackMath.status(PlaybackState.STATE_PLAYING,true).equals("מתנגן"));
+        check(PlaybackMath.status(-10,false).equals("Inactive"));
         check(PlaybackMath.extrapolate(500,1000,100,1.5f)==650);
         check(PlaybackMath.extrapolate(500,1000,600,1)==1000);
         check(PlaybackMath.extrapolate(500,1000,600,-1)==0);

@@ -8,7 +8,7 @@ main{max-width:690px;margin:auto;padding:24px 17px 140px}header,.row,footer,nav,
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px auto;max-width:285px}.pad button{height:62px;font-size:23px;border-radius:22px}.touch{touch-action:none;user-select:none;display:grid;place-items:center;height:198px;margin:16px 0;border-radius:30px;background:radial-gradient(ellipse at 30% 0%,#a7ddff26,transparent 80%),#0002;border:1px solid var(--line)}.pad button:active,.touch:active{background:#b0ddff42;transform:scale(.98)}button:focus-visible{outline:2px solid var(--ice)}.mode{display:flex;gap:8px}.mode button{flex:1}button{transition:background .16s,transform .14s}footer[hidden]{display:none!important}
 .pad,.code,input[type="range"]{direction:ltr}header .row{justify-content:flex-end}.brand{white-space:nowrap}
 .banner-review{display:block;max-width:100%;max-height:260px;margin:10px auto;border-radius:12px;object-fit:contain}.banner-target{overflow-wrap:anywhere}
-</style></head><body><main><header><bdi class="brand" dir="ltr">◒ NOCTURNE</bdi><div class="row"><span id="connection" role="status">Local pairing</span><button id="language" type="button">עברית</button></div></header>
+.routine-days,.routine-step{border:1px solid var(--line);border-radius:15px;padding:10px;margin:12px 0;min-width:0}.routine-days label{display:inline-flex;margin-inline-end:10px;min-height:44px}.routine-days legend,.routine-step legend{padding:0 6px;color:var(--ice)}.routine-editor{border:0;padding:0;margin:0 0 10px;min-width:0}</style></head><body><main><header><bdi class="brand" dir="ltr">◒ NOCTURNE</bdi><div class="row"><span id="connection" role="status">Local pairing</span><button id="language" type="button">עברית</button></div></header>
 <div id="pair" class="pair"><h1 id="pairTitle">Connect to Lucent</h1><p id="instruction">Scan the QR code on your TV.</p><div class="code" id="digits" dir="ltr"></div></div>
 <div id="editor" hidden><div class="spread"><h1 id="heading">Your Home</h1><small id="owner"></small></div><div id="screen" class="screen"></div><nav id="nav"></nav><section id="content"></section>
 <footer><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="cancel">Cancel</button><button id="preview">TV preview</button><button class="primary grow" id="save">Save</button></footer></div></main><div id="message" role="status"></div>
@@ -17,6 +17,97 @@ main{max-width:690px;margin:auto;padding:24px 17px 140px}header,.row,footer,nav,
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x)),el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 
 const hebrew={
+  "Routines": "שגרות",
+  "Routine management is unavailable.": "ניהול השגרות אינו זמין.",
+  "Close TV dialogs or previews to make changes.": "סגרו חלונות או תצוגות מקדימות בטלוויזיה כדי לערוך.",
+  "Loading routines…": "טוען שגרות…",
+  "Routines could not be loaded.": "טעינת השגרות נכשלה.",
+  "New routine": "שגרה חדשה",
+  "No saved routines": "אין שגרות שמורות",
+  "Routine limit reached.": "הגעתם למספר השגרות המרבי.",
+  "Enable and run routines on the TV.": "אפשר להפעיל ולהריץ שגרות בטלוויזיה.",
+  "Enabled": "מופעלת",
+  "Disabled": "מושבתת",
+  "Edit draft": "עריכת טיוטה",
+  "Edit this routine on the TV.": "את השגרה הזו אפשר לערוך בטלוויזיה.",
+  "Disable routine": "השבתת שגרה",
+  "Delete routine": "מחיקת שגרה",
+  "Disable this routine on the TV?": "להשבית את השגרה הזו בטלוויזיה?",
+  "Permanently delete this disabled routine?": "למחוק לצמיתות את השגרה המושבתת?",
+  "Routine disabled": "השגרה הושבתה",
+  "Routine deleted": "השגרה נמחקה",
+  "Routine draft saved": "טיוטת השגרה נשמרה",
+  "TV routines changed. Close this draft and reopen the latest version.": "השגרות בטלוויזיה השתנו. סגרו את הטיוטה ופתחו את הגרסה העדכנית.",
+  "Could not update the routine. Refresh and check the TV.": "עדכון השגרה נכשל. רעננו ובדקו את הטלוויזיה.",
+  "Routine name": "שם השגרה",
+  "Trigger": "אופן הפעלה",
+  "Manual": "ידנית",
+  "Home schedule": "לוח זמנים במסך הבית",
+  "TV-only trigger or action": "הפעלה או פעולה לעריכה בטלוויזיה בלבד",
+  "Conditions": "תנאים",
+  "Space": "מרחב",
+  "Any Space": "כל מרחב",
+  "Original Home": "הבית המקורי",
+  "Stillwater": "אגם שקט",
+  "Tideline": "קו גאות",
+  "Porcelain": "חרסינה",
+  "Obsidian": "אובסידיאן",
+  "Dusk": "דמדומים",
+  "Solid": "צבע אחיד",
+  "Playback": "ניגון",
+  "Any": "הכול",
+  "Playing": "מתנגן",
+  "Not playing": "לא מתנגן",
+  "Network": "רשת",
+  "Connected": "מחוברת",
+  "Offline": "לא מחוברת",
+  "Active days": "ימים פעילים",
+  "Mon": "ב׳",
+  "Tue": "ג׳",
+  "Wed": "ד׳",
+  "Thu": "ה׳",
+  "Fri": "ו׳",
+  "Sat": "שבת",
+  "Sun": "א׳",
+  "Time window": "חלון זמן",
+  "All day": "כל היום",
+  "Set times": "בחירת שעות",
+  "Start time": "שעת התחלה",
+  "End time": "שעת סיום",
+  "End on the next day": "הסיום ביום הבא",
+  "Priority": "עדיפות",
+  "Normal": "רגילה",
+  "Elevated": "מוגברת",
+  "High": "גבוהה",
+  "Actions": "פעולות",
+  "Action": "פעולה",
+  "Target": "יעד",
+  "Unavailable target": "היעד אינו זמין",
+  "Add action": "הוספת פעולה",
+  "Remove action": "הסרת פעולה",
+  "Move action up": "העברת הפעולה למעלה",
+  "Move action down": "העברת הפעולה למטה",
+  "Switch Space": "מעבר למרחב",
+  "Saved layout": "פריסה שמורה",
+  "Saved theme": "ערכת נושא שמורה",
+  "Ambient style": "סגנון תצוגת אווירה",
+  "Control Center shortcut": "קיצור דרך במרכז הבקרה",
+  "Landscape": "נוף",
+  "Night clock": "שעון לילה",
+  "Glass": "זכוכית",
+  "Weather": "מזג אוויר",
+  "Calendar": "יומן",
+  "Photo slideshow": "מצגת תמונות",
+  "Analog": "אנלוגי",
+  "Review routine": "בדיקת השגרה",
+  "Save disabled draft": "שמירת טיוטה מושבתת",
+  "This routine will be saved disabled.": "השגרה תישמר במצב מושבת.",
+  "Back to editing": "חזרה לעריכה",
+  "Close draft": "סגירת הטיוטה",
+  "Enter a routine name.": "הזינו שם לשגרה.",
+  "Select an active day and a valid time window.": "בחרו יום פעיל וחלון זמן תקין.",
+  "Select an available Space.": "בחרו מרחב זמין.",
+  "Select a target for each action.": "בחרו יעד לכל פעולה.",
   "Local pairing": "חיבור מקומי",
   "Connect to Lucent": "התחברות ל־Lucent",
   "Scan the QR code on your TV.": "סרקו את קוד ה־QR שמופיע בטלוויזיה.",
@@ -264,17 +355,18 @@ function applyLanguage(){
 let previewLanguage='';
 let token=location.hash.slice(1),base,draft,historyBack=[],future=[],tab='Home',selection='',toastTimer,busy=false,previewing=false;
 let bannerEdit=null;
+let routinePage={};
 history.replaceState(null,'','/');
 function notify(s){$('message').textContent=tr(s);clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('message').textContent='',4200)}
-async function call(data,auth='Bearer '+token){
- let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','Authorization':auth},body:JSON.stringify(data),credentials:'omit',cache:'no-store'});
+async function call(data,auth='Bearer '+token,signal){
+ let res=await fetch('/api',{signal,method:'POST',headers:{'Content-Type':'application/json','Authorization':auth},body:JSON.stringify(data),credentials:'omit',cache:'no-store'});
  if(!res.ok){
   let error=Error(res.status===409?'Check the name, available space and TV settings. Refresh with Cancel if the TV changed.':'Connection expired or denied. Scan a new code.');
   error.status=res.status;throw error;
  }
  return res.json()
 }
-function lock(msg){$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;bannerEdit=null;artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;setConnection('Disconnected');$('digits').textContent='';$('pair').hidden=false;setInstruction(msg)}
+function lock(msg){$('editor').inert=false;$('nativePreview')?.remove();sessionStorage.removeItem('lucent');token='';base=draft=null;bannerEdit=null;routinePage={};artCache.clear();historyBack=[];future=[];$('screen').replaceChildren();$('content').replaceChildren();$('editor').hidden=true;setConnection('Disconnected');$('digits').textContent='';$('pair').hidden=false;setInstruction(msg)}
 const b64=data=>btoa(String.fromCharCode(...new Uint8Array(data)));
 async function browserKey(create){
  const db=await new Promise((resolve,reject)=>{
@@ -313,7 +405,7 @@ async function pair(){
  try{let key=keys?b64(await crypto.subtle.exportKey('spki',keys.publicKey)):'';
  token=(await call({pair:digits,key})).session;await connected()}catch(e){lock('Pairing ended. Open Phone companion on the TV and scan again.')}
 }
-function reset(state){base=state;bannerEdit=null;stackPreview.clear();draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
+function reset(state){if(base?.profile!==state.profile||base?.space!==state.space)routinePage={};base=state;bannerEdit=null;stackPreview.clear();draft=copy({layout:state.layout,name:state.name||'My Home',settings:state.settings,themeName:''});historyBack=[];future=[];previewing=false;selection=draft.layout.modules[0]||'';draw()}
 function change(fn){let before=copy(draft);fn();if(JSON.stringify(before)!==JSON.stringify(draft)){historyBack.push(before);if(historyBack.length>16)historyBack.shift();future=[]}draw()}
 function btn(parent,title,fn,cls){
  let b=el('button',title,cls);
@@ -602,12 +694,291 @@ function appBannerPanel(){
   if(bannerEdit===edit){bannerEdit=null;redrawAppBanners()}
  });
 }
+const routineActions={
+ LAYOUT:'Saved layout',THEME:'Saved theme',WALLPAPER:'Wallpaper',SPACE:'Switch Space',
+ AMBIENT:'Ambient style',CONTROL_SHORTCUT:'Control Center shortcut'
+};
+const routineDays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const routinePriorities=['Normal','Elevated','High'];
+const routinePlayback=['Any','Playing','Not playing'];
+const routineNetwork=['Any','Connected','Offline'];
+const routineWallpaper={aurora:'Stillwater',tideline:'Tideline',porcelain:'Porcelain',obsidian:'Obsidian',dusk:'Dusk',solid:'Solid'};
+const routineAmbient={landscape:'Landscape',black:'Night clock',glass:'Glass',playing:'Now playing',
+ weather:'Weather',calendar:'Calendar',photos:'Photo slideshow',analog:'Analog'};
+
+function focusRoutine(name){
+ if(name)document.getElementById('routine-'+name)?.focus?.();
+}
+function redrawRoutines(next){
+ if(!draft||tab!=='Routines')return;
+ const previous=document.activeElement?.id;
+ draw();
+ if(next)focusRoutine(next);
+ else if(previous?.startsWith('routine-'))focusRoutine(previous.slice(8));
+}
+async function refreshRoutines(){
+ const page=routinePage;
+ if(page.busy)return;
+ page.busy=true;
+ page.error='';
+ redrawRoutines();
+ try{
+  page.state=await call({op:'routines'});
+ }catch{
+  page.error='Routines could not be loaded.';
+ }finally{
+  page.busy=false;
+  if(routinePage===page)redrawRoutines();
+ }
+}
+function routineTarget(state,action,value){
+ const options=state.targets[action]||{};
+ if(!Object.hasOwn(options,value))return tr('Unavailable target');
+ if(action==='WALLPAPER'&&Object.hasOwn(routineWallpaper,value))return tr(routineWallpaper[value]);
+  if(action==='AMBIENT'&&Object.hasOwn(routineAmbient,value))return tr(routineAmbient[value]);
+ if(action==='SPACE'&&value==='0')return tr('Original Home');
+ return options[value];
+}
+function routineSpaces(state){
+ return {'-1':tr('Any Space'),...Object.fromEntries(Object.entries(state.spaces)
+  .map(([value,label])=>[value,value==='0'?tr('Original Home'):label]))};
+}
+function routineClock(minute){
+ return Number.isInteger(minute)&&minute>=0
+  ?String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0'):'';
+}
+function routineTitle(rule){
+ return tr(!rule.editable?'TV-only trigger or action':rule.manual?'Manual':'Home schedule');
+}
+function routineDetails(panel,state,rule){
+ const conditions=el('ul');
+ const detail=(label,value)=>conditions.append(el('li',tr(label)+' · '+value));
+ detail('Trigger',routineTitle(rule));
+ if(rule.editable&&!rule.manual){
+  detail('Active days',routineDays.filter((_,index)=>rule.days&(1<<index)).map(tr).join(' · '));
+  detail('Time window',rule.start===-1?tr('All day'):
+   routineClock(rule.start)+' – '+routineClock(rule.end)+(rule.start>rule.end?' · '+tr('End on the next day'):''));
+  detail('Priority',tr(routinePriorities[rule.priority]));
+ }
+ detail('Space',routineSpaces(state)[rule.space]||tr('Unavailable target'));
+ detail('Playback',tr(routinePlayback[rule.playback]));
+ detail('Network',tr(routineNetwork[rule.network]));
+ panel.append(conditions);
+ if(rule.steps.length){
+  panel.append(el('h2',tr('Actions')));
+  const actions=el('ol');
+  rule.steps.forEach(step=>actions.append(el('li',
+   tr(routineActions[step.action])+' · '+routineTarget(state,step.action,step.value))));
+  panel.append(actions);
+ }
+}
+function routineEdit(rule=null){
+ const page=routinePage;
+ const edit=rule?copy(rule):{id:'',name:'',manual:true,days:127,start:-1,end:-1,
+  priority:0,space:-1,playback:0,network:0,steps:[{action:'',value:''}]};
+ delete edit.enabled;
+ delete edit.editable;
+ page.edit=edit;
+ page.editRevision=page.state.revision;
+ page.review=null;
+ redrawRoutines("name");
+}
+function routineIssue(edit,state){
+ if(!edit.name.trim()||/[\p{Cc}\p{Cf}]/u.test(edit.name))return 'Enter a routine name.';
+ if(!edit.manual&&(!edit.days||edit.start!==-1&&(!Number.isInteger(edit.start)
+   ||!Number.isInteger(edit.end)||edit.start===edit.end)))return 'Select an active day and a valid time window.';
+ if(edit.space!==-1&&!Object.hasOwn(state.spaces,String(edit.space)))return 'Select an available Space.';
+ if(edit.steps.some(step=>!Object.hasOwn(state.targets[step.action]||{},step.value)))
+  return 'Select a target for each action.';
+ return '';
+}
+async function mutateRoutine(state,op,extra,worked){
+ const page=routinePage;
+ if(page.busy||page.state!==state||!state.writable)return;
+ page.busy=true;
+ page.error='';
+ redrawRoutines();
+ try{
+  const {profile,revision}=page.state;
+  page.state=await call({op,profile,revision,...extra});
+  page.review=page.edit=null;
+  if(routinePage===page)notify(worked);
+ }catch(e){
+  page.error='Could not update the routine. Refresh and check the TV.';
+  if(e.status===409){
+   try{page.state=await call({op:'routines'})}catch{}
+  }
+ }finally{
+  page.busy=false;
+  if(routinePage===page)redrawRoutines();
+ }
+}
+function routineConfirm(state,rule,disable){
+ const prompt=disable?'Disable this routine on the TV?':'Permanently delete this disabled routine?';
+ if(confirm(rule.name+'\n\n'+tr(prompt)))
+  return mutateRoutine(state,disable?'routine-disable':'routine-delete',{id:rule.id,confirmed:true},
+   disable?'Routine disabled':'Routine deleted');
+}
+function routineAllowedActions(edit,state,index){
+ const other=edit.steps.filter((_,i)=>i!==index);
+ return Object.fromEntries(Object.entries(routineActions).filter(([action])=>
+  Object.keys(state.targets[action]||{}).length&&!other.some(step=>step.action===action||step.action==='SPACE')
+  &&(action!=='SPACE'||other.length===0)).map(([action,label])=>[action,tr(label)]));
+}
+function routineSchedule(panel,edit){
+ const days=el('fieldset',null,'routine-days');
+ days.append(el('legend',tr('Active days')));
+ routineDays.forEach((day,index)=>{
+  const label=el('label',tr(day),'row'),input=el('input');
+  input.id="routine-day"+index;input.type='checkbox';input.checked=Boolean(edit.days&(1<<index));
+  input.onchange=()=>{edit.days=input.checked?edit.days|(1<<index):edit.days&~(1<<index)};
+  label.append(input);days.append(label);
+ });
+ panel.append(days);
+ select(panel,tr('Time window'),{all:tr('All day'),custom:tr('Set times')},edit.start===-1?'all':'custom',value=>{
+  [edit.start,edit.end]=value==='all'?[-1,-1]:[1080,1320];
+  redrawRoutines("window");
+ }).id="routine-window";
+ if(edit.start!==-1){
+  for(const [key,title] of [['start','Start time'],['end','End time']]){
+   const label=el('label',tr(title),'title'),input=el('input');
+   input.id='routine-'+key;input.type='time';input.required=true;input.dir='ltr';input.value=routineClock(edit[key]);
+   input.onchange=()=>{
+    const [hour,minute]=input.value.split(':').map(Number);
+    edit[key]=Number.isInteger(minute)?60*hour+minute:null;
+   };
+   label.append(input);panel.append(label);
+  }
+ }
+ select(panel,tr('Priority'),routinePriorities.map(tr),String(edit.priority),value=>{edit.priority=Number(value)});
+}
+function routineEditPanel(panel,state,edit){
+ const name=el('label',tr('Routine name'),'title'),input=el('input');
+ input.id='routine-name';input.dir='auto';input.maxLength=42;input.value=edit.name;
+ input.oninput=()=>{edit.name=input.value};
+ name.append(input);panel.append(name);
+ select(panel,tr('Trigger'),{manual:tr('Manual'),schedule:tr('Home schedule')},edit.manual?'manual':'schedule',value=>{
+  edit.manual=value==='manual';redrawRoutines('trigger');
+ }).id='routine-trigger';
+ panel.append(el('h2',tr('Conditions')));
+ const spaces=routineSpaces(state);
+ if(!Object.hasOwn(spaces,edit.space))spaces[edit.space]=tr('Unavailable target');
+ select(panel,tr('Space'),spaces,String(edit.space),value=>{edit.space=Number(value)}).id='routine-space';
+ select(panel,tr('Playback'),routinePlayback.map(tr),String(edit.playback),value=>{edit.playback=Number(value)});
+ select(panel,tr('Network'),routineNetwork.map(tr),String(edit.network),value=>{edit.network=Number(value)});
+ if(!edit.manual)routineSchedule(panel,edit);
+ panel.append(el('h2',tr('Actions')));
+ edit.steps.forEach((step,index)=>{
+  const line=el('fieldset',null,'routine-step');
+  line.append(el('legend',tr('Action')+' '+(index+1)));
+  const choices=routineAllowedActions(edit,state,index);
+  if(step.action&&!Object.hasOwn(choices,step.action))choices[step.action]=tr(routineActions[step.action]);
+  select(line,tr('Action'),{'':tr('Select…'),...choices},step.action,value=>{
+   step.action=value;step.value='';redrawRoutines('action'+index);
+  }).id='routine-action'+index;
+  const targets=Object.fromEntries(Object.keys(state.targets[step.action]||{}).map(value=>
+   [value,routineTarget(state,step.action,value)]));
+  if(step.value&&!Object.hasOwn(targets,step.value))targets[step.value]=tr('Unavailable target');
+  const target=select(line,tr('Target'),{'':tr('Select…'),...targets},step.value,value=>{step.value=value});
+  target.id='routine-target'+index;target.disabled=!step.action;
+  const row=el('div',null,'row');
+  for(const [delta,label,symbol] of [[-1,'Move action up','↑'],[1,'Move action down','↓']]){
+   const move=btn(row,symbol,()=>{
+    const next=index+delta;
+    [edit.steps[index],edit.steps[next]]=[edit.steps[next],edit.steps[index]];redrawRoutines('action'+next);
+   });
+   move.setAttribute('aria-label',tr(label));
+   move.disabled=index+delta<0||index+delta>=edit.steps.length;
+  }
+  btn(row,tr('Remove action'),()=>{edit.steps.splice(index,1);redrawRoutines('action'+Math.min(index,edit.steps.length-1))}).disabled=edit.steps.length===1;
+  line.append(row);panel.append(line);
+ });
+ const buttons=el('div',null,'row');
+ btn(buttons,tr('Add action'),()=>{edit.steps.push({action:'',value:''});redrawRoutines('action'+(edit.steps.length-1))}).disabled=
+  edit.steps.length>=state.maxSteps||edit.steps.some(step=>!step.action)
+  ||!Object.keys(routineAllowedActions(edit,state,-1)).length;
+ btn(buttons,tr('Review routine'),()=>{
+  const issue=routineIssue(edit,state);
+  if(issue){
+   const invalid=edit.steps.findIndex(step=>!Object.hasOwn(state.targets[step.action]||{},step.value));
+   const field=issue==='Enter a routine name.'?'name'
+    :issue==='Select an active day and a valid time window.'?(!edit.days?'day0':!Number.isInteger(edit.start)?'start':'end')
+    :issue==='Select an available Space.'?'space':(edit.steps[invalid]?.action?'target':'action')+invalid;
+   focusRoutine(field);return notify(issue);
+  }
+  const review={...copy(edit),name:edit.name.trim()};
+  if(review.manual)Object.assign(review,{days:127,start:-1,end:-1,priority:0});
+  routinePage.review=review;redrawRoutines('back');
+ },'primary').id='routine-review';
+ panel.append(buttons);
+}
+function routinesPanel(){
+ const page=routinePage,state=page.state;
+ const panel=box();
+ if(page.error)panel.append(el('p',tr(page.error),'danger'));
+ if(!state){
+  if(page.busy)panel.append(el('p',tr('Loading routines…')));
+  else btn(panel,tr('Refresh'),refreshRoutines);
+  return;
+ }
+ if(!state.available){
+  panel.append(el('p',tr('Routine management is unavailable.')));
+  btn(panel,tr('Refresh'),refreshRoutines).disabled=!!page.busy;
+  return;
+ }
+ if(page.busy)panel.append(el('p',tr('Loading routines…')));
+ if(!state.writable)panel.append(el('p',tr('Close TV dialogs or previews to make changes.')));
+ if(page.edit){
+  const stale=page.editRevision!==state.revision;
+  if(stale)panel.append(el('p',tr('TV routines changed. Close this draft and reopen the latest version.'),'danger'));
+  if(!stale){
+   const controls=el('fieldset',null,'routine-editor');
+   controls.disabled=page.busy||!state.writable;
+   if(page.review){
+    controls.append(el('h2',page.review.name),el('p',tr('This routine will be saved disabled.')));
+    routineDetails(controls,state,{...page.review,editable:true});
+    const buttons=el('div',null,'row');
+    btn(buttons,tr('Back to editing'),()=>{page.review=null;redrawRoutines('review')}).id='routine-back';
+    btn(buttons,tr('Save disabled draft'),()=>mutateRoutine(state,'routine-save',
+     {draft:page.review,reviewed:true},'Routine draft saved'),'primary');
+    controls.append(buttons);
+   }else routineEditPanel(controls,state,page.edit);
+   panel.append(controls);
+  }
+  btn(panel,tr('Close draft'),()=>{page.review=page.edit=null;redrawRoutines()}).disabled=!!page.busy;
+  if(page.error||!state.writable)btn(panel,tr('Refresh'),refreshRoutines).disabled=!!page.busy;
+  return;
+ }
+ panel.append(el('p',tr('Enable and run routines on the TV.')));
+ const buttons=el('div',null,'row');
+ btn(buttons,tr('New routine'),()=>routineEdit(),'primary').disabled=
+  !state.writable||!!page.busy||state.rules.length>=state.maxRules
+  ||!Object.values(state.targets).some(targets=>Object.keys(targets).length);
+ btn(buttons,tr('Refresh'),refreshRoutines).disabled=!!page.busy;
+ panel.append(buttons);
+ if(!state.rules.length)panel.append(el('p',tr('No saved routines')));
+ if(state.rules.length>=state.maxRules)panel.append(el('small',tr('Routine limit reached.')));
+ state.rules.forEach(rule=>{
+  const card=box();
+  const title=el('h2',rule.name);title.dir='auto';
+  card.append(title,el('small',tr(rule.enabled?'Enabled':'Disabled')));
+  routineDetails(card,state,rule);
+  if(!rule.editable)card.append(el('small',tr('Edit this routine on the TV.')));
+  const row=el('div',null,'row');
+  if(rule.enabled)btn(row,tr('Disable routine'),()=>routineConfirm(state,rule,true),'danger').disabled=!!page.busy||!state.writable;
+  else{
+   if(rule.editable)btn(row,tr('Edit draft'),()=>routineEdit(rule)).disabled=!!page.busy||!state.writable;
+   btn(row,tr('Delete routine'),()=>routineConfirm(state,rule,false),'danger').disabled=!!page.busy||!state.writable;
+  }
+  card.append(row);
+ });
+}
 function draw(){
  $('nativePreview')?.remove();
  let d=draft.layout,s=draft.settings;$('heading').textContent=tr(tab);$('owner').textContent=[base.profile,base.space,draft.name].filter(Boolean).join(' · ');drawScreen();$('content').replaceChildren();$('undo').disabled=!historyBack.length;$('redo').disabled=!future.length;
  if(!$('nav').children.length){
-  for(const name of ['Home','Remote','Apps','Dock','Folders','Style','Wallpaper','Controls','Layouts','TV']){
-   btn($('nav'),tr(name),()=>{tab=name;draw()}).dataset.tab=name;
+  for(const name of ['Home','Remote','Apps','Dock','Folders','Style','Wallpaper','Controls','Layouts','Routines','TV']){
+   btn($('nav'),tr(name),async()=>{tab=name;draw();if(name==='Routines')await refreshRoutines()}).dataset.tab=name;
   }
  }
  for(const button of $('nav').children){
@@ -617,9 +988,11 @@ function draw(){
   if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
  }
  let p;
- $('screen').hidden=tab==='Remote';$('screen').style.display=tab==='Remote'?'none':'';
- document.querySelector('footer').hidden=tab==='Remote';
+ const dedicated=tab==='Remote'||tab==='Routines';
+ $('screen').hidden=dedicated;$('screen').style.display=dedicated?'none':'';
+ document.querySelector('footer').hidden=dedicated;
  if(tab==='Remote'){remotePanel();return}
+ if(tab==='Routines'){routinesPanel();return}
  if(tab==='Home'){
   $('content').append(el('small',tr('Drag a widget to move it. Preview on TV to check placement and style. New photo uploads appear on TV after saving.')));
   if(cell(selection)){let k=selection,a=cell(k);p=box(base.widgets[k]);let r=el('div',null,'row');for(let [w,h] of [[4,2],[6,2],[6,3],[4,4],[8,4]])btn(r,w+'×'+h,()=>locate(k,w,h),a[2]===w&&a[3]===h?'on':'');p.append(r);
@@ -696,6 +1069,35 @@ function draw(){
  }
 }
 let touchMode=false;
+async function requestAppLaunch(id){
+ if(!base?.requestLaunch||!Object.hasOwn(base.apps,id)||!id||$('editor').inert)return;
+ const current=base;
+ if(!confirm(bilingual('Ask the TV to open '+base.apps[id]+'? Approving on TV closes the session and discards unsaved changes.','לבקש מהטלוויזיה לפתוח את '+base.apps[id]+'? אישור בטלוויזיה יסיים את החיבור וימחק שינויים שלא נשמרו.')))return;
+ $('editor').inert=true;
+ let waiting=false;
+ try{
+  const result=await call({op:'app-launch',revision:current.revision,id});
+  if(current!==base||!result.pending)return;
+  waiting=true;
+  notify(bilingual('Confirm on the TV with its remote within 30 seconds.','אשרו עם שלט הטלוויזיה בתוך 30 שניות.'));
+  clearTimeout(toastTimer);
+  for(let i=0;i<33&&current===base;i++){
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   if(current!==base)return;
+   const status=await call({op:'launch-status'},undefined,globalThis.AbortSignal?.timeout?.(5000));
+   if(current!==base)return;
+   if(!status.pending){
+    notify(bilingual('The TV prompt closed. You can continue editing.','הבקשה בטלוויזיה נסגרה. ניתן להמשיך בעריכה.'));
+    return;
+   }
+  }
+  if(current===base)notify(bilingual('Check the TV for the result.','בדקו את התוצאה בטלוויזיה.'));
+ }catch(e){
+  if(current!==base)return;
+  if(waiting||e.status===403)lock('Session ended. Open Phone companion on TV.');
+  else notify(bilingual('Return to Nocturne Home and close previews before launching.','חזרו למסך הבית של Nocturne וסגרו תצוגות מקדימות לפני הפתיחה.'));
+ }finally{if(current===base)$('editor').inert=false}
+}
 function remotePanel(){
  let p=box(tr('Launcher remote')),m=el('div',null,'mode');p.append(m);
  for(let [name,on] of [['D-pad',false],['Touchpad',true]])btn(m,tr(name),()=>{touchMode=on;draw()},touchMode===on?'on':'');
@@ -718,6 +1120,12 @@ function remotePanel(){
  }
  let status=el('small',tr('Controls Nocturne while it is open'));btn(p,tr('↩ Back'),()=>send('back'));p.append(status);
  let form=el('form'),q=el('input');q.placeholder=tr('Type to search on TV');q.dir='auto';q.maxLength=80;form.append(q);form.onsubmit=e=>{e.preventDefault();if(q.value.trim())run('search',{query:q.value})};form.append(el('button',tr('Search TV')));p.append(form);
+ if(base.requestLaunch){
+  let appsPanel=box(bilingual('Open an app','פתיחת אפליקציה'));
+  let picker=select(appsPanel,bilingual('Available on TV','זמין בטלוויזיה'),{'':tr('Select…'),...base.apps},'',id=>{request.disabled=!id});
+  const request=btn(appsPanel,bilingual('Request on TV','בקשת פתיחה בטלוויזיה'),()=>requestAppLaunch(picker.value));
+  request.disabled=true;
+ }
  let player=box(tr('Now playing'));
  async function refresh(){
    if(!player.isConnected||document.hidden)return;
