@@ -23,15 +23,22 @@ final class ExtensionManager {
     private final Activity activity;
     private final boolean hebrew;
     private final ExtensionRegistry registry;
+    private final ExtensionOptions options;
     private final Runnable importFile;
     private final Consumer<ExtensionRegistry.Package> apply;
     private final Consumer<AlertDialog> style;
 
     private ExtensionManager(Activity activity, boolean hebrew, Runnable importFile,
                              Consumer<ExtensionRegistry.Package> apply, Consumer<AlertDialog> style) {
-        this.activity = activity;
-        this.hebrew = hebrew;
-        this.registry = new ExtensionRegistry(activity);
+        this(activity,hebrew,importFile,apply,style,activity);
+    }
+
+    ExtensionManager(Activity activity,boolean hebrew,Runnable importFile,Consumer<ExtensionRegistry.Package> apply,
+                     Consumer<AlertDialog> style,android.content.Context storage) {
+        this.activity=activity;
+        this.hebrew=hebrew;
+        this.registry=new ExtensionRegistry(storage);
+        this.options=new ExtensionOptions(storage);
         this.importFile = importFile;
         this.apply = apply;
         this.style = style;
@@ -44,26 +51,37 @@ final class ExtensionManager {
 
     static void importPackage(Activity a, boolean rtl, String json, Runnable onChanged, Consumer<AlertDialog> style) {
         ExtensionManager manager = new ExtensionManager(a, rtl, null, null, style);
-        try { manager.review(ExtensionRegistry.parse(json), onChanged); }
-        catch (JSONException invalid) {
-            manager.message(manager.t("Unable to read extension",
-                    "לא ניתן לקרוא את ההרחבה"), manager.t("Use a valid and compatible Horizon JSON package.",
-                    "יש לבחור קובץ JSON תקין ותואם ל־Horizon."));
+        try {
+            if (ExtensionDocument.isCatalog(json)) {
+                manager.catalog(ExtensionDocument.catalog(json),onChanged,"","");
+            } else manager.review(ExtensionRegistry.parse(json),onChanged);
+        } catch (JSONException invalid) {
+            String reason=invalid.getMessage()==null?"":invalid.getMessage();
+            String detail=reason.contains("Compatibility")
+                    ? manager.t("The manifest version or minimum launcher build is incompatible. Current build · ",
+                            "גרסת המפרט או גרסת המשגר הנדרשת אינן תואמות. גרסה נוכחית · ")+ExtensionRegistry.ADAPTER_BUILD
+                    : reason.contains("apability")
+                    ? manager.t("This capability does not match a supported adapter.","ההרשאה המבוקשת אינה מתאימה למתאם נתמך.")
+                    : reason.contains("Duplicate package")
+                    ? manager.t("The catalog contains the same package twice.","הקטלוג כולל את אותה הרחבה פעמיים.")
+                    : manager.t("Choose a valid Horizon JSON package or catalog up to 16 KiB.",
+                            "בחרו הרחבה או קטלוג תקינים בפורמט JSON של Horizon בגודל עד 16 ק״ב.");
+            manager.message(manager.t("Unable to read extension","לא ניתן לקרוא את ההרחבה"),detail);
         }
     }
 
     private String t(String english, String hebrewText) { return hebrew ? hebrewText : english; }
 
-    private void showInstalled(String filter) {
+    void showInstalled(String filter) {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         try {
-            for (ExtensionRegistry.Package item : registry.list()) {
-                String title = item.title(hebrew);
-                String query = (title + " " + category(item.type) + " " + item.id).toLowerCase(Locale.ROOT);
+            for (ExtensionRegistry.Package item : options.sorted(registry.list())) {
+                String title = options.title(item,hebrew);
+                String query = (title + " " +item.name+" "+item.nameHe+" "+ category(item.type) + " " + item.id).toLowerCase(Locale.ROOT);
                 if (!query.contains(filter.toLowerCase(Locale.ROOT))) continue;
-                labels.add(title + "   ·   " + category(item.type) + "   ·   "
-                        + (item.enabled ? t("Enabled", "פעילה") : t("Disabled", "מושבתת")));
+                labels.add((options.pinned(item.id)?"★  ":"")+title + "   ·   " + category(item.type) + "   ·   "
+                        + (!options.allowed(item.id)?t("Blocked here","חסומה כאן"):item.enabled ? t("Enabled", "פעילה") : t("Disabled", "מושבתת")));
                 actions.add(() -> installedDetails(item));
             }
         } catch (JSONException invalid) {
@@ -76,6 +94,7 @@ final class ExtensionManager {
         menu.add(filter.isEmpty() ? t("Search installed extensions", "חיפוש בהרחבות מותקנות")
                 : t("Clear search", "ניקוי החיפוש"));
         menu.add(t("Extension diagnostics", "אבחון הרחבות"));
+        menu.add(t("Check for updates","בדיקת עדכונים"));
         menu.addAll(labels);
         show(new AlertDialog.Builder(activity)
                 .setTitle(t("Horizon extensions", "הרחבות Horizon"))
@@ -85,7 +104,8 @@ final class ExtensionManager {
                         case 1: importFile.run(); break;
                         case 2: if (filter.isEmpty()) search(); else showInstalled(""); break;
                         case 3: diagnostics(false); break;
-                        default: actions.get(index - 4).run();
+                        case 4: checkUpdates(); break;
+                        default: actions.get(index - 5).run();
                     }
                 }).setNegativeButton(t("Close", "סגירה"), null));
     }
@@ -101,17 +121,102 @@ final class ExtensionManager {
     }
 
     private void browse() {
-        final List<ExtensionRegistry.Package> samples;
-        try { samples = ExtensionExamples.all(); }
-        catch (JSONException invalid) {
-            message(t("Examples unavailable", "הדוגמאות אינן זמינות"), t("Try importing from a file.", "אפשר לייבא הרחבה מקובץ."));
-            return;
+        try { catalog(ExtensionExamples.all(),()->showInstalled(""),"",""); }
+        catch (JSONException invalid) { writeError(); }
+    }
+
+    private void catalog(List<ExtensionRegistry.Package> packages,Runnable done,String query,String type) {
+        if (!options.live()) return;
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        java.util.Map<String,ExtensionRegistry.Package> installed=new java.util.HashMap<>();
+        try { for (ExtensionRegistry.Package item:registry.list()) installed.put(item.id,item); }
+        catch (JSONException invalid) { diagnostics(true);return; }
+        labels.add(query.isEmpty()?t("Search catalog","חיפוש בקטלוג"):t("Clear search","ניקוי החיפוש")+"  ·  "+query);
+        actions.add(()->{
+            if (!query.isEmpty()) {catalog(packages,done,"",type);return;}
+            EditText input=new EditText(activity);
+            input.setSingleLine(true);input.setHint(t("Name, category or ID","שם, קטגוריה או מזהה"));
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+            show(new AlertDialog.Builder(activity).setTitle(t("Search catalog","חיפוש בקטלוג")).setView(input)
+                    .setPositiveButton(t("Search","חיפוש"),(d,w)->catalog(packages,done,input.getText().toString().trim(),type))
+                    .setNegativeButton(t("Cancel","ביטול"),(d,w)->catalog(packages,done,query,type)));
+        });
+        labels.add(t("Category","קטגוריה")+"  ·  "+(type.isEmpty()?t("All","הכול"):category(type)));
+        actions.add(()->{
+            List<String> types=new ArrayList<>(),names=new ArrayList<>();
+            types.add("");names.add(t("All categories","כל הקטגוריות"));
+            for (ExtensionRegistry.Package item:packages) if (!types.contains(item.type)) {
+                types.add(item.type);names.add(category(item.type));
+            }
+            show(new AlertDialog.Builder(activity).setTitle(t("Categories","קטגוריות"))
+                    .setItems(names.toArray(new String[0]),(d,i)->catalog(packages,done,query,types.get(i)))
+                    .setNegativeButton(t("Back","חזרה"),(d,w)->catalog(packages,done,query,type)));
+        });
+        for (ExtensionRegistry.Package item:packages) {
+            if (!type.isEmpty() && !type.equals(item.type)) continue;
+            if (!query.isEmpty() && !CommandSearch.matches(CommandSearch.fold(item.id+" "+item.name+" "+item.nameHe+" "+category(item.type)
+                    +" "+item.description(hebrew)),CommandSearch.fold(query).split(" "))) continue;
+            ExtensionRegistry.Package prior=installed.get(item.id);
+            boolean newer=prior!=null && prior.type.equals(item.type) && prior.version<item.version;
+            String state=prior==null?"":newer?t("Update","עדכון"):prior.type.equals(item.type)?
+                    t("Installed","מותקנת"):t("ID conflict","מזהה תפוס");
+            labels.add(item.title(hebrew)+"   ·   "+category(item.type)+(state.isEmpty()?"":"   ·   "+state));
+            actions.add(()->{
+                if (prior==null || newer) review(item,()->catalog(packages,done,query,type));
+                else show(new AlertDialog.Builder(activity).setTitle(item.title(hebrew))
+                        .setView(detailsView(item,details(item)+"\n\n"+state+"   ·   v"+prior.version))
+                        .setNegativeButton(t("Back","חזרה"),(d,w)->catalog(packages,done,query,type)));
+            });
         }
-        List<String> labels = new ArrayList<>();
-        for (ExtensionRegistry.Package item : samples) labels.add(item.title(hebrew) + "   ·   " + category(item.type));
-        show(new AlertDialog.Builder(activity).setTitle(t("Included examples", "דוגמאות כלולות"))
-                .setItems(labels.toArray(new String[0]), (dialog, index) -> review(samples.get(index), () -> showInstalled("")))
-                .setNegativeButton(t("Back", "חזרה"), (dialog, which) -> showInstalled("")));
+        String title=t("Offline catalog","קטלוג מקומי")+"   ·   "+(actions.size()-2)+" / "+packages.size();
+        show(new AlertDialog.Builder(activity).setTitle(title).setItems(labels.toArray(new String[0]),
+                (dialog,index)->actions.get(index).run()).setNegativeButton(t("Installed","מותקנות"),(d,w)->done.run()));
+    }
+
+    private void checkUpdates() {
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        try {
+            for (ExtensionRegistry.Package item:registry.list()) {
+                ExtensionRegistry.Package next=ExtensionExamples.updateFor(item);
+                if (next==null) continue;
+                labels.add(item.title(hebrew)+"    v"+item.version+" → v"+next.version);
+                actions.add(()->review(next,this::checkUpdates));
+            }
+        } catch (JSONException invalid) { writeError(); return; }
+        labels.add(t("Check a package or catalog file","בדיקת קובץ הרחבה או קטלוג"));
+        actions.add(importFile);
+        show(new AlertDialog.Builder(activity).setTitle(t("Included updates","עדכונים כלולים")+"   ·   "+(actions.size()-1))
+                .setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run())
+                .setNegativeButton(t("Back","חזרה"),(d,w)->showInstalled("")));
+    }
+
+    private void settings(ExtensionRegistry.Package item) {
+        if (ExtensionDocument.current(registry,item)==null || !options.live()) { writeError(); return; }
+        boolean pinned=options.pinned(item.id),allowed=options.allowed(item.id);
+        String[] labels={
+            pinned?t("Unpin from top","ביטול הצמדה"):t("Pin to top","הצמדה לראש הרשימה"),
+            allowed?t("Block actions in this Space","חסימת פעולות במרחב הזה"):t("Allow actions in this Space","מתן אפשרות לפעול במרחב הזה"),
+            t("Local display name","שם תצוגה מקומי")
+        };
+        show(new AlertDialog.Builder(activity).setTitle(options.title(item,hebrew)).setItems(labels,(d,i)->{
+            if (i==2) {
+                EditText name=new EditText(activity);
+                name.setSingleLine(true);
+                name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});
+                name.setHint(t("Leave empty for original","השאירו ריק לשם המקורי"));
+                String current=options.title(item,hebrew);
+                if (!current.equals(item.title(hebrew))) name.setText(current);
+                show(new AlertDialog.Builder(activity).setTitle(labels[i]).setView(name)
+                        .setPositiveButton(t("Save","שמירה"),(a,w)->configure(item,"name",name.getText().toString()))
+                        .setNegativeButton(t("Cancel","ביטול"),(a,w)->settings(item)));
+            } else configure(item,i==0?"pin":"block",(i==0?!pinned:allowed)?"on":"off");
+        }).setNegativeButton(t("Back","חזרה"),(d,w)->manage(item)));
+    }
+
+    private void configure(ExtensionRegistry.Package item,String key,String value) {
+        if (options.configure(registry,item,key,value)) showInstalled(""); else writeError();
     }
 
     private void review(ExtensionRegistry.Package item, Runnable onChanged) {
@@ -125,7 +230,7 @@ final class ExtensionManager {
                         + t("Install or update this package?", "להתקין או לעדכן את ההרחבה?") + " " + next))
                 .setPositiveButton(t("Install or update", "התקנה או עדכון"), (dialog, which) -> {
                     try {
-                        if (registry.install(item)) {
+                        if (options.live() && registry.install(item)) {
                             Toast.makeText(activity, t("Extension saved", "ההרחבה נשמרה"), Toast.LENGTH_SHORT).show();
                             onChanged.run();
                         } else message(t("Extension could not be saved", "לא ניתן לשמור את ההרחבה"),
@@ -140,7 +245,9 @@ final class ExtensionManager {
                 .setView(detailsView(item, details(item)))
                 .setNeutralButton(t("Manage", "ניהול"), (dialog, which) -> manage(item))
                 .setNegativeButton(t("Back", "חזרה"), (dialog, which) -> showInstalled(""));
-        if (!item.enabled)
+        if (!options.allowed(item.id))
+            builder.setPositiveButton(t("Space settings","הגדרות מרחב"),(d,w)->settings(item));
+        else if (!item.enabled)
             builder.setPositiveButton(t("Enable", "הפעלה"), (dialog, which) -> changeEnabled(item, true));
         else if ("integrations".equals(item.type))
             builder.setPositiveButton(t("Review shortcuts", "בדיקת קיצורים"), (dialog, which) -> apply.accept(item));
@@ -152,6 +259,8 @@ final class ExtensionManager {
     private void manage(ExtensionRegistry.Package item) {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        labels.add(t("Extension settings","הגדרות ההרחבה"));
+        actions.add(()->settings(item));
         if (item.enabled) {
             labels.add(t("Disable", "השבתה"));
             actions.add(() -> changeEnabled(item, false));
@@ -182,7 +291,7 @@ final class ExtensionManager {
                 .setNegativeButton(t("Cancel", "ביטול"), (dialog, which) -> manage(item))
                 .setPositiveButton(t("Restore", "שחזור"), (dialog, which) -> {
                     try {
-                        if (registry.rollback(item.id, item.version)) showInstalled("");
+                        if (options.live() && ExtensionDocument.current(registry,item)!=null && registry.rollback(item.id, item.version)) showInstalled("");
                         else writeError();
                     } catch (JSONException invalid) { writeError(); }
                 }).show();
@@ -191,7 +300,8 @@ final class ExtensionManager {
     }
 
     private void diagnostics(boolean unreadable) {
-        int available = registry.recoveryCount();
+        ExtensionRegistry.Diagnostics report=registry.diagnostics();
+        int available = report.snapshotCount;
         String details;
         if (unreadable) {
             details = t("The installed extension list could not be read.", "לא ניתן לקרוא את רשימת ההרחבות המותקנות.");
@@ -215,21 +325,41 @@ final class ExtensionManager {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                 .setTitle(t("Extension diagnostics", "אבחון הרחבות")).setMessage(details)
                 .setNegativeButton(t("Back", "חזרה"), unreadable ? null : (dialog, which) -> showInstalled(""));
-        if (unreadable && available >= 0) builder.setPositiveButton(t("Review restore", "בדיקת שחזור"),
-                (dialog, which) -> confirmRecovery(available));
+        if (unreadable && report.repairAvailable) {
+            builder.setPositiveButton(t("Review repair","בדיקת תיקון"),(dialog,which)->confirmRecovery(report));
+        } else if (unreadable) {
+            builder.setMessage(details+"\n\n"+(report.archiveLimitReached
+                    ? t("The four retained copies are full. The current list was left intact.",
+                        "כל ארבעת מקומות השמירה מלאים. הרשימה הקיימת נשמרה ללא שינוי.")
+                    : report.originalTooLarge?t("This list exceeds the safe archive limit. The original is unchanged.",
+                        "הרשימה חורגת ממגבלת הגיבוי הבטוח. המקור לא שונה.")
+                    : t("No safe repair is available. The original is unchanged.",
+                        "אין אפשרות לתיקון בטוח. המקור לא שונה.")));
+        }
         show(builder);
     }
 
-    private void confirmRecovery(int count) {
-        AlertDialog confirmation = new AlertDialog.Builder(activity)
-                .setTitle(t("Restore the extension list?", "לשחזר את רשימת ההרחבות?"))
-                .setMessage(t("Recover packages from the last readable list. Existing Home settings stay in place. Packages to restore · ",
-                        "ההרחבות ישוחזרו מהרשימה הקריאה האחרונה. הגדרות מסך הבית נשארות כפי שהן. הרחבות לשחזור · ") + count)
-                .setNegativeButton(t("Cancel", "ביטול"), (dialog, which) -> diagnostics(true))
-                .setPositiveButton(t("Restore", "שחזור"), (dialog, which) -> {
+    private void confirmRecovery(ExtensionRegistry.Diagnostics report) {
+        String explanation=report.usesSnapshot
+                ? t("Recover the previous readable list. Restored extensions will be disabled.",
+                    "שחזור הרשימה הקריאה הקודמת. ההרחבות המשוחזרות יושבתו.")
+                : t("Keep valid packages and their current states. Omit unreadable packages and damaged rollback data.",
+                    "שמירת הרחבות תקינות ומצבן הנוכחי. הרחבות לא קריאות ונתוני גרסה פגומים יושמטו.");
+        String summary=explanation+"\n\n"+t("Packages after repair · ","הרחבות לאחר התיקון · ")+report.retainedCount
+                +"\n"+t("Unreadable entries · ","רשומות לא קריאות · ")+report.invalidRows
+                +"\n"+t("Damaged previous versions · ","גרסאות קודמות פגומות · ")+report.invalidRollbacks
+                +"\n\n"+t("Keep the original list in private storage. Home settings are unchanged.",
+                        "הרשימה המקורית תישמר באחסון הפרטי. הגדרות הבית יישארו ללא שינוי.");
+        AlertDialog confirmation=new AlertDialog.Builder(activity)
+                .setTitle(t("Repair the extension list?","לתקן את רשימת ההרחבות?")).setMessage(summary)
+                .setNegativeButton(t("Cancel","ביטול"),(dialog,which)->diagnostics(true))
+                .setPositiveButton(t("Repair","תיקון"),(dialog,which)->{
                     try {
-                        if (registry.recover()) showInstalled("");
-                        else writeError();
+                        if (options.live() && registry.repair(report)) {
+                            if (apply!=null) showInstalled("");
+                            else message(t("Repair complete","התיקון הסתיים"),t("Reopen Extensions to review the list.",
+                                    "פתחו שוב את ההרחבות כדי לעיין ברשימה."));
+                        } else writeError();
                     } catch (JSONException invalid) { writeError(); }
                 }).show();
         style.accept(confirmation);
@@ -238,7 +368,7 @@ final class ExtensionManager {
 
     private void changeEnabled(ExtensionRegistry.Package item, boolean enabled) {
         try {
-            if (registry.enable(item.id, enabled)) showInstalled("");
+            if (options.live() && ExtensionDocument.current(registry,item)!=null && registry.enable(item.id, enabled)) showInstalled("");
             else writeError();
         } catch (JSONException invalid) { writeError(); }
     }
@@ -249,7 +379,7 @@ final class ExtensionManager {
                 .setNegativeButton(t("Cancel", "ביטול"), (dialog, which) -> installedDetails(item))
                 .setPositiveButton(t("Remove", "הסרה"), (dialog, which) -> {
                     try {
-                        if (registry.remove(item.id)) showInstalled("");
+                        if (options.live() && ExtensionDocument.current(registry,item)!=null && registry.remove(item.id)) {options.removed(item.id);showInstalled("");}
                         else writeError();
                     } catch (JSONException invalid) { writeError(); }
                 }));
@@ -372,7 +502,7 @@ final class ExtensionManager {
         }
         return item.description(hebrew) + "\n\n" + category(item.type) + "   ·   "
                 + t("Version ", "גרסה ") + item.version + "\n" + item.id
-                + "\n" + t("Launcher build required · ", "גרסת משגר נדרשת · ") + item.minLauncherBuild + "\n\n"
+                + "\n" + t("Compatible · current build ", "תואם · גרסה נוכחית ") + ExtensionRegistry.ADAPTER_BUILD + t(" · minimum ", " · נדרשת לפחות ") + item.minLauncherBuild + "\n\n"
                 + capability + "\n" + change;
     }
 

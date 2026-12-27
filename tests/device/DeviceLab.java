@@ -29,6 +29,83 @@ public final class DeviceLab extends Instrumentation {
         } finally { sample.recycle(); }
     }
 
+    /** Every run has its own isolated store, so no existing extension list is rewritten. */
+    private final class ExtensionTrial {
+        private final ExtensionManager manager;
+        private final ExtensionRegistry registry;
+        private final android.content.SharedPreferences store;
+        private final java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog> current=
+                new java.util.concurrent.atomic.AtomicReference<>();
+        ExtensionTrial(Context c,MainActivity activity) throws Exception {
+            String id="lab_extension_"+java.util.UUID.randomUUID().toString();
+            store=c.getSharedPreferences(id,0);
+            Context isolated=new android.content.ContextWrapper(c) {
+                @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
+                    return name.startsWith("horizon_extensions")?store:super.getSharedPreferences(name,mode);
+                }
+            };
+            registry=new ExtensionRegistry(isolated);
+            java.lang.reflect.Method style=MainActivity.class.getDeclaredMethod("styleLucentDialog",android.app.AlertDialog.class);
+            style.setAccessible(true);
+            manager=new ExtensionManager(activity,"he".equals(language),()->{},item->{},dialog->{
+                current.set(dialog);
+                try {style.invoke(activity,dialog);} catch(Exception failed){throw new AssertionError(failed);}
+            },isolated);
+        }
+        private void select(int index) {
+            android.app.AlertDialog dialog=current.get();
+            check(dialog!=null && dialog.isShowing() && dialog.getListView()!=null,"extension menu visible");
+            android.widget.ListView list=dialog.getListView();
+            check(index>=0 && index<list.getCount(),"extension list position "+index);
+            runOnMainSync(()->list.performItemClick(null,index,list.getItemIdAtPosition(index)));
+            waitForIdleSync();
+        }
+        private void press(int button) {
+            android.app.AlertDialog dialog=current.get();
+            check(dialog!=null && dialog.isShowing() && dialog.getButton(button)!=null
+                    && dialog.getButton(button).getVisibility()==android.view.View.VISIBLE,"extension action "+button);
+            runOnMainSync(()->dialog.getButton(button).performClick());
+            waitForIdleSync();
+        }
+        void run(boolean repair) throws Exception {
+            int yes=android.app.AlertDialog.BUTTON_POSITIVE,more=android.app.AlertDialog.BUTTON_NEUTRAL;
+            if (repair) {
+                ExtensionRegistry.Package item=ExtensionExamples.all().get(0);
+                check(registry.install(item) && registry.enable(item.id,true),"prepare private registry");
+                String intact=store.getString("registry","");
+                String damaged=intact.substring(0,intact.length()-1)+",{\"unknown\":true}]";
+                check(store.edit().putString("registry",damaged).commit(),"seed isolated unreadable row");
+                runOnMainSync(()->manager.showInstalled(""));
+                waitForIdleSync();press(yes);
+                android.os.SystemClock.sleep(4300);
+                press(yes);
+                check(registry.list().size()==1 && registry.list().get(0).enabled,"preserve valid entry and activation");
+                check(damaged.equals(store.getString("unreadable_registry","")),"retain exact damaged input");
+                check(!registry.diagnostics().damaged,"readable repaired registry");
+            } else {
+                runOnMainSync(()->manager.showInstalled(""));
+                waitForIdleSync();select(0);
+                android.os.SystemClock.sleep(4200);
+                select(2);press(yes);
+                check(registry.list().size()==1 && !registry.list().get(0).enabled,"manager installed disabled");
+                press(android.app.AlertDialog.BUTTON_NEGATIVE);
+                select(5);press(yes);
+                check(registry.list().get(0).enabled,"manager activation");
+                select(4);select(0);press(yes);
+                check(registry.list().get(0).version==2,"manager update");
+                press(android.app.AlertDialog.BUTTON_NEGATIVE);
+                select(5);press(more);select(2);press(yes);
+                check(registry.list().get(0).version==1,"manager rollback");
+                select(5);press(more);select(1);
+                check(!registry.list().get(0).enabled,"manager disable");
+                select(5);press(more);select(current.get().getListView().getCount()-1);press(yes);
+                check(registry.list().isEmpty(),"manager removal");
+            }
+            runOnMainSync(()->current.get().dismiss());
+            waitForIdleSync();
+        }
+    }
+
     private void showGallery(Context c) throws Exception {
         boolean found = false;
         java.util.List<String> profiles = LocalProfiles.names(c);
@@ -111,6 +188,18 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("extcatalog".equals(screen) || "extrepair".equals(screen)) {
+            try {
+                android.os.SystemClock.sleep(700);
+                new ExtensionTrial(c,activity).run("extrepair".equals(screen));
+                check(sourceSettings.equals(new Profile(c).json()),"extension manager leaves saved settings intact");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"extension manager leaves layout intact");
+            } finally {
+                runOnMainSync(activity::finish);
+                waitForIdleSync();
+            }
+            return;
+        }
         if (Arrays.asList("colors","swatches","palette").contains(screen)) {
             try {
                 android.os.SystemClock.sleep(800);
@@ -545,7 +634,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

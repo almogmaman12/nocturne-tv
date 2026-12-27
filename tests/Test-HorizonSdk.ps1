@@ -27,4 +27,9 @@ Assert-HorizonRejected @('upgrade',$next,$first)
 Assert-HorizonRejected @('check',$first,$next)
 [IO.File]::WriteAllBytes($next,[byte[]](0xff,0xfe))
 Assert-HorizonRejected @('check',$next)
+$catalog = Join-Path $folder 'catalog.json'
+& $tool -Arguments (@('catalog',$catalog) + (Get-ChildItem $examples -Filter '*.horizon.json').FullName)
+& $tool -Arguments @('check-catalog',$catalog)
+Assert-HorizonRejected @('catalog',$catalog,$template)
+Assert-HorizonRejected @('check-catalog',$template)
 Write-Output 'Offline Horizon SDK fixtures passed'

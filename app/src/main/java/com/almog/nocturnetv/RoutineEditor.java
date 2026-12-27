@@ -39,6 +39,7 @@ final class RoutineEditor {
     private final Host host;
     private final DateTimeFormatter dates;
     private String templateId;
+    private java.util.function.BooleanSupplier templateAvailable=()->true;
 
     static void show(Activity activity, boolean hebrew, RoutineEngine engine, Host host) {
         new RoutineEditor(activity, hebrew, engine, host).browse();
@@ -53,7 +54,13 @@ final class RoutineEditor {
     }
 
     static void openTemplate(Activity activity, boolean hebrew, RoutineEngine engine, Host host, RoutineEngine.Rule rule) {
+        openTemplate(activity,hebrew,engine,host,rule,()->true);
+    }
+
+    static void openTemplate(Activity activity,boolean hebrew,RoutineEngine engine,Host host,RoutineEngine.Rule rule,
+                             java.util.function.BooleanSupplier available) {
         RoutineEditor editor = new RoutineEditor(activity,hebrew,engine,host);
+        editor.templateAvailable=available;
         if (engine.available() && engine.rules().size() < RoutineEngine.MAX_RULES) {
             rule.enabled = false;
             editor.templateId = rule.id;
@@ -208,7 +215,10 @@ final class RoutineEditor {
             if (!rule.returnedFrom.isEmpty() && !host.apps().containsKey(rule.returnedFrom)) {
                 failure(); redraw.run(); return;
             }
-            if (rule.id.equals(templateId)) rule.enabled = false;
+            if (rule.id.equals(templateId)) {
+                if (!templateAvailable.getAsBoolean()) return;
+                rule.enabled = false;
+            }
             if (engine.save(rule)) { templateId = null; browse(); }
             else { failure(); redraw.run(); }
         });

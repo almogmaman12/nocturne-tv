@@ -1,6 +1,6 @@
 package com.almog.nocturnetv;
 
-import java.nio.ByteBuffer;
+import org.json.JSONArray;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.HashSet;
@@ -13,15 +13,7 @@ public final class HorizonTool {
         if (!Files.isRegularFile(path) || Files.size(path) > ExtensionRegistry.MAX_BYTES)
             throw new IllegalArgumentException("Expected a regular file up to 16384 bytes");
         try (java.io.InputStream in = Files.newInputStream(path)) {
-            byte[] bytes = new byte[ExtensionRegistry.MAX_BYTES + 1];
-            int n = 0;
-            while (n < bytes.length) {
-                int count = in.read(bytes, n, bytes.length - n);
-                if (count < 0) break;
-                n += count;
-            }
-            if (n == bytes.length) throw new IllegalArgumentException("Package too large");
-            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes,0,n)).toString();
+            return ExtensionDocument.read(in);
         }
     }
 
@@ -35,7 +27,19 @@ public final class HorizonTool {
 
     public static void main(String[] args) {
         try {
-            if (args.length == 4 && args[0].equals("new")) {
+            if (args.length>=3 && args[0].equals("catalog")) {
+                JSONArray entries=new JSONArray();
+                for (int i=2;i<args.length;i++) {
+                    String raw=read(Paths.get(args[i]));
+                    ExtensionRegistry.parse(raw);
+                    entries.put(new JSONObject(raw));
+                }
+                String catalog=new JSONObject().put("catalog",1).put("packages",entries).toString()+"\n";
+                for (ExtensionRegistry.Package item:ExtensionDocument.catalog(catalog)) describe(item);
+                Files.write(Paths.get(args[1]),catalog.getBytes(StandardCharsets.UTF_8),StandardOpenOption.CREATE_NEW);
+            } else if (args.length==2 && args[0].equals("check-catalog")) {
+                for (ExtensionRegistry.Package item:ExtensionDocument.catalog(read(Paths.get(args[1])))) describe(item);
+            } else if (args.length == 4 && args[0].equals("new")) {
                 String template = read(Paths.get(args[1]));
                 ExtensionRegistry.parse(template);
                 JSONObject manifest = new JSONObject(template).put("id",args[2]).put("version",1);
@@ -55,7 +59,7 @@ public final class HorizonTool {
                     if (!ids.add(p.id)) throw new IllegalArgumentException("Duplicate ID in batch: " + p.id);
                     describe(p);
                 }
-            } else throw new IllegalArgumentException("Expected check FILES, new TEMPLATE ID OUTPUT or upgrade OLD NEW");
+            } else throw new IllegalArgumentException("Expected check FILES, catalog OUTPUT FILES, check-catalog FILE, new TEMPLATE ID OUTPUT or upgrade OLD NEW");
         } catch (Exception e) {
             System.err.println("Horizon SDK: " + e.getMessage());
             System.exit(1);

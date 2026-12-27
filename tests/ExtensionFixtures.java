@@ -174,6 +174,106 @@ public final class ExtensionFixtures {
         check(registry.remove(conditioned.id) && engine.rules().size() == 1);
     }
 
+    private static JSONObject registryRow(JSONObject manifest, Object enabled) throws JSONException {
+        return new JSONObject().put("manifest", manifest).put("enabled", enabled);
+    }
+
+    private static android.content.SharedPreferences extensionPreferences(Context context) {
+        return context.getSharedPreferences("horizon_extensions", 0);
+    }
+
+    private static void repairPackages() throws Exception {
+        Context context = new Context();
+        ExtensionRegistry registry = new ExtensionRegistry(context);
+        android.content.SharedPreferences prefs = extensionPreferences(context);
+        JSONObject theme = file("twilight.horizon.json");
+        JSONObject search = file("launcher-search.horizon.json");
+        JSONObject update = file("updates/twilight-v2.horizon.json");
+        JSONObject duplicate = file("quiet-clock.horizon.json");
+        String mixed = "[" + registryRow(update, true).put("previous", theme)
+                + "," + registryRow(search, true).put("previous", false)
+                + ",{broken:true}," + registryRow(file("daily-dashboard.horizon.json"), "true")
+                + "," + registryRow(duplicate, true) + "," + registryRow(duplicate, false) + "]";
+        prefs.edit().putString("registry", mixed).commit();
+
+        ExtensionRegistry.Diagnostics reviewed = registry.diagnostics();
+        check(reviewed.damaged && reviewed.repairAvailable && !reviewed.usesSnapshot && reviewed.snapshotCount == -1);
+        check(reviewed.retainedCount == 2 && reviewed.invalidRows == 4 && reviewed.invalidRollbacks == 1);
+        check(mixed.equals(prefs.getString("registry", "")) && !prefs.contains("unreadable_registry"));
+        check(!registry.isEnabled(update.getString("id"), 2));
+        try { registry.list(); check(false); } catch (JSONException expected) { check(true); }
+        try { registry.searchAliases(); check(false); } catch (JSONException expected) { check(true); }
+        try { registry.enable(update.getString("id"), false); check(false); } catch (JSONException expected) { check(true); }
+        check(!new ExtensionRegistry(context).repair(reviewed));
+        prefs.edit().putString("registry", mixed + " ").commit();
+        check(!registry.repair(reviewed) && !prefs.contains("unreadable_registry"));
+        prefs.edit().putString("registry", mixed).commit();
+        check(LocalProfiles.select(context, "Guest", true));
+        check(!registry.repair(reviewed));
+        check(LocalProfiles.select(context, "Home", false));
+        check(registry.repair(reviewed));
+        check(mixed.equals(prefs.getString("unreadable_registry", "")));
+        List<ExtensionRegistry.Package> repaired = registry.list();
+        check(repaired.size() == 2 && repaired.get(0).enabled && repaired.get(0).previousVersion() == 1);
+        check(repaired.get(1).enabled && repaired.get(1).previousVersion() == 0);
+        check(!registry.searchAliases().isEmpty());
+        check(!registry.diagnostics().damaged && !registry.repair(reviewed));
+
+        String snapshot = prefs.getString("registry", "");
+        prefs.edit().putString("previous_registry", snapshot).putInt("registry", 27).commit();
+        reviewed = registry.diagnostics();
+        check(reviewed.damaged && reviewed.repairAvailable && reviewed.usesSnapshot);
+        check(reviewed.snapshotCount == 2 && reviewed.retainedCount == 2 && registry.repair(reviewed));
+        check("27".equals(prefs.getString("unreadable_registry_2", "")));
+        check("Integer".equals(prefs.getString("unreadable_registry_2_type", "")));
+        check(snapshot.equals(prefs.getString("previous_registry", "")));
+        check(registry.list().size() == 2 && !registry.list().get(0).enabled && !registry.list().get(1).enabled);
+        check(registry.searchAliases().isEmpty());
+
+        String oversized = new String(new char[550_000]).replace('\0', ' ') + snapshot;
+        prefs.edit().putString("registry", oversized).commit();
+        reviewed = registry.diagnostics();
+        check(reviewed.repairAvailable && !reviewed.usesSnapshot && reviewed.retainedCount == 2);
+        check(registry.repair(reviewed) && oversized.equals(prefs.getString("unreadable_registry_3", "")));
+        check(registry.list().get(0).enabled && registry.list().get(1).enabled);
+
+        String tooLarge = new String(new char[1_080_000]).replace('\0', ' ');
+        prefs.edit().putString("registry", tooLarge).commit();
+        reviewed = registry.diagnostics();
+        check(reviewed.originalTooLarge && !reviewed.repairAvailable && !registry.repair(reviewed));
+        check(tooLarge.equals(prefs.getString("registry", "")));
+
+        prefs.edit().putString("registry", "broken fourth").commit();
+        check(registry.repair(registry.diagnostics()));
+        prefs.edit().putString("registry", "broken fifth").commit();
+        reviewed = registry.diagnostics();
+        check(reviewed.archiveLimitReached && !reviewed.repairAvailable && !registry.repair(reviewed));
+        check("broken fifth".equals(prefs.getString("registry", "")));
+        prefs.edit().putString("registry", mixed).commit();
+        check(registry.repair(registry.diagnostics()));
+        check(mixed.equals(prefs.getString("unreadable_registry", "")));
+        check("broken fourth".equals(prefs.getString("unreadable_registry_4", "")));
+
+        Context empty = new Context();
+        ExtensionRegistry emptyRegistry = new ExtensionRegistry(empty);
+        prefs = extensionPreferences(empty);
+        prefs.edit().putBoolean("previous_registry", true).putString("registry", "{}").commit();
+        reviewed = emptyRegistry.diagnostics();
+        check(reviewed.damaged && reviewed.repairAvailable && !reviewed.usesSnapshot && reviewed.snapshotCount == -1);
+        check(emptyRegistry.repair(reviewed) && emptyRegistry.list().isEmpty());
+        check("{}".equals(prefs.getString("unreadable_registry", "")) && prefs.getBoolean("previous_registry", false));
+
+        JSONArray overCapacity = new JSONArray();
+        for (int i = 0; i <= ExtensionRegistry.MAX_PACKAGES; i++)
+            overCapacity.put(registryRow(new JSONObject(theme.toString()).put("id", "sample.package" + i), false));
+        prefs.edit().putString("registry", overCapacity.toString()).commit();
+        reviewed = emptyRegistry.diagnostics();
+        check(reviewed.retainedCount == ExtensionRegistry.MAX_PACKAGES && reviewed.invalidRows == 1);
+        check(emptyRegistry.repair(reviewed) && emptyRegistry.list().size() == ExtensionRegistry.MAX_PACKAGES);
+        check(overCapacity.toString().equals(prefs.getString("unreadable_registry_2", "")));
+    }
+
+
     public static void main(String[] args) throws Exception {
         Context c = new Context();
         ExtensionRegistry registry = new ExtensionRegistry(c);
@@ -221,6 +321,14 @@ public final class ExtensionFixtures {
         rejects(new JSONObject(theme).put("payload", new JSONObject().put("motion", "slow")).toString());
         rejects(new JSONObject(theme).put("payload", new JSONObject().put("wallpaper", "../../image")).toString());
         rejects(new JSONObject(theme).put("payload", new JSONObject().put("script", "run")).toString());
+        rejects("{\"version\":7," + theme.substring(1));
+        rejects("{\"ver\\u0073ion\":7," + theme.substring(1));
+        rejects(theme.substring(0, theme.length() - 1) + ",}");
+        rejects(theme.replace("\"schema\":1", "\"schema\":01"));
+        rejects(theme.replace("\"schema\":1", "\"schema\":+1"));
+        rejects(theme.replace("\"schema\":1", "\"schema\":1.0"));
+        rejects(theme.replace("\"schema\":1", "\"schema\":1e0"));
+        rejects(theme.replace("\"schema\":1", "schema:1"));
         rejects(theme + "{}");
         rejects(theme + "\u0000");
         rejects(new String(new char[20_000]).replace('\0', ' '));
@@ -300,8 +408,9 @@ public final class ExtensionFixtures {
         check(maintained.list().get(0).version == 1);
         check(persisted.getString("unreadable_registry", "").equals("bad original"));
         persisted.edit().putString("registry", "bad again").commit();
-        check(!maintained.recover());
-        check(persisted.getString("registry", "").equals("bad again"));
+        check(maintained.recover());
+        check(persisted.getString("unreadable_registry", "").equals("bad original"));
+        check(persisted.getString("unreadable_registry_2", "").equals("bad again"));
         JSONArray tampered = new JSONArray(latest);
         tampered.getJSONObject(0).getJSONObject("previous").put("id", "sample.other");
         persisted.edit().putString("registry", tampered.toString()).commit();
@@ -350,6 +459,7 @@ public final class ExtensionFixtures {
         try { new ExtensionRegistry(corrupt).install(ExtensionRegistry.parse(theme)); check(false); }
         catch (JSONException expected) { check(true); }
         check(corrupt.getSharedPreferences("horizon_extensions", 0).getString("registry", "").equals("bad"));
+        repairPackages();
         searchPackages();
         integrationPackages();
         routineConditions();

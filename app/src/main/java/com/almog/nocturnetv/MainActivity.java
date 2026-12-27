@@ -152,7 +152,7 @@ public final class MainActivity extends Activity {
     private LocalSuggestions recommendations;
     private LucentThemes themes;
     private static final int IMPORT_THEME = 125, EXPORT_THEME=875;
-    private String themeDocumentScope,themeExportName;
+    private String themeDocumentScope,themeExportName,portableScope;
     private LucentPalette palette;
     private MediaSessions paletteSessions;
     private final Runnable refreshPalette=this::refreshAlbumPalette;
@@ -269,7 +269,7 @@ public final class MainActivity extends Activity {
         LucentNotificationAccess.observe(this,noticeHistory,profile);
         profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
         if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
-        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); themeDocumentScope=state.getString("themeDocumentScope"); themeExportName=state.getString("themeExportName"); }
+        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); themeDocumentScope=state.getString("themeDocumentScope"); themeExportName=state.getString("themeExportName"); portableScope=state.getString("portableScope"); }
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
         worker.execute(() -> {
@@ -324,6 +324,7 @@ public final class MainActivity extends Activity {
         state.putString("photoSelection",photoSelection);
         state.putString("themeDocumentScope",themeDocumentScope);
         state.putString("themeExportName",themeExportName);
+        state.putString("portableScope",portableScope);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -1292,12 +1293,17 @@ public final class MainActivity extends Activity {
     }
 
     private void createSpace(LocalSpaces spaces, SpacePreset preset) {
+        createSpace(spaces,preset,()->true);
+    }
+
+    private void createSpace(LocalSpaces spaces, SpacePreset preset,java.util.function.BooleanSupplier available) {
         if (spaces.names().size() >= LocalSpaces.MAX_SPACES) {
             toast(t("This profile has reached its eight-Space limit.", "בפרופיל זה כבר יש שמונה מרחבים."));
             return;
         }
         String suggested = preset == null ? "" : t(preset.english, preset.hebrew);
         textPrompt(t("New Space name", "שם המרחב החדש"), suggested, LocalSpaces.MAX_NAME_LENGTH, name -> {
+            if (!available.getAsBoolean()) return;
             AlertDialog busy = new AlertDialog.Builder(this).setCancelable(false)
                     .setMessage(t("Copying Space…", "המרחב מועתק…")).show();
             styleLucentDialog(busy);
@@ -7832,19 +7838,22 @@ public final class MainActivity extends Activity {
     private void extensions() {
         if (phone != null) { managePhone(); return; }
         if (safe() || editingHome) return;
-        ExtensionManager.show(this, rtl(), () -> pickJson(IMPORT_EXTENSION), this::applyExtension, this::styleLucentDialog);
+        String target=LocalSpaces.suffix(this);
+        ExtensionManager.show(this, rtl(), () -> pickJson(IMPORT_EXTENSION), item->applyExtension(item,target), this::styleLucentDialog);
     }
 
     private boolean extensionReady(String scope,String id,int version) {
-        return !safe() && resumed && !editingHome && phone == null && phonePreview == null
-                && scope.equals(LocalProfiles.suffix(this)) && new ExtensionRegistry(this).isEnabled(id,version);
+        return !curtain && !isFinishing() && !isDestroyed() && !safe() && resumed && !editingHome && phone == null && phonePreview == null
+                && scope.equals(LocalProfiles.suffix(this)) && new ExtensionOptions(this).allowed(id) && new ExtensionRegistry(this).isEnabled(id,version);
     }
 
     private void addExtensionCommands(List<CommandPalette.Item> catalog) {
         String scope = LocalProfiles.suffix(this);
         try {
             Map<String,Integer> counts = new HashMap<>();
+            ExtensionOptions options=new ExtensionOptions(this);
             for (ExtensionRegistry.SearchAlias alias : new ExtensionRegistry(this).searchAliases()) {
+                if (!options.allowed(alias.sourceId)) continue;
                 int index = counts.getOrDefault(alias.sourceId,0);
                 counts.put(alias.sourceId,index+1);
                 String id = "extension/"+alias.sourceId+"/"+alias.sourceVersion+"/"+index;
@@ -7886,15 +7895,28 @@ public final class MainActivity extends Activity {
     }
 
     private void applyExtension(ExtensionRegistry.Package item) {
-        if (!item.enabled || safe() || editingHome || phone != null) return;
+        applyExtension(item,LocalSpaces.suffix(this));
+    }
+
+    private void applyExtension(ExtensionRegistry.Package item,String target) {
+        java.util.function.BooleanSupplier fresh=()->{
+            boolean ready=item.enabled && resumed && !isDestroyed() && !isFinishing() && libraryAvailable()
+                    && phone==null && target.equals(LocalSpaces.suffix(this))
+                    && new ExtensionOptions(this).allowed(item.id)
+                    && ExtensionDocument.current(new ExtensionRegistry(this),item)!=null;
+            if (!ready && !isDestroyed()) toast(t("Extension or Space changed. Please review again.",
+                    "ההרחבה או המרחב השתנו. יש לבדוק שוב."));
+            return ready;
+        };
+        if (!fresh.getAsBoolean()) return;
         try {
             switch (item.type) {
                 case "integrations": reviewIntegrations(item); break;
                 case "routine":
-                    RoutineEditor.openTemplate(this,rtl(),routines,routineHost,ExtensionRegistry.routineTemplate(item,rtl()));
+                    RoutineEditor.openTemplate(this,rtl(),routines,routineHost,ExtensionRegistry.routineTemplate(item,rtl()),fresh);
                     break;
                 case "space":
-                    createSpace(new LocalSpaces(this),SpacePreset.valueOf(item.payload.getString("preset")));
+                    createSpace(new LocalSpaces(this),SpacePreset.valueOf(item.payload.getString("preset")),fresh);
                     break;
                 case "wallpapers":
                     org.json.JSONArray walls = item.payload.getJSONArray("wallpapers");
@@ -7905,9 +7927,10 @@ public final class MainActivity extends Activity {
                         String id = walls.getString(i);
                         names.add(labels.getOrDefault(id,t("Stillwater","אגם שקט")));
                         choices.add(() -> {
+                            if (!fresh.getAsBoolean()) return;
                             try {
                                 JSONObject updated = new JSONObject(profile.json()).put("wallpaper",id)
-                                        .put("liveLight",item.payload.optString("light","off"))
+                                        .put("liveLight",item.payload.optString("light","off")).put("wallMotion","off")
                                         .put("lucentRotation","off").put("lucentNightWallpaper",false);
                                 profile.importJson(updated.toString());
                                 render("home",null);
@@ -7935,6 +7958,7 @@ public final class MainActivity extends Activity {
                             .setMessage(TextUtils.join("   ·   ",descriptions))
                             .setNegativeButton(t("Cancel","ביטול"),null)
                             .setPositiveButton(t("Apply","החלה"),(d,w) -> {
+                                if (!fresh.getAsBoolean()) return;
                                 try {
                                     profile.importJson(new JSONObject(profile.json())
                                             .put("controlTiles",new org.json.JSONArray(available))
@@ -7968,6 +7992,7 @@ public final class MainActivity extends Activity {
                     }
                     String suggested = rtl() ? item.nameHe : item.name;
                     textPrompt(t("Save as new layout", "שמירה כפריסה חדשה"),suggested,32,name -> {
+                        if (!fresh.getAsBoolean()) return;
                         if (compositions.save(name,next,false)) activateComposition(name);
                         else toast(t("Choose a unique name or free a layout slot","בחרו שם ייחודי או פנו מקום לפריסה"));
                     });
@@ -7977,6 +8002,7 @@ public final class MainActivity extends Activity {
     }
 
     private void pickJson(int request) {
+        portableScope=LocalSpaces.suffix(this);
         openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                 .addCategory(Intent.CATEGORY_OPENABLE), request);
     }
@@ -8002,7 +8028,10 @@ public final class MainActivity extends Activity {
                     handler.post(() -> toast(t("Space exported","המרחב יוצא")));
                     return;
                 }
-                String raw = readSettings(getContentResolver().openInputStream(uri));
+                String raw;
+                if (request==IMPORT_EXTENSION) {
+                    try (InputStream stream=getContentResolver().openInputStream(uri)) { raw=ExtensionDocument.read(stream); }
+                } else raw=readSettings(getContentResolver().openInputStream(uri));
                 SpaceTransfer transfer = request == IMPORT_SPACE ? SpaceTransfer.read(raw) : null;
                 handler.post(() -> {
                     if (isDestroyed() || isFinishing() || !scope.equals(LocalSpaces.suffix(this))) return;
@@ -8018,6 +8047,11 @@ public final class MainActivity extends Activity {
                     });
                 });
             } catch (Exception invalid) {
+                if (request==IMPORT_EXTENSION && (invalid instanceof java.nio.charset.CharacterCodingException
+                        || "Package size".equals(invalid.getMessage()))) {
+                    handler.post(()->toast(t("Choose UTF-8 JSON up to 16 KiB","בחרו קובץ JSON בקידוד UTF-8 עד 16 ק״ב")));
+                    return;
+                }
                 handler.post(() -> toast(t("Unable to read or write this document","לא ניתן לקרוא או לכתוב את המסמך")));
             }
         });
@@ -8078,6 +8112,8 @@ public final class MainActivity extends Activity {
             return;
         }
         if (request == IMPORT_SPACE || request == EXPORT_SPACE || request == IMPORT_EXTENSION) {
+            if (request!=EXPORT_SPACE && !LocalSpaces.suffix(this).equals(portableScope)) {spaceError();return;}
+            portableScope=null;
             portableDocument(request,uri);
             return;
         }
