@@ -201,6 +201,99 @@ public final class DeviceLab extends Instrumentation {
         }
     }
 
+    private static Object cropField(GalleryCrop editor,String name) {
+        try {
+            java.lang.reflect.Field field=GalleryCrop.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(editor);
+        } catch(Exception error) {throw new AssertionError(error);}
+    }
+
+    private void cropTrial(Context c,MainActivity activity) throws Exception {
+        java.io.File root=java.nio.file.Files.createTempDirectory(c.getCacheDir().toPath(),"cropTrial-").toFile();
+        String scratch="lab-crop-"+root.getName();
+        Context isolated=new android.content.ContextWrapper(c) {
+            @Override public java.io.File getFilesDir() {return root;}
+            @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
+                return super.getSharedPreferences(name.startsWith("lucent_photo_library")?scratch:name,mode);
+            }
+        };
+        java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+        boolean he="he".equals(language);
+        PhotoLibrary library=new PhotoLibrary(isolated);
+        String album=library.createAlbum("Sample");
+        String id=library.newPhotoId();
+        writePhoto(c,library.file(id),R.drawable.lucent_tideline);
+        check(library.addPhoto(id,he?"קו גאות":"Tideline",album),"populate crop trial");
+        byte[] before=java.nio.file.Files.readAllBytes(library.file(id).toPath());
+        PhotoLibrary.Photo original=library.photos(null).get(0);
+        java.util.concurrent.BlockingQueue<String> closed=new java.util.concurrent.LinkedBlockingQueue<>();
+        java.util.concurrent.atomic.AtomicReference<GalleryCrop> session=new java.util.concurrent.atomic.AtomicReference<>();
+        try {
+            for (int round=0;round<2;round++) {
+                runOnMainSync(()->session.set(GalleryCrop.show(activity,he,worker,library,original,()->true,
+                        result->closed.add(result==null?"":result))));
+                worker.submit(()->{}).get(5,java.util.concurrent.TimeUnit.SECONDS);
+                waitForIdleSync();
+                GalleryCrop editor=session.get();
+                android.app.Dialog dialog=(android.app.Dialog)cropField(editor,"dialog");
+                CropBounds crop=(CropBounds)cropField(editor,"crop");
+                check(dialog.isShowing() && crop!=null && crop.aspect()==CropBounds.Aspect.TV,"TV crop ready");
+                android.os.SystemClock.sleep(350);
+                if (round==0) {
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                    check("".equals(closed.poll(3,java.util.concurrent.TimeUnit.SECONDS))
+                            && library.count()==1,"Back left original alone");
+                    continue;
+                }
+                int next=he?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+                sendKeyDownUpSync(next);
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                waitForIdleSync();
+                check(crop.aspect()==CropBounds.Aspect.SQUARE,"directional aspect choice");
+                android.view.View zoom=(android.view.View)cropField(editor,"zoomIn");
+                android.view.View move=(android.view.View)cropField(editor,"move");
+                android.view.View save=(android.view.View)cropField(editor,"save");
+                runOnMainSync(zoom::requestFocus);
+                int width=crop.box().width;
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                waitForIdleSync();
+                check(crop.box().width<width,"zoom in");
+                runOnMainSync(move::requestFocus);
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                int left=crop.box().left;
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+                waitForIdleSync();
+                check(crop.box().left>left,"move right in both languages");
+                android.os.SystemClock.sleep(4100);
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                waitForIdleSync();
+                check(dialog.isShowing() && !((Boolean)cropField(editor,"moving")),"leave move mode");
+                for (int i=0;i<4;i++) sendKeyDownUpSync(next);
+                waitForIdleSync();
+                check(save.isFocused(),"D-pad reaches save");
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                String copy=closed.poll(6,java.util.concurrent.TimeUnit.SECONDS);
+                check(copy!=null && !copy.isEmpty() && !copy.equals(id),"saved new JPEG");
+                check(library.count()==2 && library.photos(album).size()==2,"album preserved");
+                check(java.util.Arrays.equals(before,java.nio.file.Files.readAllBytes(library.file(id).toPath())),"original preserved");
+                android.graphics.Bitmap image=android.graphics.BitmapFactory.decodeFile(library.file(copy).getPath());
+                check(image!=null && image.getWidth()==crop.box().width && image.getHeight()==crop.box().height,
+                        "saved image matches preview");
+                image.recycle();
+            }
+        } finally {
+            if (session.get()!=null) runOnMainSync(()->((android.app.Dialog)cropField(session.get(),"dialog")).dismiss());
+            worker.shutdown();
+            check(worker.awaitTermination(8,java.util.concurrent.TimeUnit.SECONDS),"crop worker finished");
+            c.deleteSharedPreferences(scratch);
+            try (java.util.stream.Stream<java.nio.file.Path> files=java.nio.file.Files.walk(root.toPath())) {
+                for (java.nio.file.Path item:files.sorted(java.util.Comparator.reverseOrder()).toArray(java.nio.file.Path[]::new))
+                    java.nio.file.Files.deleteIfExists(item);
+            }
+        }
+    }
+
     private void showGallery(Context c) throws Exception {
         boolean found = false;
         java.util.List<String> profiles = LocalProfiles.names(c);
@@ -283,6 +376,14 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("crop".equals(screen)) {
+            try {
+                cropTrial(c,activity);
+                check(sourceSettings.equals(new Profile(c).json()),"settings unchanged");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"layout unchanged");
+            } finally {runOnMainSync(activity::finish);waitForIdleSync();}
+            return;
+        }
         if ("foldericons".equals(screen)) {
             String scratch="lab-folder-icons-"+java.util.UUID.randomUUID();
             Context isolated=new android.content.ContextWrapper(c) {
@@ -869,7 +970,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","crop","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

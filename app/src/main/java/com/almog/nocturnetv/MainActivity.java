@@ -7028,11 +7028,13 @@ public final class MainActivity extends Activity {
     }
 
     private void gallery() {
-        if (!libraryAvailable()) {
+        if (phone!=null) { managePhone();return; }
+        if (!libraryAvailable() || !gallerySession()) {
             toast(t("Return to normal Home to edit photos","חזרו למסך הבית הרגיל כדי לערוך תמונות"));
             return;
         }
         new PhotoStudio(this,rtl(),profile,worker,new PhotoStudio.Host() {
+            @Override public boolean editable() { return libraryAvailable() && gallerySession(); }
             @Override public void style(AlertDialog dialog) { styleLucentDialog(dialog); }
             @Override public void prompt(String title,String before,java.util.function.Consumer<String> save) {
                 String scope=LocalSpaces.suffix(MainActivity.this);

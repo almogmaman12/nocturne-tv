@@ -25,6 +25,7 @@ import org.json.JSONObject;
 final class PhotoStudio {
     interface Host {
         void style(AlertDialog dialog);
+        boolean editable();
         void prompt(String label,String before,Consumer<String> save);
         void pick(String album);
         void export(String id);
@@ -57,7 +58,7 @@ final class PhotoStudio {
     private String t(String en,String hebrew) { return he?hebrew:en; }
     private void toast(String title) { Toast.makeText(activity,title,Toast.LENGTH_LONG).show(); }
     private boolean live() {
-        return !activity.isDestroyed() && !activity.isFinishing() && !profile.readOnly()
+        return !activity.isDestroyed() && !activity.isFinishing() && !profile.readOnly() && host.editable()
                 && library.scope.equals(LocalSpaces.suffix(activity));
     }
     private void unavailable() { toast(t("Cannot update this library. Check the name, storage and 32-photo limit.",
@@ -185,7 +186,7 @@ final class PhotoStudio {
                 selected=photo.id;
                 image.setTag(photo.id); image.setImageDrawable(null); image.clearColorFilter();
                 caption.setText(photo.title);
-                hint.setText(t("Select to use, move, export or archive.","לחצו לבחירה, להעברה, לייצוא או לארכיון."));
+                hint.setText(t("Select to use, crop, move or export.","לחצו לבחירה, לחיתוך, להעברה או לייצוא."));
                 worker.execute(()->{
                     Bitmap bitmap=LocalArtwork.load(library.file(photo.id),960);
                     activity.runOnUiThread(()->{
@@ -278,6 +279,16 @@ final class PhotoStudio {
         m.add(t("Use on Home · stop rotation","בחירה לבית · הפסקת החלפה"),()->use("photo-"+photo.id,"off",""));
         m.add(photo.favorite?t("Remove from favorites","הסרה מהמועדפים"):t("Add to favorites","הוספה למועדפים"),
                 ()->change(library.favoritePhoto(photo.id,!photo.favorite)));
+        m.add(t("Crop and save a copy","חיתוך ושמירת עותק"),()->{
+            if (library.count()>=PhotoLibrary.MAX_PHOTOS) { unavailable();return; }
+            GalleryCrop.show(activity,he,worker,library,photo,this::live,id->{
+                if (id!=null) {
+                    selected=id;
+                    if (PhotoLibrary.FAVORITES.equals(filter)) filter=PhotoLibrary.ALL;
+                }
+                show();
+            });
+        });
         m.add(t("Rename photo","שינוי שם התמונה"),()->host.prompt(t("Photo name","שם התמונה"),photo.title,v->change(library.renamePhoto(photo.id,v))));
         m.add(t("Move to album","העברה לאלבום"),()->{
             Menu albums=new Menu();
