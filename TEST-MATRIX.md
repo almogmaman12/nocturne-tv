@@ -87,3 +87,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 47 · f71c6ee
 
 1,769 Java checks, 29 Node tests, integration and offline SDK fixtures and both signed APKs passed. The csr_builder supplied the lifecycle view and limit tests. The isolated English TV lab validated, imported and played a generated silent four-second gradient. It verified reduced-motion fallback, first frame, hide, resume and a simulated low-memory callback, then removed its test clip. The clip was absent from the production APK. The Android document picker and live album mode require separate verification. Production remains at 46 pending the next combined update.
+
+## Build 48 · 4c4fe66
+
+2020 Java assertions including 209 library and 42 rotation checks, 29 Node tests, integration and offline SDK tests passed. Signed production and lab APKs verified. Isolated TV profiles created an album from two built-in test photos, saved a favorite, displayed the gallery in English and Hebrew, navigated by D-pad and previewed a photo on Hebrew Home with unchanged saved layout and settings. Installed production 46 to 48 in place, matched the certificate and installed APK hash, retained first-install time, default Home, visible layout and Projectivy. Android document picker round trips and timed transitions on a live clock remain unverified.

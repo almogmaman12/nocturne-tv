@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 16 · build 48 · 4c4fe66
+
+Added private Space albums, favorite photos and supplied wallpapers, reversible archiving, image selection and JPEG export. Home supports 15-minute, hourly and daily collection rotation, adjustable night hours and album-based Ambient slideshows. APK SHA-256 BE5FEDBE6FD709FC95B7F29D45C28EBEE0122F4E3739C84489263DA1027A992A.
+
 ## Horizon developer preview 15 · build 47 · f71c6ee
 
 Native video wallpaper accepts bounded silent H.264 clips. Optional album art follows compatible active playback. Both layers keep a static fallback. APK SHA-256 3609F6E0320C8D74C46F62ADB81230321C50B480D0CBB5601F9866D6CB07FF55.

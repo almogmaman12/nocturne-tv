@@ -278,17 +278,17 @@ H8-013 | Suggested layout improvements. | Not started
 H8-014 | Recently used application intelligence. | Implemented
 H8-015 | User-controlled recommendation history. | Host tested
 H8-016 | Explainable recommendations. | Host tested
-H8-017 | Ability to disable every intelligent feature. | Not started
+H8-017 | Ability to disable every intelligent feature. | In development
 H8-018 | Build a complete Routine Engine. | In development
 H8-019 | Supported conditions should include, where technically available: | Not started
 H8-020 | Time of day. | Host tested
 H8-021 | Day of week. | Host tested
-H8-022 | Active profile. | Host tested
+H8-022 | Active profile. | Not started
 H8-023 | Current Space. | Host tested
 H8-024 | Music playback state. | Host tested
 H8-025 | Network availability. | Host tested
 H8-026 | User-triggered actions. | Host tested
-H8-027 | Application usage events. | Implemented
+H8-027 | Application usage events. | In development
 H8-028 | Supported actions: | Not started
 H8-029 | Change layout. | Implemented
 H8-030 | Change theme. | Implemented
@@ -399,7 +399,7 @@ H10-042 | Searchable widget gallery. | Host tested
 H10-043 | Per-widget transparency. | Host tested
 H10-044 | Configurable titles. | Device verified
 H10-045 | Profile and Space compatibility. | Implemented
-H10-046 | Graceful unavailable-data states. | Not started
+H10-046 | Graceful unavailable-data states. | Implemented
 H10-047 | Do not fabricate hardware sensor values or unsupported system information. | Implemented
 
 ## 11. Advanced application organization
@@ -436,11 +436,11 @@ H11-020 | Automatic organization must never silently destroy manual organization
 ID | Requirement | Implementation
 ---|---|---
 H12-001 | Implement: | Not started
-H12-002 | Local wallpaper library. | In development
-H12-003 | Wallpaper collections. | In development
-H12-004 | Personal photo collections. | In development
-H12-005 | Wallpaper rotation. | Implemented
-H12-006 | Scheduled wallpapers. | In development
+H12-002 | Local wallpaper library. | Device verified
+H12-003 | Wallpaper collections. | Device verified
+H12-004 | Personal photo collections. | Device verified
+H12-005 | Wallpaper rotation. | Host tested
+H12-006 | Scheduled wallpapers. | Host tested
 H12-007 | Image cropping. | In development
 H12-008 | Position and scaling. | Implemented
 H12-009 | Saturation. | Implemented
@@ -452,8 +452,8 @@ H12-014 | Color temperature. | Implemented
 H12-015 | Gradient overlays. | Implemented
 H12-016 | Vignette. | Implemented
 H12-017 | Live previews. | Implemented
-H12-018 | Wallpaper favorites. | Not started
-H12-019 | Import and export. | In development
+H12-018 | Wallpaper favorites. | Device verified
+H12-019 | Import and export. | Implemented
 H12-020 | Per-profile wallpapers. | Implemented
 H12-021 | Per-Space wallpapers. | Implemented
 H12-022 | Album-art wallpapers. | Implemented
@@ -1293,3 +1293,11 @@ H12-022/024–033. No audio playback or TV system settings were changed.
 Native video wallpaper accepts bounded silent H.264 clips. Optional album art follows compatible active playback. Both layers keep a static fallback.
 
 1,769 Java checks, 29 Node tests, integration and offline SDK fixtures and both signed APKs passed. The csr_builder supplied the lifecycle view and limit tests. The isolated English TV lab validated, imported and played a generated silent four-second gradient. It verified reduced-motion fallback, first frame, hide, resume and a simulated low-memory callback, then removed its test clip. The clip was absent from the production APK. The Android document picker and live album mode require separate verification. Production remains at 46 pending the next combined update.
+
+## Build 48 · 4c4fe66
+
+H12-002–006/018–019, H14 album source. Independent H8 and H10 review identified explicit profile conditions, widget visibility actions, per-feature suggestion controls and recommendation gaps. App events currently cover launcher-originated launches and returns. Weather temperature is available. Numeric system temperature is not established.
+
+Added private Space albums, favorite photos and supplied wallpapers, reversible archiving, image selection and JPEG export. Home supports 15-minute, hourly and daily collection rotation, adjustable night hours and album-based Ambient slideshows.
+
+2020 Java assertions including 209 library and 42 rotation checks, 29 Node tests, integration and offline SDK tests passed. Signed production and lab APKs verified. Isolated TV profiles created an album from two built-in test photos, saved a favorite, displayed the gallery in English and Hebrew, navigated by D-pad and previewed a photo on Hebrew Home with unchanged saved layout and settings. Installed production 46 to 48 in place, matched the certificate and installed APK hash, retained first-install time, default Home, visible layout and Projectivy. Android document picker round trips and timed transitions on a live clock remain unverified.

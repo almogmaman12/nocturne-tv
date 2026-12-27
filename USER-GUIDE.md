@@ -79,3 +79,13 @@ Use **Appearance → Video and album artwork**. Choose an MP4 with one H.264 vid
 Album mode shows artwork during active playback when the source supplies a suitable image. It requires Android notification access and visible capsule details. Nocturne does not save album art to disk.
 
 בהגדרות המראה בחרו **וידאו ועטיפות אלבומים**. אפשר לייבא קובץ MP4 מקומי ללא שמע ולבחור בניגון הסרטון השמור. במצב הפחתת תנועה יישאר הטפט הרגיל. עטיפת אלבום מוצגת בזמן ניגון בלבד ובהתאם להרשאת המדיה.
+
+## Photos, albums and rotation
+
+From Appearance or the command palette open **Photo library and favorites**. Choose **Albums and favorites** to create an album, browse the supplied wallpapers, or restore archived items. Open an album before importing to put new photos in it. Android’s picker can select multiple images when the installed picker supports it. Nocturne makes private JPEG copies up to 1920 pixels on the long side. Choose a photo and **Export JPEG copy** to save a copy elsewhere. Keep original files separately.
+
+Choose **Rotation and slideshow** on a collection to change Home every 15 minutes, hourly, or daily. Favorites can mix built-in wallpapers and imported photos. Ambient uses imported photos. A selected album is local to its Space. Changing the general slideshow scope switches back to all imported photos. Selecting a static photo stops the old rotation, motion layer and night schedule. To restore Obsidian at night, turn it on again and choose the start and end times.
+
+Each Space holds up to 32 photos and 12 albums. Archiving hides an item without deleting it. Archived entries still count toward both limits. Duplicating a Space copies the library. Keep originals outside the launcher for recovery.
+
+בהגדרות המראה או בתפריט הפקודות פתחו **ספריית תמונות ומועדפים**. בחרו באלבום לפני הייבוא כדי לשמור בו תמונות. בחירת תמונה מאפשרת להגדיר אותה כטפט, לסמן כמועדפת, להעביר לאלבום, לייצא עותק JPEG או להעביר לארכיון. ניתן לשחזר פריטים מתוך **אלבומים ומועדפים**. בכל מרחב עד 32 תמונות ו־12 אלבומים, כולל פריטים בארכיון. **החלפה ומצגת** מאפשרת להחליף טפט כל רבע שעה, שעה או יום, או להציג את התמונות במצב אווירה. שמרו גם את קובצי המקור.
