@@ -8,7 +8,9 @@ import java.io.FileInputStream;
 import java.io.OutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.DirectoryStream;
 import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,7 +40,7 @@ final class PhotoLibrary {
 
     private static final String STORE = "lucent_photo_library";
     private static final String INDEX = "library";
-    private static final int MAX_INDEX_LENGTH = 16_384;
+    static final int MAX_INDEX_LENGTH = 16_384;
     private static final Object LOCK = new Object();
     private static final Pattern SCOPE = Pattern.compile("(?:_p[1-7])?(?:_s(?:[1-9]|[1-5][0-9]|6[0-4]))?");
     private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
@@ -318,6 +320,127 @@ final class PhotoLibrary {
         }
     }
 
+    PhotoArchive.Source archiveSource() throws IOException {
+        synchronized (LOCK) {
+            State state = read();
+            if (state == null) throw new IOException("Photo library index is unavailable");
+            if (!state.photos.isEmpty() && !Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Photo library directory is unavailable");
+            }
+            Map<String, File> photos = new LinkedHashMap<>();
+            for (String id : state.photos.keySet()) {
+                File photo = file(id);
+                photos.put(id, photo);
+            }
+            try {
+                return new PhotoArchive.Source(encode(state), photos);
+            } catch (JSONException invalid) {
+                throw new IOException("Photo library index could not be encoded", invalid);
+            }
+        }
+    }
+
+    boolean canRestoreArchive() throws IOException {
+        synchronized (LOCK) {
+            return emptyForRestore(read());
+        }
+    }
+
+    private boolean emptyForRestore(State state) throws IOException {
+        if (state == null || !state.photos.isEmpty() || !state.albums.isEmpty() || !state.wallpapers.isEmpty()) {
+            return false;
+        }
+        if (!Files.exists(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return true;
+        if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return false;
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory.toPath())) {
+            return !entries.iterator().hasNext();
+        }
+    }
+
+    // A validated preview and its recovery record move as one directory on the same private volume.
+    // After process death an empty index can be republished from this complete directory.
+    private static final String RESTORING = ".gallery-restore.json";
+
+    void restoreArchive(State archive, File staged) throws IOException {
+        synchronized (LOCK) {
+            State current = read();
+            if (!emptyForRestore(current)) throw new IOException("The active Space gallery is not empty");
+            if (archive.photos.isEmpty() && archive.albums.isEmpty() && archive.wallpapers.isEmpty()) return;
+            String encoded;
+            try {
+                encoded = encode(archive);
+            } catch (JSONException invalid) {
+                throw new IOException("Photo library index could not be encoded", invalid);
+            }
+            if (encoded.length() > MAX_INDEX_LENGTH) throw new IOException("Gallery index size");
+            if (archive.photos.isEmpty()) {
+                if (!write(current.original, encoded)) throw new IOException("Could not publish gallery index");
+                return;
+            }
+            Path target = directory.toPath(), source = staged.toPath();
+            Path record = source.resolve(RESTORING);
+            validateImages(archive, source);
+            Files.write(record, encoded.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SYNC);
+            boolean hadDirectory = Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS);
+            boolean moved = false;
+            try {
+                // The directory may already exist after a canceled image picker. Never remove its contents.
+                if (hadDirectory) Files.delete(target);
+                Files.move(source, target);
+                moved = true;
+                if (!write(current.original, encoded)) {
+                    if (java.util.Objects.equals(current.original, prefs.getAll().get(INDEX))) {
+                        Files.move(target, source);
+                        moved = false;
+                    }
+                    throw new IOException("Could not publish gallery index");
+                }
+                clearRecord(target);
+            } finally {
+                if (!moved) {
+                    clearRecord(source);
+                    if (hadDirectory && Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(target);
+                }
+            }
+        }
+    }
+
+    private static void clearRecord(Path root) {
+        try { Files.deleteIfExists(root.resolve(RESTORING)); }
+        catch (IOException | RuntimeException ignored) { /* Safe to retry after publication. */ }
+    }
+
+    private static void validateImages(State state, Path root) throws IOException {
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Missing image directory");
+        for (String id : state.photos.keySet()) {
+            if (!validFile(root.resolve(id + ".jpg").toFile())) throw new IOException("Missing gallery image");
+        }
+    }
+
+    private State finishInterruptedRestore(State state) throws IOException {
+        Path root = directory.toPath();
+        Path record = root.resolve(RESTORING);
+        if (state == null || Files.notExists(record, LinkOption.NOFOLLOW_LINKS)) return state;
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !Files.isRegularFile(record, LinkOption.NOFOLLOW_LINKS)
+                || Files.size(record) > 4L * MAX_INDEX_LENGTH) return null;
+        String encoded = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                .decode(java.nio.ByteBuffer.wrap(Files.readAllBytes(record))).toString();
+        if (encoded.equals(state.original)) {
+            clearRecord(root);
+            return state;
+        }
+        // Existing published metadata wins. A stale record must never replace a later manual edit.
+        if (!state.photos.isEmpty() || !state.albums.isEmpty() || !state.wallpapers.isEmpty()) return state;
+        State pending = parseIndex(encoded);
+        if (pending == null || pending.photos.isEmpty()) return null;
+        validateImages(pending, root);
+        if (!write(state.original, encoded)) return null;
+        clearRecord(root);
+        return pending;
+    }
+
     private interface Mutation { boolean apply(State state); }
 
     private interface PhotoEdit { Photo apply(State state, Photo photo); }
@@ -343,10 +466,19 @@ final class PhotoLibrary {
     private State read() {
         try {
             Object value = prefs.getAll().get(INDEX);
-            if (value == null) return new State(null);
-            if (!(value instanceof String) || ((String)value).length() > MAX_INDEX_LENGTH) return null;
-            String raw = (String)value;
-            JSONObject root = new JSONObject(raw);
+            State state = value == null ? new State(null) : value instanceof String ? parseIndex((String)value) : null;
+            return finishInterruptedRestore(state);
+        } catch (IOException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    static State parseIndex(String raw) {
+        try {
+            if (raw.length() > MAX_INDEX_LENGTH) return null;
+            Object parsed = new ExtensionRegistry.RegistryJson(raw).read();
+            if (!(parsed instanceof JSONObject)) return null;
+            JSONObject root = (JSONObject)parsed;
             if (root.length() != 4 || !Integer.valueOf(1).equals(root.opt("schema"))) return null;
             JSONArray albums = root.getJSONArray("albums");
             JSONArray photos = root.getJSONArray("photos");
@@ -383,21 +515,25 @@ final class PhotoLibrary {
 
     private boolean save(State state) {
         try {
-            JSONArray albums = new JSONArray();
-            JSONArray photos = new JSONArray();
-            for (Album value : state.albums.values()) {
-                albums.put(new JSONObject().put("id", value.id).put("name", value.name).put("archived", value.archived));
-            }
-            for (Photo value : state.photos.values()) {
-                photos.put(new JSONObject().put("id", value.id).put("title", value.title).put("album", value.albumId)
-                        .put("favorite", value.favorite).put("archived", value.archived));
-            }
-            String updated = new JSONObject().put("schema", 1).put("albums", albums)
-                    .put("photos", photos).put("wallpapers", new JSONArray(state.wallpapers)).toString();
+            String updated = encode(state);
             return updated.length() <= MAX_INDEX_LENGTH && write(state.original, updated);
         } catch (JSONException invalid) {
             return false;
         }
+    }
+
+    private static String encode(State state) throws JSONException {
+        JSONArray albums = new JSONArray();
+        JSONArray photos = new JSONArray();
+        for (Album value : state.albums.values()) {
+            albums.put(new JSONObject().put("id", value.id).put("name", value.name).put("archived", value.archived));
+        }
+        for (Photo value : state.photos.values()) {
+            photos.put(new JSONObject().put("id", value.id).put("title", value.title).put("album", value.albumId)
+                    .put("favorite", value.favorite).put("archived", value.archived));
+        }
+        return new JSONObject().put("schema", 1).put("albums", albums)
+                .put("photos", photos).put("wallpapers", new JSONArray(state.wallpapers)).toString();
     }
 
     private boolean write(String original, String next) {
@@ -435,7 +571,7 @@ final class PhotoLibrary {
         }
     }
 
-    private static boolean validFile(File file) {
+    static boolean validFile(File file) {
         if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) || file.length() < 4
                 || file.length() > MAX_PHOTO_BYTES) return false;
         try (FileInputStream stream = new FileInputStream(file)) {
@@ -476,7 +612,7 @@ final class PhotoLibrary {
                 || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR;
     }
 
-    private static final class State {
+    static final class State {
         final String original;
         final Map<String,Album> albums = new LinkedHashMap<>();
         final Map<String,Photo> photos = new LinkedHashMap<>();

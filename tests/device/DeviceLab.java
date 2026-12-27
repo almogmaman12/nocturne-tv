@@ -120,6 +120,86 @@ public final class DeviceLab extends Instrumentation {
         }
     }
 
+    /** Exercise ZIP creation, a canceled review and actual restoration in a private on-device sandbox. */
+    private void galleryBackupTrial(Context c,MainActivity activity) throws Exception {
+        java.io.File root=java.nio.file.Files.createTempDirectory(c.getCacheDir().toPath(),"galleryTrial-").toFile();
+        String prefix=root.getName()+"-";
+        java.util.Set<String> preferenceNames=java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+        Context trial=new android.content.ContextWrapper(c) {
+            @Override public java.io.File getFilesDir() {return root;}
+            @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
+                preferenceNames.add(prefix+name);
+                return super.getSharedPreferences(prefix+name,mode);
+            }
+        };
+        java.util.concurrent.BlockingQueue<android.app.AlertDialog> shown=new java.util.concurrent.LinkedBlockingQueue<>();
+        java.lang.reflect.Method style=MainActivity.class.getDeclaredMethod("styleLucentDialog",android.app.AlertDialog.class);
+        style.setAccessible(true);
+        LocalSpaces spaces=new LocalSpaces(trial);
+        check(spaces.create("Gallery Target",SpacePreset.MINIMAL) && spaces.select(0),"separate target gallery");
+        PhotoLibrary source=new PhotoLibrary(trial);
+        String album=source.createAlbum("Coast");
+        String id=source.newPhotoId();
+        check(album!=null && id!=null,"private gallery ready");
+        writePhoto(c,source.file(id),R.drawable.lucent_tideline);
+        check(source.addPhoto(id,"Tideline",album) && source.favoritePhoto(id,true)
+                && source.favoriteWallpaper("porcelain",true),"populate sample gallery");
+        GalleryVault sender=new GalleryVault(trial);
+        sender.save(sender.slot(1),GalleryBackupCenter::decode);
+        check(sender.slot(1).occupied() && spaces.select("Gallery Target"),"open empty target");
+        check(!sender.current(),"stale gallery is unavailable");
+        GalleryBackupCenter center=new GalleryBackupCenter(activity,trial,"he".equals(language),d->{
+            try {style.invoke(activity,d);shown.add(d);}catch(Exception error){throw new AssertionError(error);}
+        },(i,n)->{throw new AssertionError("unexpected external document request");},()->true);
+        try {
+            PhotoLibrary destination=new PhotoLibrary(trial);
+            check(destination.count()==0 && PhotoArchive.canRestore(trial,destination.scope),"empty destination");
+            for (int round=0;round<2;round++) {
+                runOnMainSync(center::show);
+                android.app.AlertDialog menu=shown.poll(4,java.util.concurrent.TimeUnit.SECONDS);
+                check(menu!=null && menu.isShowing() && menu.getListView()!=null,"gallery recovery list");
+                android.widget.ListView list=menu.getListView();
+                runOnMainSync(()->list.performItemClick(null,0,list.getItemIdAtPosition(0)));
+                android.app.AlertDialog preview=shown.poll(5,java.util.concurrent.TimeUnit.SECONDS);
+                check(preview!=null && preview.isShowing(),"review ZIP");
+                waitForIdleSync();
+                android.widget.Button restore=preview.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+                check(restore!=null && restore.getVisibility()==android.view.View.VISIBLE,"restore available");
+                if (round==0) {
+                    runOnMainSync(preview::cancel);
+                    waitForIdleSync();
+                    check(destination.count()==0,"cancelled review did not publish");
+                } else {
+                    android.os.SystemClock.sleep(5100);
+                    runOnMainSync(restore::performClick);
+                    waitForIdleSync();
+                }
+            }
+            for (int i=0;i<40 && destination.count()==0;i++) android.os.SystemClock.sleep(100);
+            check(destination.count()==1 && destination.favorites().get(0).id.equals(id)
+                    && destination.albums().get(0).name.equals("Coast")
+                    && destination.wallpaperFavorites().contains("porcelain"),"restored library and favorites");
+            check(GalleryBackupCenter.decode(destination.file(id)) && !PhotoArchive.canRestore(trial,destination.scope),
+                    "restored JPEG valid and overwriting refused");
+            check(source.count()==1 && source.file(id).isFile(),"source still readable");
+        } finally {
+            runOnMainSync(center::dispose);
+            waitForIdleSync();
+            java.lang.reflect.Field queue=GalleryBackupCenter.class.getDeclaredField("IO");
+            queue.setAccessible(true);
+            java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+            ((java.util.concurrent.Executor)queue.get(null)).execute(done::countDown);
+            check(done.await(5,java.util.concurrent.TimeUnit.SECONDS),"gallery worker complete");
+            java.io.File[] stages=root.listFiles(f->f.getName().startsWith("photo-archive-"));
+            check(stages!=null && stages.length==0,"preview files released");
+            for (String name:preferenceNames) c.deleteSharedPreferences(name);
+            try (java.util.stream.Stream<java.nio.file.Path> files=java.nio.file.Files.walk(root.toPath())) {
+                for (java.nio.file.Path item:files.sorted(java.util.Comparator.reverseOrder()).toArray(java.nio.file.Path[]::new))
+                    java.nio.file.Files.deleteIfExists(item);
+            }
+        }
+    }
+
     private void showGallery(Context c) throws Exception {
         boolean found = false;
         java.util.List<String> profiles = LocalProfiles.names(c);
@@ -202,6 +282,14 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("photoarchive".equals(screen)) {
+            try {
+                galleryBackupTrial(c,activity);
+                check(sourceSettings.equals(new Profile(c).json()),"unchanged original settings");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"unchanged original layout");
+            } finally {runOnMainSync(activity::finish);waitForIdleSync();}
+            return;
+        }
         if (Arrays.asList("ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
             try {
                 android.os.SystemClock.sleep(700);
@@ -715,7 +803,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

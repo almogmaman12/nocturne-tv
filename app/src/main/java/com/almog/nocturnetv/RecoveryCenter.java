@@ -15,9 +15,10 @@ final class RecoveryCenter {
     private final Executor worker;
     private final Consumer<AlertDialog> style;
     private final RecoveryStore store;
-    private final Runnable profileBackups;
+    private final Runnable profileBackups, galleryBackups;
 
-    RecoveryCenter(Activity activity, boolean he, Executor worker, Consumer<AlertDialog> style, Runnable profileBackups) {
+    RecoveryCenter(Activity activity, boolean he, Executor worker, Consumer<AlertDialog> style, Runnable profileBackups, Runnable galleryBackups) {
+        this.galleryBackups = galleryBackups;
         this.profileBackups = profileBackups;
         this.activity = activity;
         this.he = he;
@@ -62,6 +63,8 @@ final class RecoveryCenter {
         }
         labels.add(t("Wallpaper and banner backups","גיבוי טפטים וכרזות"));
         actions.add(this::artwork);
+        labels.add(t("Gallery backups","גיבוי גלריה"));
+        actions.add(galleryBackups);
         labels.add(t("Profile backups","גיבוי פרופיל"));
         actions.add(profileBackups);
         if (state.previous != null) {

@@ -261,6 +261,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        GalleryBackupCenter.start(this);
         startingScope = LocalProfiles.suffix(this);
         curtain = ProfileShield.required(this,startingScope);
         if (curtain) {
@@ -277,7 +278,7 @@ public final class MainActivity extends Activity {
         LucentNotificationAccess.observe(this,noticeHistory,profile);
         profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
         if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
-        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); themeDocumentScope=state.getString("themeDocumentScope"); themeExportName=state.getString("themeExportName"); portableScope=state.getString("portableScope"); }
+        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); galleryDocumentScope=state.getString("galleryDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); themeDocumentScope=state.getString("themeDocumentScope"); themeExportName=state.getString("themeExportName"); portableScope=state.getString("portableScope"); }
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
         worker.execute(() -> {
@@ -327,6 +328,7 @@ public final class MainActivity extends Activity {
         state.putString("search", search);
         state.putString("artworkTarget", artworkTarget);
         state.putString("profileDocumentScope",profileDocumentScope);
+        state.putString("galleryDocumentScope",galleryDocumentScope);
         state.putString("clipScope",clipScope);
         state.putString("photoScope",photoScope);
         state.putString("photoSelection",photoSelection);
@@ -392,6 +394,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         LucentNotificationAccess.stopObserving(noticeHistory);
         if (profileShield!=null) profileShield.destroy();
+        if (galleryRecovery!=null) galleryRecovery.dispose();
         if (phone != null) phone.close();
         sounds.release();
         if (!curtain) unregisterReceiver(packageReceiver);
@@ -1344,6 +1347,27 @@ public final class MainActivity extends Activity {
     private void spaceError() {
         toast(t("Space unavailable. Check the name and available storage.",
                 "המרחב אינו זמין. בדקו את השם ואת שטח האחסון."));
+    }
+
+    private String galleryDocumentScope;
+    private GalleryBackupCenter galleryRecovery;
+
+    private boolean gallerySession() {
+        return !curtain && !editingHome && phone==null && phonePreview==null && !editingColors
+                && startingScope.equals(LocalProfiles.suffix(this));
+    }
+
+    private GalleryBackupCenter galleryBackupCenter() {
+        if (galleryRecovery!=null) galleryRecovery.dispose();
+        return galleryRecovery=new GalleryBackupCenter(this,rtl(),this::styleLucentDialog,(intent,request)->{
+            galleryDocumentScope=LocalSpaces.suffix(this);
+            openDocument(intent,request);
+        },this::gallerySession);
+    }
+
+    private void galleryBackups() {
+        if (phone!=null) { managePhone(); return; }
+        if (gallerySession()) galleryBackupCenter().show();
     }
 
     private String profileDocumentScope;
@@ -5463,6 +5487,7 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("sound",style,t("Sound Studio","סטודיו צלילים"),this::soundStudio));
         catalog.add(new CommandPalette.Item("phone",tools,t("Phone companion","חיבור טלפון"),this::managePhone));
         catalog.add(new CommandPalette.Item("extensions",tools,t("Extensions","הרחבות"),this::extensions));
+        catalog.add(new CommandPalette.Item("gallery-backup",tools,t("Gallery backups","גיבוי גלריה"),this::galleryBackups));
         catalog.add(new CommandPalette.Item("profiles-backup",tools,t("Profile backups","גיבוי פרופיל"),this::profileBackups));
         catalog.add(new CommandPalette.Item("recovery",tools,t("Recovery Center","מרכז שחזור"),this::recoveryCenter));
         catalog.add(new CommandPalette.Item("ha",tools,"Home Assistant",this::homeAssistant));
@@ -6807,7 +6832,7 @@ public final class MainActivity extends Activity {
 
     private void recoveryCenter() {
         if (phone != null) { managePhone(); return; }
-        if (!editingHome) new RecoveryCenter(this, rtl(), worker, this::styleLucentDialog, this::profileBackups).show();
+        if (!editingHome) new RecoveryCenter(this, rtl(), worker, this::styleLucentDialog, this::profileBackups, this::galleryBackups).show();
     }
 
     private void renderTransfer() {
@@ -8131,6 +8156,16 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (curtain) return;
+        if (request==GalleryBackupCenter.IMPORT || request==GalleryBackupCenter.EXPORT) {
+            String scope=galleryDocumentScope;
+            galleryDocumentScope=null;
+            if (result==RESULT_OK && data!=null && data.getData()!=null) {
+                if (gallerySession() && LocalSpaces.suffix(this).equals(scope))
+                    galleryBackupCenter().document(request,data.getData());
+                else toast(t("The active Space or session changed","המרחב הפעיל או החיבור השתנו"));
+            }
+            return;
+        }
         if (request==IMPORT_THEME || request==EXPORT_THEME) {
             String scope=themeDocumentScope,name=themeExportName;
             themeDocumentScope=themeExportName=null;
