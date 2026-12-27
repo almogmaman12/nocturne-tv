@@ -29,6 +29,7 @@ final class LucentGlass extends Drawable {
     private final boolean light;
     private final float reflectionStrength;
     private final float opacity;
+    private final int surfaceTint;
     private final String quality;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint samplePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -51,7 +52,8 @@ final class LucentGlass extends Drawable {
     private int highlight = 0xfff4f4f1;
     private PorterDuffColorFilter toneFilter;
 
-    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense, String quality, boolean light, float reflectionStrength, float opacity) {
+    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense, String quality, boolean light, float reflectionStrength, float opacity,int surfaceTint) {
+        this.surfaceTint=surfaceTint;
         this.opacity = opacity;
         this.texture = texture;
         this.anchor = anchor;
@@ -113,6 +115,7 @@ final class LucentGlass extends Drawable {
     private void updateTone(int lightness) {
         int tone = light ? withAlpha(0xfff9ed, dense ? 125 - lightness / 8 : 92 - lightness / 9)
                 : withAlpha(0x14171a, dense ? 98 + lightness / 4 : 40 + lightness / 6);
+        if (surfaceTint!=0) tone=withAlpha(surfaceTint,dense?177:139);
         toneFilter = new PorterDuffColorFilter(tone, PorterDuff.Mode.SRC_ATOP);
     }
 
@@ -184,7 +187,7 @@ final class LucentGlass extends Drawable {
             paint.setColorFilter(null);
             paint.setShader(null);
         } else {
-            paint.setColor(light ? dense ? 0xffece8df : 0xc9ece8df : dense ? 0xff242a30 : 0xc9222830);
+            paint.setColor(surfaceTint!=0 ? withAlpha(surfaceTint,dense?248:211) : light ? dense ? 0xffece8df : 0xc9ece8df : dense ? 0xff242a30 : 0xc9222830);
             paint.setAlpha(Math.round(paint.getAlpha()*opacity));
             canvas.drawRoundRect(area, curve, curve, paint);
         }

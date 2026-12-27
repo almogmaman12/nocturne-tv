@@ -111,6 +111,56 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if (Arrays.asList("colors","swatches","palette").contains(screen)) {
+            try {
+                android.os.SystemClock.sleep(800);
+                java.lang.reflect.Field field=MainActivity.class.getDeclaredField("profile");
+                java.lang.reflect.Field paletteField=MainActivity.class.getDeclaredField("palette");
+                java.lang.reflect.Method draw=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
+                java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("colors");
+                field.setAccessible(true); draw.setAccessible(true); open.setAccessible(true); paletteField.setAccessible(true);
+                Profile profile=(Profile)field.get(activity);
+                runOnMainSync(()->{
+                    try {
+                        if ("palette".equals(screen)) {
+                            profile.preview(new org.json.JSONObject().put("accentMode","wall").put("wallpaper","tideline")
+                                    .put("surfaceHex","#3E2649").put("focusHex","#FAB771").put("focusWidth","bold")
+                                    .put("textHex","#FFEBDA").put("lucentNightWallpaper",false).put("lucentRotation","off"));
+                            draw.invoke(activity,"home","nav:home");
+                        } else open.invoke(activity);
+                    } catch (Exception failed) { throw new AssertionError(failed); }
+                });
+                waitForIdleSync();
+                if ("swatches".equals(screen)) {
+                    check(!activity.hasWindowFocus(),"editor available");
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                    waitForIdleSync();
+                }
+                android.os.SystemClock.sleep(3900);
+                if ("palette".equals(screen)) {
+                    LucentPalette palette=(LucentPalette)paletteField.get(activity);
+                    check(palette!=null && palette.tint && palette.stroke>3,"rendered palette");
+                    check(ThemePalette.contrast(palette.primary,palette.surface)>=4.5,"text contrast");
+                    check(ThemePalette.contrast(palette.focus,palette.surface)>=3,"focus contrast");
+                } else {
+                    if ("swatches".equals(screen)) {
+                        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+                        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                        waitForIdleSync();
+                        check("custom".equals(profile.get("accentMode","base")),"swatch selection applies to draft");
+                    }
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                    waitForIdleSync();
+                    check(profile.get("accentMode","base").equals(new Profile(c).get("accentMode","base")),"cancel clears draft");
+                }
+                check(sourceSettings.equals(new Profile(c).json()),"colors leave saved settings intact");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"colors leave layout intact");
+            } finally {
+                runOnMainSync(activity::finish);
+                waitForIdleSync();
+            }
+            return;
+        }
         if ("photos".equals(screen) || "photohome".equals(screen)) {
             try {
                 PhotoLibrary library=new PhotoLibrary(c);
@@ -495,7 +545,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

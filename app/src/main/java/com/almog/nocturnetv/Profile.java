@@ -145,13 +145,26 @@ final class Profile {
         }
     }
 
-    private JSONObject appearancePreview;
+    private JSONObject appearancePreview, scheduledAppearance;
+
+    boolean scheduleAppearance(boolean home,int minute) {
+        JSONObject next=home ? LucentThemes.active(data.optJSONObject("themeSchedule"),minute) : null;
+        boolean changed=next==null ? scheduledAppearance!=null : scheduledAppearance==null
+                || !next.toString().equals(scheduledAppearance.toString());
+        scheduledAppearance=next;
+        return changed;
+    }
+
+    private JSONObject appearance(String key) {
+        if (appearancePreview!=null) return appearancePreview.has(key)?appearancePreview:data;
+        return scheduledAppearance!=null && scheduledAppearance.has(key)?scheduledAppearance:data;
+    }
     void preview(JSONObject draft) { appearancePreview = draft; }
     String get(String key, String fallback) {
-        return appearancePreview != null && appearancePreview.has(key) ? appearancePreview.optString(key,fallback) : data.optString(key, fallback);
+        return appearance(key).optString(key,fallback);
     }
     boolean enabled(String key, boolean fallback) {
-        return appearancePreview != null && appearancePreview.has(key) ? appearancePreview.optBoolean(key,fallback) : data.optBoolean(key, fallback);
+        return appearance(key).optBoolean(key,fallback);
     }
     boolean safeMode() {
         try { return store.getBoolean("safe_mode", false); }

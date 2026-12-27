@@ -151,7 +151,12 @@ public final class MainActivity extends Activity {
     private HomeLayouts compositions;
     private LocalSuggestions recommendations;
     private LucentThemes themes;
-    private static final int IMPORT_THEME = 125;
+    private static final int IMPORT_THEME = 125, EXPORT_THEME=875;
+    private String themeDocumentScope,themeExportName;
+    private LucentPalette palette;
+    private MediaSessions paletteSessions;
+    private final Runnable refreshPalette=this::refreshAlbumPalette;
+    private boolean editingColors;
     private static final int IMPORT_SPACE = 762, EXPORT_SPACE = 763, IMPORT_EXTENSION = 764;
     private static final int IMPORT_APP_ART = 126;
     private String artworkTarget;
@@ -264,7 +269,7 @@ public final class MainActivity extends Activity {
         LucentNotificationAccess.observe(this,noticeHistory,profile);
         profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
         if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
-        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); }
+        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); themeDocumentScope=state.getString("themeDocumentScope"); themeExportName=state.getString("themeExportName"); }
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
         worker.execute(() -> {
@@ -317,6 +322,8 @@ public final class MainActivity extends Activity {
         state.putString("clipScope",clipScope);
         state.putString("photoScope",photoScope);
         state.putString("photoSelection",photoSelection);
+        state.putString("themeDocumentScope",themeDocumentScope);
+        state.putString("themeExportName",themeExportName);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -342,6 +349,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (curtain) return;
         resumed = true;
+        syncAlbumPalette();
         if (returnedPackage != null) returnDeadline = SystemClock.elapsedRealtime() + 8000;
         updates.resume();
         if (refreshRecents && "home".equals(page)) {
@@ -360,6 +368,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        syncAlbumPalette();
         if (profileShield!=null) profileShield.pause();
         returnedPackage = SystemClock.elapsedRealtime() - launchedAt < 10000 ? launchedPackage : null;
         launchedPackage = null;
@@ -555,7 +564,40 @@ public final class MainActivity extends Activity {
                 || "performance".equals(profile.get("motionProfile", "balanced"));
     }
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-    private int accent() {
+    private int accent() { return palette==null?baseAccent():palette.accent; }
+    private void focusStroke(GradientDrawable shape,float width,int color) {
+        if (palette!=null && palette.customFocus) shape.setStroke(Math.max(1,dp(palette.stroke)),palette.focus);
+        else shape.setStroke(Math.max(1,dp(width)),color);
+    }
+
+    private void syncAlbumPalette() {
+        boolean use=resumed && !curtain && profile!=null && isLucent() && !safe()
+                && "home".equals(page) && "album".equals(profile.get("accentMode","base"))
+                && !profile.enabled("lucentIslandPrivacy",false) && LucentNotificationAccess.isAuthorized(this);
+        if (use && paletteSessions==null) {
+            paletteSessions=new MediaSessions(this,()->{
+                handler.removeCallbacks(refreshPalette); handler.postDelayed(refreshPalette,200);
+            });
+            paletteSessions.start();
+        } else if (!use && paletteSessions!=null) {
+            paletteSessions.stop(); paletteSessions=null;
+            handler.removeCallbacks(refreshPalette);
+        }
+    }
+
+    private void refreshAlbumPalette() {
+        if (resumed && !isDestroyed() && paletteSessions!=null && "home".equals(page) && !curtain && !editingHome)
+            render(page,currentFocus());
+    }
+
+    private static int minuteNow() { return java.time.LocalTime.now().toSecondOfDay()/60; }
+
+    private boolean useThemeSchedule() {
+        return ("home".equals(page) || "ambient".equals(page)) && !safe() && !editingHome
+                && !editingColors && phonePreview==null && phone==null;
+    }
+
+    private int baseAccent() {
         switch (safe() ? "ice" : profile.get("theme", "ice")) {
             case "violet": return 0xffc5b6ff;
             case "mint": return 0xff8ef2cd;
@@ -599,6 +641,9 @@ public final class MainActivity extends Activity {
                 && !"lucent:folder-filter".equals(focus)
                 ? pageScroll.getScrollY() : 0;
         page = target;
+        palette=null;
+        profile.scheduleAppearance(useThemeSchedule(),minuteNow());
+        syncAlbumPalette();
         clock = null;
         lucentClockDate = null;
         date = null;
@@ -639,6 +684,9 @@ public final class MainActivity extends Activity {
         frame.setBackgroundColor(BACKGROUND);
         if (isLucent() && !safe()) {
             installLucentWallpaper(frame);
+            android.graphics.Bitmap source="album".equals(profile.get("accentMode","base"))
+                    ? paletteSessions==null?null:AlbumBackdrop.current(paletteSessions.controller()) : wallpaperSample(activeWallpaperKey);
+            palette=new LucentPalette(profile,baseAccent(),lucentLight,source);
         } else if ("home".equals(target) && search.isEmpty() && "zenith".equals(preset()) && !safe()) {
             frame.setBackgroundColor(0xff12110e);
             String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
@@ -971,7 +1019,11 @@ public final class MainActivity extends Activity {
         if (!setting.equals(requestedImage)) { requestedImage=null; imageGeneration++; }
         if ("solid".equals(setting)) {
             lucentLight = "light".equals(profile.get("lucentAppearance", "auto"));
-            frame.setBackgroundColor(lucentLight ? 0xffe1ddd4 : 0xff10171a);
+            int canvas=ThemeColors.color(profile,"canvasHex",lucentLight?0xffe1ddd4:0xff10171a);
+            if ("auto".equals(profile.get("lucentAppearance","auto"))) lucentLight=ThemePalette.luminance(canvas)>.35;
+            if (ThemePalette.validHex(profile.get("canvasHex","")))
+                canvas=ThemePalette.readable(canvas,lucentLight?0xff14222b:0xfff6f9ff,4.5);
+            frame.setBackgroundColor(canvas);
             addLiveLight(frame);
             return;
         }
@@ -1092,13 +1144,21 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private android.graphics.Bitmap wallpaperSample(String wallpaper) {
+        if (wallpaper==null || "solid".equals(wallpaper)) return null;
+        if (wallpaper.equals(collectionKey) && collectionImage!=null) return collectionImage;
+        if ("phone".equals(wallpaper) && uploadedPhoto!=null) return uploadedPhoto;
+        if ("local".equals(wallpaper) && localWallpaper!=null) return localWallpaper;
+        return lucentTexture;
+    }
+
     private void updateLucentAppearance(String wallpaper) {
         String mode = profile.get("lucentAppearance", "auto");
         if (!"auto".equals(mode)) {
             lucentLight = "light".equals(mode);
             return;
         }
-        android.graphics.Bitmap sample = wallpaper.equals(collectionKey) && collectionImage!=null?collectionImage:"phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper : lucentTexture;
+        android.graphics.Bitmap sample = wallpaperSample(wallpaper);
         if (sample == null || sample.getConfig() == android.graphics.Bitmap.Config.HARDWARE) return;
         if (luminanceTexture != sample) {
             int total = 0;
@@ -1121,20 +1181,24 @@ public final class MainActivity extends Activity {
         int[] stops = lucentLight
                 ? new int[]{0x66fffaf0, Math.min(66, dim / 2) << 24 | 0x001a1e21, 0x48fffaf0}
                 : new int[]{headerShade, dim << 24 | 0x0008101b, 0xa008101b};
+        int custom=ThemeColors.color(profile,"canvasHex",0);
+        if (custom!=0 && !TypographyStudio.highContrast(profile)) {
+            for (int i=0;i<stops.length;i++)
+                stops[i]=(Math.max(45,Color.alpha(stops[i]))<<24)|(0x00ffffff & custom);
+        }
         lucentShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, stops));
     }
 
     private Drawable lucentGlass(View anchor, int radius, boolean dense) {
         String wallpaper = isLucent() && !safe() && activeWallpaperKey!=null ? activeWallpaperKey : profile.get("wallpaper", "aurora");
-        android.graphics.Bitmap material = wallpaper.equals(collectionKey) && collectionImage!=null?collectionImage:"phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper
-                : "solid".equals(wallpaper) ? null : lucentTexture;
+        android.graphics.Bitmap material = wallpaperSample(wallpaper);
         String corners = profile.get("lucentCorners","round");
         float factor = "crisp".equals(corners) ? .48f : "soft".equals(corners) ? .78f : 1f;
         String glass = profile.get("glassOpacity","standard");
         return new LucentGlass(material, anchor, lucentWallpaper, dp(radius*factor), dense,
                 profile.get("lucentQuality", "balanced"), lucentLight,
                 "soft".equals(profile.get("lucentReflection", "normal")) ? .60f : 1f,
-                "clear".equals(glass) ? .67f : "airy".equals(glass) ? .83f : 1f);
+                "clear".equals(glass) ? .67f : "airy".equals(glass) ? .83f : 1f,palette!=null && palette.tint?palette.surface:0);
     }
 
     private HomeLayouts.Layout currentComposition() {
@@ -2635,7 +2699,7 @@ public final class MainActivity extends Activity {
                 focusable(card, id, 0xff253a49, 17, false, () -> editPersonalWidget(key));
                 if (glass != null) card.setBackground(glass);
                 GradientDrawable ring = shape(Color.TRANSPARENT, 17);
-                ring.setStroke(dp(2), 0xffd8eeff);
+                focusStroke(ring,2,0xffd8eeff);
                 StateListDrawable outline = new StateListDrawable();
                 outline.addState(new int[]{android.R.attr.state_focused}, ring);
                 card.setForeground(outline);
@@ -3448,7 +3512,7 @@ public final class MainActivity extends Activity {
             StateListDrawable material = new StateListDrawable();
             GradientDrawable selected = shape(0xff405b76, 20);
             if (lucentLight) selected.setColor(0xffe3edf4);
-            selected.setStroke(dp(1), lucentLight ? 0xff567383 : 0xffd5eaff);
+            focusStroke(selected,1,lucentLight ? 0xff567383 : 0xffd5eaff);
             material.addState(new int[]{android.R.attr.state_focused}, selected);
             material.addState(new int[]{}, lucentGlass(control, 20, false));
             control.setBackground(material);
@@ -5362,6 +5426,8 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("stage",media,t("Full-screen player","נגן במסך מלא"),this::musicStage));
         catalog.add(new CommandPalette.Item("ambient",media,t("Ambient display","תצוגת אווירה"),this::showAmbient));
         catalog.add(new CommandPalette.Item("notifications",home,t("Notification Center","מרכז התראות"),()->render("notifications",null)));
+        catalog.add(new CommandPalette.Item("colors",style,t("Colors and focus","צבעים ומיקוד"),this::colors));
+        catalog.add(new CommandPalette.Item("theme-hours",style,t("Daily theme schedule","תזמון ערכה יומית"),this::themeHours));
         catalog.add(new CommandPalette.Item("themes",style,t("Theme Studio","סטודיו ערכות עיצוב"),this::showThemeStudio));
         catalog.add(new CommandPalette.Item("albums",style,t("Photo library and favorites","ספריית תמונות ומועדפים"),this::gallery));
         catalog.add(new CommandPalette.Item("moving-wall",style,t("Video and album artwork","וידאו ועטיפות אלבומים"),this::motionWallpaperMenu));
@@ -5539,7 +5605,7 @@ public final class MainActivity extends Activity {
         if (!"outline".equals(style)) return lucentActionStyle();
         StateListDrawable states = new StateListDrawable();
         GradientDrawable focus = shape(lucentLight ? 0xffe8eff4 : 0xff344c60,12);
-        focus.setStroke(dp(2),lucentLight ? 0xff345476 : 0xffc5e5ff);
+        focusStroke(focus,2,lucentLight ? 0xff345476 : 0xffc5e5ff);
         GradientDrawable idle = shape(lucentLight ? 0x32ffffff : 0x30101c26,12);
         idle.setStroke(dp(1),lucentLight ? 0x70345476 : 0x60c5e5ff);
         states.addState(new int[]{android.R.attr.state_focused},focus);
@@ -5748,7 +5814,7 @@ public final class MainActivity extends Activity {
             });
             StateListDrawable material = new StateListDrawable();
             GradientDrawable tabFocus = shape(lucentLight ? 0xffdce8ee : 0xff394f60, 15);
-            tabFocus.setStroke(dp(1), lucentLight ? 0xff5f7b8b : 0xffadbed0);
+            focusStroke(tabFocus,1,lucentLight ? 0xff5f7b8b : 0xffadbed0);
             material.addState(new int[]{android.R.attr.state_focused}, tabFocus);
             material.addState(new int[]{}, shape(group.equals(lucentSettingsGroup) ? lucentLight ? 0x754a7186 : 0x6246748c : Color.TRANSPARENT, 15));
             tab.setBackground(material);
@@ -6088,7 +6154,7 @@ public final class MainActivity extends Activity {
             TextView card = text(t("Focused app", "אפליקציה מסומנת"), 13, WHITE, true);
             card.setGravity(Gravity.CENTER);
             GradientDrawable highlight = shape(blend(0xff172335, accent(), .19f), 11);
-            highlight.setStroke(dp(2), accent());
+            focusStroke(highlight,2,accent());
             card.setBackground(highlight);
             LinearLayout.LayoutParams cardSize = new LinearLayout.LayoutParams(dp(130), dp(55));
             cardSize.topMargin = dp(12);
@@ -7141,7 +7207,7 @@ public final class MainActivity extends Activity {
             render("home",null);
         }
         void saveAs() {
-            if (!theme && Arrays.asList("phone","local").contains(wallpaper)) {
+            if (!theme && (WallpaperCycle.photo(wallpaper)!=null || Arrays.asList("phone","local","gallery").contains(wallpaper))) {
                 toast(t("Private photos stay outside portable themes","תמונות פרטיות אינן נכללות בערכות ניידות"));return;
             }
             textPrompt(t("New theme name","שם ערכה חדשה"),"",32,name->{
@@ -7192,9 +7258,93 @@ public final class MainActivity extends Activity {
         styleLucentDialog(options.show());
     }
 
+    private void colors() {
+        if (phone!=null) { managePhone(); return; }
+        if (!libraryAvailable() || editingColors) return;
+        profile.scheduleAppearance(false,0);
+        try {
+            new ColorStudio(this,profile,rtl(),new ColorStudio.Host() {
+                @Override public void style(AlertDialog d) { styleLucentDialog(d); }
+                @Override public void prompt(String initial,java.util.function.Consumer<String> patch) {
+                    textPrompt(t("Color · #RRGGBB","צבע · ‎#RRGGBB"),initial,7,patch);
+                }
+                @Override public boolean canEdit() { return libraryAvailable() && phone==null; }
+                @Override public void preview(JSONObject value) {
+                    editingColors=true;
+                    profile.preview(value);
+                    render("home",null);
+                }
+                @Override public void close(boolean applied) {
+                    editingColors=false;
+                    profile.preview(null);
+                    if (!isDestroyed() && !isFinishing() && !curtain) {
+                        lucentSettingsGroup="appearance";
+                        render(applied?"home":"settings",applied?"nav:home":"settings:themes");
+                    }
+                }
+            }).show();
+        } catch (org.json.JSONException failure) { toast(t("Cannot read theme colors","לא ניתן לקרוא את צבעי הערכה")); }
+    }
+
+    private void themeHours() {
+        if (!libraryAvailable()) return;
+        if (phone!=null) { managePhone(); return; }
+        String scope=LocalSpaces.suffix(this);
+        JSONObject schedule;
+        try { schedule=LucentThemes.checkedSchedule(new JSONObject(profile.json()).optJSONObject("themeSchedule")); }
+        catch (org.json.JSONException invalid) { schedule=null; }
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        if (schedule!=null) {
+            labels.add(t("Turn off","כיבוי")+"  ·  "+schedule.optString("name")+"  "+
+                    schedule.optString("from")+" – "+schedule.optString("until"));
+            actions.add(()->{
+                if (scope.equals(LocalSpaces.suffix(this)) && libraryAvailable()) {
+                    profile.set("themeSchedule",null); render("home","nav:home");
+                }
+            });
+        }
+        int from=schedule==null?1200:WallpaperCycle.minutes(schedule.optString("from"),1200);
+        int until=schedule==null?420:WallpaperCycle.minutes(schedule.optString("until"),420);
+        for (String name:themes.names()) {
+            labels.add(name);
+            actions.add(()->{
+                android.app.TimePickerDialog begin=new android.app.TimePickerDialog(this,(v,h,m)->{
+                    android.app.TimePickerDialog end=new android.app.TimePickerDialog(this,(clock,eh,em)->{
+                        if (!libraryAvailable() || !scope.equals(LocalSpaces.suffix(this))) return;
+                        try {
+                            String start=String.format(java.util.Locale.ROOT,"%02d:%02d",h,m);
+                            String finish=String.format(java.util.Locale.ROOT,"%02d:%02d",eh,em);
+                            JSONObject next=LucentThemes.schedule(name,start,finish,themes.get(name));
+                            styleLucentDialog(new AlertDialog.Builder(this).setTitle(name+"  ·  "+start+" – "+finish)
+                                    .setMessage(t("Use a copy of this theme on Home every day during these hours? Outside the window, your regular appearance returns.",
+                                            "להציג עותק של הערכה בבית בכל יום בשעות אלו? בשאר הזמן יוצג המראה הרגיל."))
+                                    .setPositiveButton(t("Set schedule","שמירת תזמון"),(d,w)->{
+                                        if (!scope.equals(LocalSpaces.suffix(this)) || !libraryAvailable()) return;
+                                        profile.set("themeSchedule",next);render("home","nav:home");
+                                    }).setNegativeButton(t("Cancel","ביטול"),null).show());
+                        } catch (org.json.JSONException invalid) { toast(t("Choose different times and a saved theme","בחרו שעות שונות וערכה שמורה")); }
+                    },until/60,until%60,true);
+                    end.setTitle(t("Return to regular appearance","חזרה למראה הרגיל"));
+                    end.show();
+                },from/60,from%60,true);
+                begin.setTitle(t("Start theme","תחילת הערכה"));
+                begin.show();
+            });
+        }
+        if (actions.isEmpty()) {
+            alert(t("Schedule a theme","תזמון ערכת עיצוב"),t("Save an appearance in Theme Studio, then select it here.",
+                    "שמרו מראה בסטודיו ערכות העיצוב ולאחר מכן בחרו בו כאן."));
+        } else menu(t("Daily theme · choose a saved copy","ערכה יומית · בחירת עותק שמור"),labels,actions);
+    }
+
     private void showThemeStudio() {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        labels.add(t("Colors and focus","צבעים ומיקוד"));
+        actions.add(this::colors);
+        labels.add(t("Daily theme schedule","תזמון ערכה יומית"));
+        actions.add(this::themeHours);
         labels.add(t("Design on Home","עיצוב על מסך הבית"));
         actions.add(() -> new Studio(true).open());
         labels.add(t("Save current appearance", "שמירת המראה הנוכחי"));
@@ -7203,8 +7353,11 @@ public final class MainActivity extends Activity {
             catch (org.json.JSONException error) { toast(t("Unable to save theme", "לא ניתן לשמור את הערכה")); }
         }));
         labels.add(t("Import theme file", "ייבוא ערכת עיצוב"));
-        actions.add(() -> openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json")
-                .addCategory(Intent.CATEGORY_OPENABLE), IMPORT_THEME));
+        actions.add(()->{
+            themeDocumentScope=LocalSpaces.suffix(this);
+            openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json")
+                    .addCategory(Intent.CATEGORY_OPENABLE),IMPORT_THEME);
+        });
         labels.add(t("Tidal mint","גאות ומנטה"));
         actions.add(() -> {
             try { applyLucentTheme(new JSONObject().put("wallpaper","tideline").put("theme","mint")
@@ -7233,10 +7386,12 @@ public final class MainActivity extends Activity {
         for (String name : themes.names()) {
             labels.add(name);
             actions.add(() -> menu(name, Arrays.asList(t("Apply theme", "החלת ערכה"), t("Duplicate theme", "שכפול ערכה"),
+                    t("Export theme file","ייצוא קובץ ערכה"),
                     t("Export theme to PC transfer folder", "ייצוא ערכה לתיקיית העברה למחשב"),
                     t("Rename","שינוי שם"),t("Delete","מחיקה")),
                     Arrays.asList(() -> applyLucentTheme(themes.get(name)),
                             () -> textPrompt(t("New theme name", "שם ערכה חדשה"), "", 32, next -> storeLucentTheme(next, themes.get(name))),
+                            () -> chooseThemeFile(name),
                             () -> exportLucentTheme(name),
                             () -> textPrompt(t("Theme name","שם הערכה"),name,32,next -> manageTheme(name,next)),
                             () -> styleLucentDialog(new AlertDialog.Builder(this).setTitle(t("Delete theme?","מחיקת ערכה?"))
@@ -7271,10 +7426,36 @@ public final class MainActivity extends Activity {
     private void storeLucentTheme(String name, JSONObject theme) {
         try {
             if (theme != null && themes.save(name, theme)) toast(t("Theme saved", "הערכה נשמרה"));
-            else toast(t("Choose a name. Up to 16 themes can be saved.", "בחרו שם. ניתן לשמור עד 16 ערכות."));
+            else toast(t("Choose a unique name. Up to 16 themes can be saved.", "בחרו שם ייחודי. ניתן לשמור עד 16 ערכות."));
         } catch (org.json.JSONException failure) {
             toast(t("Unable to save theme", "לא ניתן לשמור את הערכה"));
         }
+    }
+
+    private void chooseThemeFile(String name) {
+        if (!libraryAvailable() || themes.get(name)==null) return;
+        themeDocumentScope=LocalSpaces.suffix(this);
+        themeExportName=name;
+        openDocument(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Nocturne-theme.json"),EXPORT_THEME);
+    }
+
+    private void writeThemeFile(Uri uri,String name) {
+        JSONObject theme=themes.get(name);
+        if (theme==null) { toast(t("Theme unavailable","הערכה אינה זמינה")); return; }
+        worker.execute(()->{
+            try {
+                JSONObject document=new JSONObject().put("nocturneTheme",1).put("name",name)
+                        .put("appearance",LucentThemes.filter(theme));
+                try (OutputStream stream=getContentResolver().openOutputStream(uri,"wt")) {
+                    if (stream==null) throw new IOException("Destination unavailable");
+                    stream.write(document.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                handler.post(()->{if (!isDestroyed()) toast(t("Theme exported","הערכה יוצאה"));});
+            } catch (IOException | org.json.JSONException | RuntimeException failure) {
+                handler.post(()->{if (!isDestroyed()) toast(t("Could not export theme","לא ניתן לייצא את הערכה"));});
+            }
+        });
     }
 
     private void exportLucentTheme(String name) {
@@ -7298,6 +7479,7 @@ public final class MainActivity extends Activity {
     }
 
     private void importLucentTheme(Uri uri) {
+        String scope=LocalSpaces.suffix(this);
         worker.execute(() -> {
             try {
                 JSONObject document = new JSONObject(readSettings(getContentResolver().openInputStream(uri)));
@@ -7306,8 +7488,8 @@ public final class MainActivity extends Activity {
                 if (appearance.length() == 0) throw new org.json.JSONException("Empty appearance");
                 String name = document.optString("name");
                 handler.post(() -> {
-                    if (!isDestroyed()) textPrompt(t("Save imported theme as", "שם לערכת העיצוב המיובאת"),
-                            name.substring(0, Math.min(32, name.length())), 32, field -> storeLucentTheme(field, appearance));
+                    if (!isDestroyed() && libraryAvailable() && scope.equals(LocalSpaces.suffix(this))) textPrompt(t("Save imported theme as", "שם לערכת העיצוב המיובאת"),
+                            name.substring(0, Math.min(32, name.length())), 32, field -> { if (libraryAvailable() && scope.equals(LocalSpaces.suffix(this))) storeLucentTheme(field,appearance); });
                 });
             } catch (IOException | org.json.JSONException | SecurityException failure) {
                 handler.post(() -> toast(t("Could not read that theme file", "לא ניתן לקרוא את קובץ הערכה")));
@@ -7853,6 +8035,17 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (curtain) return;
+        if (request==IMPORT_THEME || request==EXPORT_THEME) {
+            String scope=themeDocumentScope,name=themeExportName;
+            themeDocumentScope=themeExportName=null;
+            Uri document=data==null?null:data.getData();
+            if (result==RESULT_OK && document!=null && "content".equals(document.getScheme())
+                    && libraryAvailable() && LocalSpaces.suffix(this).equals(scope)) {
+                if (request==IMPORT_THEME) importLucentTheme(document);
+                else if (name!=null) writeThemeFile(document,name);
+            }
+            return;
+        }
         if (request==IMPORT_PHOTOS || request==EXPORT_PHOTO) {
             String scope=photoScope,selection=photoSelection;
             photoScope=photoSelection=null;
@@ -7909,8 +8102,7 @@ public final class MainActivity extends Activity {
                     handler.post(() -> toast(t("Could not open that image", "לא ניתן לפתוח את התמונה")));
                 }
             });
-        } else if (request == IMPORT_THEME) {
-            importLucentTheme(uri);
+
         } else if (request == LUCENT_WALLPAPER) {
             importLucentWallpaper(uri);
         } else if (request == EXPORT) {
@@ -8093,12 +8285,16 @@ public final class MainActivity extends Activity {
         }
         if (status != null && status.isAttachedToWindow()) status.setText(network());
         boolean scheduleSet = currentPeriod!=period() || !appliedSchedule.isEmpty() || !profile.get(PERIOD_KEYS[period()],"").isEmpty();
+        if (resumed && useThemeSchedule() && profile.scheduleAppearance(true,minuteNow())) {
+            render(page,currentFocus());
+            return;
+        }
         if (resumed && !editingHome && phonePreview==null && scheduleSet && refreshCompositionSchedule()
                 && "home".equals(page) && isLucent() && !safe()) {
             render("home", currentFocus());
             return;
         }
-        if (resumed && !editingHome && "home".equals(page) && isLucent() && !safe()
+        if (resumed && !editingHome && phonePreview==null && "home".equals(page) && isLucent() && !safe()
                 && (profile.enabled("lucentNightWallpaper", false) || !"off".equals(profile.get("lucentRotation","off"))) && activeWallpaperKey != null
                 && !activeWallpaperKey.equals(effectiveLucentWallpaper())) {
             render("home", currentFocus());
@@ -8142,6 +8338,10 @@ public final class MainActivity extends Activity {
     private int lucentTextColor(int color) {
         if (profile != null && isLucent() && !safe() && TypographyStudio.highContrast(profile))
             return TypographyStudio.contrastColor(lucentLight);
+        if (palette!=null && palette.text) {
+            if (color==WHITE) return palette.primary;
+            if (color==SUBTLE || color==0xffdce7f5) return palette.secondary;
+        }
         if (!lucentLight) return color;
         return color == SUBTLE || color == 0xffdce7f5 ? 0xff40505a : 0xff14222b;
     }
@@ -8169,7 +8369,7 @@ public final class MainActivity extends Activity {
         StateListDrawable states = new StateListDrawable();
         int light = blend(base, accent(), .16f);
         GradientDrawable selected = shape(light, radius);
-        selected.setStroke(dp(1.5f), accent());
+        focusStroke(selected,1.5f,accent());
         states.addState(new int[]{android.R.attr.state_focused}, selected);
         GradientDrawable surface = shape(base, radius);
         if (scaling && !lowEffects()) {
@@ -8180,7 +8380,7 @@ public final class MainActivity extends Activity {
         view.setBackground(states);
         if (scaling) {
             GradientDrawable ring = shape(Color.TRANSPARENT, radius);
-            ring.setStroke(dp(2), accent());
+            focusStroke(ring,2,accent());
             StateListDrawable foreground = new StateListDrawable();
             foreground.addState(new int[]{android.R.attr.state_focused}, ring);
             foreground.addState(new int[]{}, shape(Color.TRANSPARENT, radius));
@@ -8270,7 +8470,7 @@ public final class MainActivity extends Activity {
     private StateListDrawable lucentActionStyle() {
         StateListDrawable states = new StateListDrawable();
         GradientDrawable focus = shape(lucentLight ? 0xffe8eff4 : 0xff344c60, 14);
-        focus.setStroke(dp(1), lucentLight ? 0xff567383 : 0xff9aafbf);
+        focusStroke(focus,1,lucentLight ? 0xff567383 : 0xff9aafbf);
         states.addState(new int[]{android.R.attr.state_focused}, focus);
         states.addState(new int[]{}, shape(lucentLight ? 0x78ffffff : 0x57121e25, 14));
         return states;

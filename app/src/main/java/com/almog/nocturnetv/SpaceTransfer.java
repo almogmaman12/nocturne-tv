@@ -113,7 +113,7 @@ final class SpaceTransfer {
         for (String[] rule : PhoneDraft.options) {
             String key = rule[0];
             String value = input.optString(key);
-            if ("wallpaper".equals(key) && ("local".equals(value) || "phone".equals(value))) continue;
+            if ("wallpaper".equals(key) && ("local".equals(value) || "phone".equals(value) || "gallery".equals(value))) continue;
             if (Arrays.asList(rule).subList(1, rule.length).contains(value)) result.put(key, value);
         }
         for (String[] rule : PhoneDraft.studio) {
@@ -126,6 +126,7 @@ final class SpaceTransfer {
             Object value = input.opt(key);
             if (value instanceof Boolean) result.put(key, value);
         }
+        ThemeColors.copy(input,result);
         String wallpaper = result.optString("wallpaper");
         if (!wallpaper.isEmpty()) {
             for (String key : PhoneDraft.tuning) {

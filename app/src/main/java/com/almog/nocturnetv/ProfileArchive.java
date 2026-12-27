@@ -447,7 +447,12 @@ final class ProfileArchive {
         for (Iterator<String> it = source.keys(); it.hasNext();) {
             String key = it.next();
             Object value = source.opt(key);
-            if (theme && !Arrays.asList(LucentThemes.KEYS).contains(key) && !key.startsWith("wallTuning.")) continue;
+            if (!theme && "themeSchedule".equals(key) && value instanceof JSONObject) {
+                try { clean.put(key,LucentThemes.checkedSchedule((JSONObject)value)); }
+                catch (JSONException invalid) { /* Skip a damaged optional schedule. */ }
+                continue;
+            }
+            if (theme && !ThemeColors.key(key) && !Arrays.asList(LucentThemes.KEYS).contains(key) && !key.startsWith("wallTuning.")) continue;
             if (safeSetting(key, value)) clean.put(key, value);
             else if (!theme) copyOrganization(clean, key, value);
         }
@@ -458,6 +463,9 @@ final class ProfileArchive {
         if (Arrays.asList(FLAGS).contains(key)) return value instanceof Boolean;
         if (!(value instanceof String)) return false;
         String text = (String) value;
+        if (ThemeColors.key(key)) return ThemeColors.valid(key,value);
+        if ("lucentRotation".equals(key) && text.startsWith("library")) return false;
+        if ("wallNightFrom".equals(key) || "wallNightUntil".equals(key)) return WallpaperCycle.minutes(text,-1)>=0;
         if ("controlStyle".equals(key)) return ControlTiles.STYLES.contains(text);
         if ("wallpaper".equals(key)) return builtinWallpaper(text);
         if ("dimmingLevel".equals(key))
@@ -479,7 +487,7 @@ final class ProfileArchive {
     }
 
     private static boolean builtinWallpaper(String value) {
-        return option("wallpaper", value) && !"local".equals(value) && !"phone".equals(value);
+        return option("wallpaper", value) && !"local".equals(value) && !"phone".equals(value) && !"gallery".equals(value);
     }
 
     private static void copyOrganization(JSONObject out, String key, Object value) throws JSONException {

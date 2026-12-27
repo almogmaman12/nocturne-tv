@@ -38,6 +38,7 @@ final class PhoneDraft {
             String raw = profile.get("wallTuning."+obj.getString("wallpaper")+"."+key,"50");
             obj.put(key,raw.matches("[0-9]{1,2}|100") ? Integer.parseInt(raw) : 50);
         }
+        obj.put("palette",ThemeColors.read(profile));
         obj.put("lucentControlApps",new JSONArray(profile.list("lucentControlApps")));
         JSONObject folders = new JSONObject();
         for (String folder : profile.categoriesList()) folders.put(folder,new JSONArray(profile.categoryApps(folder)));
@@ -78,6 +79,16 @@ final class PhoneDraft {
             changes.setMembers(folder,ids(folders.getJSONArray(folder),allowed,profile.categoryApps(folder),60));
         }
         settings = new JSONObject(changes.json());
+        if (input.has("palette")) {
+            JSONObject colors=input.getJSONObject("palette");
+            for (Iterator<String> it=colors.keys();it.hasNext();) {
+                String key=it.next();
+                require(ThemeColors.valid(key,colors.opt(key)));
+            }
+            if ("custom".equals(colors.optString("accentMode")))
+                require(ThemePalette.validHex(colors.optString("accentHex")));
+            ThemeColors.copy(colors,settings);
+        }
         if(input.has("names")){
             JSONObject names=input.getJSONObject("names");
             for(Iterator<String> keys=names.keys();keys.hasNext();){

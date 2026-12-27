@@ -427,6 +427,22 @@ function fits(k,[x,y,w,h]){return x>=0&&x+w<=20&&y>=0&&y+h<=rows()&&draft.layout
 function locate(k,w,h){let old=cell(k)||[0,0],best,score=1e5;for(let y=0;y<=rows()-h;y++)for(let x=0;x<=20-w;x++){let pos=[x,y,w,h],n=Math.abs(y-old[1])*20+Math.abs(x-old[0]);if(n<score&&fits(k,pos)){score=n;best=pos}}if(!best)return notify('No room. Move or shrink another widget.');selection=k;change(()=>{grid()[k]=best.join(',');if(!draft.layout.modules.includes(k))draft.layout.modules.push(k)})}
 function label(id){return id.startsWith('folder:')?'▦ '+id.slice(7):base.apps[id]||id}
 const artCache=new Map();
+function colorOptions(p,s){
+ const c=s.palette;if(!c)return;
+ const picker=(k,en,he,initial)=>{
+  const row=el('label',bilingual(en,he),'title'),input=el('input');input.type='color';input.value=c[k]||initial;
+  input.setAttribute('aria-label',bilingual(en,he));
+  input.onchange=()=>change(()=>{c[k]=input.value.toUpperCase();if(k==='accentHex')c.accentMode='custom'});
+  row.append(input);p.append(row);
+  if(c[k])btn(p,bilingual('Reset ','איפוס ')+bilingual(en,he),()=>change(()=>{c[k]='';if(k==='accentHex')c.accentMode='base'}))
+ };
+ select(p,bilingual('Accent source','מקור צבע ההדגשה'),{base:bilingual('Theme','ערכה'),custom:bilingual('Custom','אישי'),wall:bilingual('Wallpaper','טפט'),album:bilingual('Playing album','אלבום מתנגן')},c.accentMode,v=>change(()=>{c.accentMode=v;if(v==='custom'&&!c.accentHex)c.accentHex='#ADE5FB'}));
+ picker('accentHex','Accent','צבע הדגשה','#ADE5FB');picker('canvasHex','Background','רקע','#10171A');
+ picker('surfaceHex','Glass tint','גוון הזכוכית','#182433');picker('textHex','Text','טקסט','#F3FAFF');
+ picker('focusHex','Focus ring','מסגרת מיקוד','#C9ECFF');
+ select(p,bilingual('Ring width','עובי המסגרת'),{normal:bilingual('Regular','רגיל'),fine:bilingual('Fine','דק'),bold:bilingual('Bold','עבה')},c.focusWidth,v=>change(()=>c.focusWidth=v));
+ p.append(el('small',bilingual('Use TV preview to see artwork colors and contrast adjustments.','בתצוגה המקדימה בטלוויזיה ניתן לראות צבעים מהתמונה והתאמות ניגודיות.')))
+}
 function drawScreen(){
  let view=$('screen'),d=draft.layout,s=draft.settings;view.replaceChildren();view.classList.toggle('light',s.lucentAppearance==='light');
  const colors={ice:'#c7e4ff',mint:'#8ef2cd',violet:'#c5b6ff',amber:'#ffd09a'};document.body.style.setProperty('--ice',colors[s.theme]);
@@ -441,6 +457,13 @@ function drawScreen(){
  let shade=el('div',null,'scene');shade.style.background='radial-gradient(transparent 30%,rgba(0,0,0,'+Math.max(0,s.vignette-50)/60+')),linear-gradient(#0001,rgba(0,20,50,'+Math.max(0,s.gradient-50)/60+'))';shade.style.backgroundColor='rgba('+(s.tint>=50?'255,120,0':'0,80,255')+','+Math.abs(s.tint-50)/150+')';view.append(shade)}
 
  let nav=el('div',base.rtl?'⌂　 בית　 ⌕　 ◫　 ⚙':'⌂　 Home　 ⌕　 ◫　 ⚙','rail'),dock=el('div',null,'rail dock'),board=el('div',null,'grid');
+ if(s.palette){
+  const c=s.palette,hex=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'';
+  if(s.wallpaper==='solid'&&hex(c.canvasHex))view.style.background=hex(c.canvasHex);
+  for(const strip of [nav,dock]){if(hex(c.surfaceHex))strip.style.backgroundColor=hex(c.surfaceHex)+'C9';if(hex(c.textHex))strip.style.color=hex(c.textHex)}
+  const ring=hex(c.focusHex)||(c.accentMode==='custom'&&hex(c.accentHex));
+  if(ring)nav.style.outline=(c.focusWidth==='bold'?3:c.focusWidth==='fine'?1:2)+'px solid '+ring
+ }
  if(s.clock){let clock=el('b',new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));if(d.clockStart)nav.prepend(clock);else nav.append(clock)}
  dock.style.width=d.dockScale*.93+'%';dock.dir=base.rtl?'rtl':'ltr';for(let id of d.apps.slice(0,6))dock.append(el('b',label(id)));
  view.dir=base.rtl?'rtl':'ltr';let n=rows();board.style.aspectRatio=21/n;board.style.setProperty('--step',100/n+'%');
@@ -1042,6 +1065,7 @@ function draw(){
   field(p,tr('Also save as a new theme'),draft.themeName,v=>change(()=>draft.themeName=v));p.append(el('small',bilingual('Saved themes','ערכות נושא שמורות')+' · '+(base.themes.join(', ')||tr('None'))))
   toggle(p,tr('Home capsule'),s,'lucentIsland');
   if(s.lucentIsland)toggle(p,tr('Hide capsule details'),s,'lucentIslandPrivacy');
+  if(s.palette){p=box(bilingual('Colors and focus','צבעים ומיקוד'));colorOptions(p,s)}
   p=box(tr('Accessibility'));
   choices(p,tr('Text size (%)'),s,'lucentTextScale',['90','100','110','120']);
   choices(p,tr('Text weight'),s,'lucentTextWeight',['default','medium','bold']);
