@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 22 · build 54 · d2fcca3
+
+Space duplication and import track unpublished writes, roll back recoverable failures and preserve occupied destinations. Portable exports resolve source favorites and the visible default app list without including usage-based suggestions. A saved folder link takes precedence over automatic ownership. Folder icons support initials, symbols and visible applications independently of cover art. APK SHA-256 0F0B7BA2E03EB4F69A279F55956EA302C366379250E63BE9963F80D98C267C5D.
+
 ## Horizon developer preview 21 · build 53 · d8977ff
 
 Recovery Center can now save, inspect and restore a Space gallery. Three private slots are shared within a profile. The optional portable ZIP has strict metadata, file, image and size checks. Restore targets empty galleries. Unfinished transfers are cleaned up on cold start and a recovery record covers interrupted publication. APK SHA-256 80B1EBF8926A930861ACC4A4A55A7C8C45B1A58D00358239F23D646A3DCB28C3.

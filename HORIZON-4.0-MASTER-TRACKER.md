@@ -307,7 +307,7 @@ H8-038 | Do not allow routines to power off, reboot, or put the television into 
 
 ID | Requirement | Implementation
 ---|---|---
-H9-001 | Build Lucent Spaces. | Investigating
+H9-001 | Build Lucent Spaces. | Implemented
 H9-002 | Spaces are independent customizable Home experiences, not merely wallpaper presets. | Implemented
 H9-003 | Include default examples: | Not started
 H9-004 | Personal. | Host tested
@@ -322,7 +322,7 @@ H9-012 | Each Space should support its own: | Not started
 H9-013 | Wallpaper. | Device verified
 H9-014 | Theme. | Host tested
 H9-015 | Accent colors. | Host tested
-H9-016 | Dock. | Host tested
+H9-016 | Dock. | Device verified
 H9-017 | Application shortcuts. | Host tested
 H9-018 | Folders. | Host tested
 H9-019 | Widget configuration. | Device verified
@@ -339,7 +339,7 @@ H9-029 | Visual previews. | Device verified
 H9-030 | Fast switching. | Device verified
 H9-031 | Animated transitions. | Not started
 H9-032 | Remote-friendly Space selector. | Device verified
-H9-033 | Phone Companion editing. | Investigating
+H9-033 | Phone Companion editing. | Host tested
 H9-034 | Scheduled activation. | Implemented
 H9-035 | Optional intelligent suggestions. | Not started
 H9-036 | Per-profile Space management. | Device verified
@@ -411,7 +411,7 @@ ID | Requirement | Implementation
 H11-001 | Implement: | Not started
 H11-002 | Nested folders. | Device verified
 H11-003 | Smart folders. | Host tested
-H11-004 | Custom folder icons. | Implemented
+H11-004 | Custom folder icons. | Device verified
 H11-005 | Folder cover images. | Implemented
 H11-006 | Folder colors. | Implemented
 H11-007 | Folder appearance presets. | Host tested
@@ -1341,3 +1341,11 @@ H12 gallery and H20-011, H20-014, H20-015, H20-017, H20-018, H20-021, H20-025 an
 Recovery Center can now save, inspect and restore a Space gallery. Three private slots are shared within a profile. The optional portable ZIP has strict metadata, file, image and size checks. Restore targets empty galleries. Unfinished transfers are cleaned up on cold start and a recovery record covers interrupted publication.
 
 The staged tree passed 2,698 JVM assertions including 104 archive checks, integration, offline SDK, 29 Node tests and both signed builds. English and Hebrew TV trials saved a gallery, canceled review, confirmed restore into a separate empty Space, decoded the JPEG, compared album and favorites, checked that existing data blocks another restore and verified preview cleanup. A reviewer identified a partial-copy failure window. The revised flow publishes the checked images in one directory and tests simulated interruption, failed index publication, retry and later edits. Repeated both TV trials after that change. No process interruption was performed on the TV. External document provider behavior and extreme storage pressure remain unverified. Production stayed on build 51.
+
+## Build 54 · d2fcca3
+
+H9-001, H9-016, H9-026, H9-033, H9-037, H11-004, H11-014, H11-019 and H11-020. Companion editing evidence includes browser simulations for layout and Space operations, with more controls still under review.
+
+Space duplication and import track unpublished writes, roll back recoverable failures and preserve occupied destinations. Portable exports resolve source favorites and the visible default app list without including usage-based suggestions. A saved folder link takes precedence over automatic ownership. Folder icons support initials, symbols and visible applications independently of cover art.
+
+2,822 JVM assertions including 297 Space, 94 folder rule and 89 profile archive checks, integration, offline SDK, 29 Node tests and signed APKs passed. Trial failures covered gallery, banner, layout, theme, UI and index writes plus slot reuse. The TV lab verified English and Hebrew badge rendering, saved icon metadata, visible app fallback, favorite selection, hidden rows and the separate gallery restore flow. Inspected both directions. A legacy export without explicit dock IDs cannot supply the old favorites. A failed index rollback conservatively retains unpublished files. Phone hardware remains unverified. Build 51 remained installed in production.

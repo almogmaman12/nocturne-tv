@@ -128,3 +128,9 @@ The clock and information group shift slightly each minute. Ambient leaves the t
 Open **Recovery Center → Gallery backups**. Select **Save on this TV** to choose one of three slots shared by your profile’s Spaces. Check the date before replacing a slot. **Export gallery ZIP** creates an unencrypted file through the Android file picker. Store it privately. Photos, album names, archived items, and favorites are included.
 
 To restore, open the destination Space and choose a saved backup or **Review a ZIP file**. Check the counts before confirming. Restoring requires an empty gallery, including its wallpaper favorites. Use an empty Space in the same profile to keep the current collection. See [Backup and recovery](BACKUP-RECOVERY.md) for details.
+
+## Dock and folder details
+
+In **Edit folder → Folder icon**, choose a symbol, enter one or two letters or digits, or choose an app icon. The small mark sits above the cover. It follows the reading direction and disappears when its app is hidden or unavailable. Choose **None** to remove the mark and keep the cover.
+
+Saving a generated folder on any dock protects it from future automatic changes and undo. A canceled draft has no effect. A portable Space export captures up to six standard dock apps or your custom app order. It skips usage suggestions, folder links, private artwork and free-form notes. Use a profile backup for folder membership and saved layouts. A previously exported file without its original dock choices cannot reconstruct them.
