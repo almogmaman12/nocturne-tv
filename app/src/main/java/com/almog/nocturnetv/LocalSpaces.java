@@ -4,7 +4,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,12 +27,17 @@ final class LocalSpaces {
     static final int MAX_TRANSFER_SIZE = SpaceTransfer.MAX_SIZE;
     static final int MAX_NAME_LENGTH = 32;
     private static final String STATE = "spaces";
+    private static final String GALLERY = "lucent_photo_library";
+    // Scope readers also run under media locks. Guard the index value only during publication.
+    private static final Object INDEX_VALUE = new Object();
     private final Context context;
     private final String profileSuffix;
+    private final SharedPreferences profiles;
     private final SharedPreferences index;
 
     LocalSpaces(Context context) {
         this.context = context;
+        profiles = preferences("lucent_local_profiles", "");
         profileSuffix = LocalProfiles.suffix(context);
         index = preferences("lucent_spaces", profileSuffix);
     }
@@ -125,32 +134,52 @@ final class LocalSpaces {
     String exportCurrent() throws JSONException { return exportCurrent(null); }
 
     String exportCurrent(HomeLayouts.Layout currentComposition) throws JSONException {
-        synchronized (index) {
-            if (!sameProfile()) throw new JSONException("The active profile changed");
-            HomeLayouts.Layout layout = currentComposition == null ? new HomeLayouts(context).active() : currentComposition;
-            return SpaceTransfer.export(current(), new Profile(context), layout);
+        synchronized (profiles) {
+            synchronized (index) {
+                if (!sameProfile()) throw new JSONException("The active profile changed");
+                Profile profile = new Profile(context);
+                HomeLayouts.Layout layout = currentComposition == null
+                        ? new HomeLayouts(context).active() : currentComposition;
+                if (layout == null || !layout.customDock) {
+                    layout = layout == null ? new HomeLayouts.Layout() : layout.copy();
+                    layout.customDock = true;
+                    layout.apps.clear();
+                    List<String> hidden = profile.list("hidden");
+                    if (!profile.list("hiddenRows").contains("favorites")) {
+                        for (String id : profile.list("favorites")) {
+                            if (layout.apps.size() == 6) break;
+                            if (!hidden.contains(id) && id.matches("[a-zA-Z0-9._]{1,240}")) layout.apps.add(id);
+                        }
+                    }
+                }
+                return SpaceTransfer.export(current(), profile, layout);
+            }
         }
     }
 
     boolean importNew(String newName, String json) {
         try {
             SpaceTransfer transfer = SpaceTransfer.read(json);
-            synchronized (index) {
-                State state = read();
-                String name = cleanName(newName == null || newName.trim().isEmpty() ? transfer.name : newName);
-                int id = newId(state, name);
-                if (id < 0) return false;
-                String target = storageSuffix(id);
-                JSONObject profile = new JSONObject(new Profile(context).json());
-                transfer.apply(profile);
-                String settings = profile.toString();
-                String library = new JSONObject().put("schema", 1).put("active", name)
-                        .put("layouts", new JSONObject().put(name, transfer.layout.json())).toString();
-                if (settings.length() > Profile.MAX_SIZE || !writeSettings(target, settings)
-                        || !writeLibrary("nocturne_layouts", target, "layouts", library)) return false;
-                return activateNew(state, id, name);
+            synchronized (profiles) {
+                synchronized (index) {
+                    State state = read();
+                    String name = cleanName(newName == null || newName.trim().isEmpty() ? transfer.name : newName);
+                    int id = newId(state, name);
+                    if (id < 0) return false;
+                    JSONObject profile = new JSONObject(new Profile(context).json());
+                    transfer.apply(profile);
+                    String settings = profile.toString();
+                    String library = new JSONObject().put("schema", 1).put("active", name)
+                            .put("layouts", new JSONObject().put(name, transfer.layout.json())).toString();
+                    try (Destination target = new Destination(storageSuffix(id))) {
+                        return settings.length() <= Profile.MAX_SIZE
+                                && target.save("nocturne_ui", settings, "profile", "last_good")
+                                && target.save("nocturne_layouts", library, "layouts", "previous")
+                                && activateNew(state, id, name, target);
+                    }
+                }
             }
-        } catch (JSONException | ClassCastException badImport) {
+        } catch (JSONException | RuntimeException badImport) {
             return false;
         }
     }
@@ -158,17 +187,21 @@ final class LocalSpaces {
     boolean duplicate(String newName) { return create(newName, null); }
 
     boolean create(String newName, SpacePreset preset) {
-        synchronized (index) {
-            State state = read();
-            String name = cleanName(newName);
-            int id = newId(state, name);
-            if (id < 0) return false;
-            try {
-                if (!copyTo(storageSuffix(id), name, preset)) return false;
-            } catch (JSONException | ClassCastException | IOException badSource) {
-                return false;
+        try {
+            synchronized (profiles) {
+                synchronized (index) {
+                    State state = read();
+                    String name = cleanName(newName);
+                    int id = newId(state, name);
+                    if (id < 0) return false;
+                    try (Destination target = new Destination(storageSuffix(id))) {
+                        return copyTo(target, storageSuffix(state.active), name, preset)
+                                && activateNew(state, id, name, target);
+                    }
+                }
             }
-            return activateNew(state, id, name);
+        } catch (JSONException | RuntimeException | IOException badSource) {
+            return false;
         }
     }
 
@@ -180,11 +213,11 @@ final class LocalSpaces {
         return id <= MAX_SLOT ? id : -1;
     }
 
-    private boolean activateNew(State state, int id, String name) {
+    private boolean activateNew(State state, int id, String name, Destination target) {
         state.order.add(id);
         state.names.put(id, name);
         state.active = id;
-        return write(state);
+        return write(state, target);
     }
 
     boolean rename(String newName) {
@@ -254,23 +287,35 @@ final class LocalSpaces {
     }
 
     private boolean occupied(String target) {
-        if (PhotoLibrary.occupied(context,target) || VideoStorage.file(context,target).exists() || LocalArtwork.appDirectory(context,target).exists()
-                || new File(context.getFilesDir(),"images"+target+".zip").exists()
-                || new File(context.getFilesDir(),"images"+target+"-alternate.zip").exists()
-                || new File(context.getFilesDir(),"images"+target+"-undo.zip").exists()) return true;
+        if (PhotoLibrary.occupied(context,target) || present(VideoStorage.file(context,target))
+                || present(LocalArtwork.appDirectory(context,target))) return true;
+        for (String extension : new String[]{".zip", "-alternate.zip", "-undo.zip"}) {
+            if (present(new File(context.getFilesDir(), "images" + target + extension))) return true;
+        }
         for (String prefix : WALLPAPERS) {
             String base = prefix + target + ".jpg";
             for (String extension : new String[]{"", ".bak", ".new"}) {
-                if (new File(context.getFilesDir(), base + extension).exists()) return true;
+                if (present(new File(context.getFilesDir(), base + extension))) return true;
             }
         }
-        for (String library : new String[]{"nocturne_ui","nocturne_layouts","nocturne_themes","nocturne_backups"}) {
-            if (!preferences(library, target).getAll().isEmpty()) return true;
+        for (String library : new String[]{"nocturne_ui","nocturne_layouts","nocturne_themes","nocturne_backups",GALLERY}) {
+            if (occupiedPreferences(library + target)) return true;
         }
         return false;
     }
 
-    private boolean copyTo(String target, String nameForPreset, SpacePreset preset) throws JSONException, IOException {
+    private boolean occupiedPreferences(String name) {
+        File directory = new File(context.getFilesDir().getParentFile(), "shared_prefs");
+        return present(new File(directory, name + ".xml")) || present(new File(directory, name + ".xml.bak"))
+                || !preferences(name, "").getAll().isEmpty();
+    }
+
+    private static boolean present(File file) {
+        return !Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private boolean copyTo(Destination target, String source, String nameForPreset, SpacePreset preset)
+            throws JSONException, IOException {
         String profile = new Profile(context).json();
         HomeLayouts layouts = new HomeLayouts(context);
         JSONObject snapshots = new JSONObject();
@@ -294,23 +339,28 @@ final class LocalSpaces {
             if (theme != null) collection.put(name, LucentThemes.filter(theme));
         }
         if (preset == null) {
-            String source = suffix(context);
-            if (!VideoStorage.copy(context,source,target) || !PhotoLibrary.copy(context,source,target)) return false;
+            synchronized (VideoStorage.class) {
+                File video = VideoStorage.file(context, source);
+                if (present(video)) {
+                    if (!VideoStorage.usable(video)) return false;
+                    target.copyFile(video, VideoStorage.file(context, target.scope));
+                }
+            }
             for (String prefix : WALLPAPERS) {
                 File file = LocalArtwork.stableFile(new File(context.getFilesDir(), prefix + source + ".jpg"));
                 if (!file.isFile()) continue;
                 if (file.length() > 16_000_000L) return false;
-                Files.copy(file.toPath(), new File(context.getFilesDir(), prefix + target + ".jpg").toPath());
+                target.copyFile(file, new File(context.getFilesDir(), prefix + target.scope + ".jpg"));
             }
+            if (!target.copyGallery(source)) return false;
         }
-        if (!copyBanners(suffix(context),target)) return false;
-        // Commit the data first. A failed copy never makes a partial Space selectable.
-        return writeSettings(target, profile)
-                && writeLibrary("nocturne_layouts", target, "layouts", library)
-                && writeLibrary("nocturne_themes", target, "themes", collection.toString());
+        return copyBanners(source, target)
+                && target.save("nocturne_ui", profile, "profile", "last_good")
+                && target.save("nocturne_layouts", library, "layouts", "previous")
+                && target.save("nocturne_themes", collection.toString(), "themes", "previous");
     }
 
-    private boolean copyBanners(String source, String target) throws IOException {
+    private boolean copyBanners(String source, Destination target) throws IOException {
         File origin = LocalArtwork.appDirectory(context,source);
         if (!origin.exists()) return true;
         File[] files = origin.listFiles();
@@ -324,20 +374,91 @@ final class LocalSpaces {
             if (!stable.isFile() || stable.length() > 16_000_000L) return false;
             banners.put(name,stable);
         }
-        File destination = LocalArtwork.appDirectory(context,target);
-        if (!banners.isEmpty() && !destination.mkdirs()) return false;
+        File destination = LocalArtwork.appDirectory(context, target.scope);
+        if (!banners.isEmpty()) {
+            Files.createDirectory(destination.toPath());
+            target.files.add(destination.toPath());
+        }
         for (java.util.Map.Entry<String,File> entry : banners.entrySet())
-            Files.copy(entry.getValue().toPath(),new File(destination,entry.getKey()).toPath());
+            target.copyFile(entry.getValue(), new File(destination, entry.getKey()));
         return true;
     }
 
-    private boolean writeSettings(String target, String profile) {
-        return preferences("nocturne_ui", target).edit().putString("profile", profile)
-                .putString("last_good", profile).commit();
-    }
+    /** Owns writes to a fresh, unpublished suffix while both indexes are locked. */
+    private final class Destination implements AutoCloseable {
+        final String scope;
+        final List<Path> files = new ArrayList<>();
+        final Map<String, String[]> stores = new HashMap<>();
+        boolean retain;
 
-    private boolean writeLibrary(String file, String target, String key, String value) {
-        return preferences(file, target).edit().putString(key, value).putString("previous", value).commit();
+        Destination(String scope) { this.scope = scope; }
+
+        boolean save(String base, String value, String... keys) {
+            String name = base + scope;
+            SharedPreferences store = preferences(name, "");
+            synchronized (store) {
+                if (occupiedPreferences(name)) return false;
+                stores.put(name, keys);
+                SharedPreferences.Editor edit = store.edit();
+                for (String key : keys) edit.putString(key, value);
+                return edit.commit();
+            }
+        }
+
+        void copyFile(File source, File destination) throws IOException {
+            Path path = destination.toPath();
+            try (OutputStream output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                files.add(path);
+                Files.copy(source.toPath(), output);
+            }
+        }
+
+        boolean copyGallery(String source) throws IOException {
+            String name = GALLERY + scope;
+            if (occupiedPreferences(name) || PhotoLibrary.occupied(context, scope)) return false;
+            stores.put(name, new String[]{"library"});
+            // PhotoLibrary owns this previously absent directory. Collect its files even if its copy fails.
+            File directory = PhotoLibrary.directory(context, scope);
+            try {
+                return PhotoLibrary.copy(context, source, scope);
+            } finally {
+                if (Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                    files.add(directory.toPath());
+                    File[] photos = directory.listFiles();
+                    if (photos != null) for (File photo : photos) {
+                        if (photo.getName().matches("[a-f0-9]{32}[.]jpg")
+                                && Files.isRegularFile(photo.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                            files.add(photo.toPath());
+                        }
+                    }
+                }
+            }
+        }
+
+        @Override public void close() {
+            if (retain) return;
+            for (Map.Entry<String,String[]> entry : stores.entrySet()) {
+                try {
+                    SharedPreferences store = preferences(entry.getKey(), "");
+                    synchronized (store) {
+                        SharedPreferences.Editor edit = store.edit();
+                        for (String key : entry.getValue()) edit.remove(key);
+                        if (edit.commit() && store.getAll().isEmpty()) {
+                            context.deleteSharedPreferences(entry.getKey());
+                        }
+                    }
+                } catch (RuntimeException unavailable) {
+                    // Remaining storage reserves the slot.
+                }
+            }
+            for (int i = files.size() - 1; i >= 0; i--) {
+                try {
+                    Files.deleteIfExists(files.get(i));
+                } catch (IOException | RuntimeException unavailable) {
+                    // Continue rolling back the other writes.
+                }
+            }
+        }
     }
 
     private SharedPreferences preferences(String name, String suffix) {
@@ -366,7 +487,10 @@ final class LocalSpaces {
 
     private static State read(SharedPreferences index) {
         try {
-            String raw = index.getString(STATE, "");
+            String raw;
+            synchronized (INDEX_VALUE) {
+                raw = index.getString(STATE, "");
+            }
             if (raw.isEmpty()) return new State(true, raw);
             if (raw.length() > 4096) return new State(false, "");
             JSONObject payload = new JSONObject(raw);
@@ -405,15 +529,31 @@ final class LocalSpaces {
         return rows;
     }
 
-    private boolean write(State state) {
+    private boolean write(State state) { return write(state, null); }
+
+    private boolean write(State state, Destination target) {
         synchronized (index) {
             if (!state.valid || !sameProfile()) return false;
             try {
                 if (!state.raw.equals(index.getString(STATE, ""))) return false;
                 JSONObject payload = new JSONObject().put("schema", 2).put("active", state.active)
                         .put("items", writeRows(state, state.order)).put("archived", writeRows(state, state.archived));
-                return index.edit().putString(STATE, payload.toString()).commit();
-            } catch (JSONException | ClassCastException invalid) {
+                boolean hadState = index.contains(STATE);
+                String next = payload.toString();
+                synchronized (INDEX_VALUE) {
+                    if (target != null) target.retain = true;
+                    try {
+                        if (index.edit().putString(STATE, next).commit()) return true;
+                    } catch (RuntimeException unavailable) {
+                        // Android can update the in-memory value even after a failed commit.
+                    }
+                    SharedPreferences.Editor rollback = index.edit();
+                    if (hadState) rollback.putString(STATE, state.raw);
+                    else rollback.remove(STATE);
+                    if (rollback.commit() && target != null) target.retain = false;
+                }
+                return false;
+            } catch (JSONException | RuntimeException invalid) {
                 return false;
             }
         }

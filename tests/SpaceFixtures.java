@@ -2,8 +2,12 @@ package com.almog.nocturnetv;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.io.RandomAccessFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import org.json.JSONObject;
 
 public final class SpaceFixtures {
@@ -176,6 +180,7 @@ public final class SpaceFixtures {
         protectedFiles.getSharedPreferences("nocturne_backups_s2", 0).edit().putString("history", manualArt).commit();
         check(protectedSpaces.archiveCurrent());
         check(protectedSpaces.referencesArt(manualArt));
+        duplicationRollback();
 
         Context source = new Context();
         LocalSpaces sourceSpaces = new LocalSpaces(source);
@@ -186,6 +191,7 @@ public final class SpaceFixtures {
         portableSource.set("liveLight","moonlight");
         portableSource.set("unrelated", "secretFixture");
         HomeLayouts.Layout authored = new HomeLayouts.Layout();
+        authored.customDock = true;
         authored.apps.add("tv.player");
         authored.apps.add("folder:Private Label");
         authored.modules.add("analog");
@@ -238,6 +244,101 @@ public final class SpaceFixtures {
         check(importedLayout.cells.get("analog").encode().equals("0,0,6,3"));
         check(targetSpaces.select(0));
         check(new Profile(destination).get("lucentMorningLayout", "").equals("Local only"));
+        portableDefaultDock();
         System.out.println("Space fixtures passed (" + checks + " checks)");
+    }
+
+    private static void duplicationRollback() throws Exception {
+        Context context = new Context();
+        LocalSpaces spaces = new LocalSpaces(context);
+        SharedPreferences index = context.getSharedPreferences("lucent_spaces", 0);
+        Path root = Files.createDirectories(context.getFilesDir().toPath());
+        Path video = Files.write(root.resolve("motion-wall.mp4"), new byte[]{1});
+        Path wallpaper = Files.write(root.resolve("lucent-wallpaper.jpg"), new byte[]{2});
+        Path phone = root.resolve("phone-wallpaper.jpg");
+        try (RandomAccessFile oversized = new RandomAccessFile(phone.toFile(), "rw")) {
+            oversized.setLength(16_000_001);
+        }
+        Path banners = Files.createDirectory(root.resolve("space-banners"));
+        Path banner = Files.write(banners.resolve("tv.player.jpg"), new byte[]{3});
+        PhotoLibrary gallery = new PhotoLibrary(context);
+        String photo = gallery.newPhotoId();
+        byte[] jpeg = {(byte)0xff, (byte)0xd8, (byte)0xff, 0};
+        Files.write(gallery.file(photo).toPath(), jpeg);
+        check(gallery.addPhoto(photo, "Original", PhotoLibrary.DEFAULT_ALBUM));
+
+        check(!spaces.duplicate("Broken wallpaper"));
+        checkFreshSlot(context, root);
+        Files.write(phone, new byte[]{4});
+        Files.delete(gallery.file(photo).toPath());
+        check(!spaces.duplicate("Missing gallery JPEG"));
+        checkFreshSlot(context, root);
+        Files.write(gallery.file(photo).toPath(), jpeg);
+
+        for (String store : Arrays.asList("lucent_photo_library_s1", "nocturne_ui_s1",
+                "nocturne_layouts_s1", "nocturne_themes_s1", "lucent_spaces")) {
+            context.getSharedPreferences(store, 0).failNextCommit();
+            check(!spaces.duplicate("Failed commit"));
+            check(!index.contains("spaces") && spaces.names().equals(Collections.singletonList("Home")));
+            checkFreshSlot(context, root);
+        }
+        check(spaces.duplicate("Retry") && spaces.currentId() == 1);
+        check(Arrays.equals(Files.readAllBytes(video), new byte[]{1}));
+        check(Arrays.equals(Files.readAllBytes(wallpaper), new byte[]{2}));
+        check(Arrays.equals(Files.readAllBytes(banner), new byte[]{3}));
+        check(Arrays.equals(Files.readAllBytes(gallery.file(photo).toPath()), jpeg));
+        check(Arrays.equals(Files.readAllBytes(new PhotoLibrary(context).file(photo).toPath()), jpeg));
+
+        String previous = index.getString("spaces", "");
+        String transfer = spaces.exportCurrent();
+        index.failNextCommit();
+        check(!spaces.importNew("Failed import", transfer));
+        check(index.getString("spaces", "").equals(previous) && spaces.currentId() == 1);
+        check(spaces.importNew("Retry import", transfer) && spaces.currentId() == 2);
+    }
+
+    private static void checkFreshSlot(Context context, Path root) {
+        for (String name : Arrays.asList("motion-wall_s1.mp4", "lucent-wallpaper_s1.jpg",
+                "phone-wallpaper_s1.jpg", "photo-library_s1", "space-banners_s1")) {
+            check(!Files.exists(root.resolve(name)));
+        }
+        for (String store : Arrays.asList("nocturne_ui_s1", "nocturne_layouts_s1",
+                "nocturne_themes_s1", "lucent_photo_library_s1")) {
+            check(context.getSharedPreferences(store, 0).getAll().isEmpty());
+        }
+    }
+
+    private static void portableDefaultDock() throws Exception {
+        Context source = new Context();
+        LocalSpaces sourceSpaces = new LocalSpaces(source);
+        List<String> favorites = Arrays.asList("source.first", "hidden.app", "folder:Private Label",
+                "source.second", "source.third", "source.fourth", "source.fifth", "source.sixth", "source.seventh");
+        Profile profile = new Profile(source);
+        profile.setList("favorites", favorites);
+        profile.setList("hidden", Collections.singletonList("hidden.app"));
+        List<String> expected = Arrays.asList("source.first", "source.second", "source.third",
+                "source.fourth", "source.fifth", "source.sixth");
+        String untouched = sourceSpaces.exportCurrent();
+        Context destination = new Context();
+        LocalSpaces targetSpaces = new LocalSpaces(destination);
+        new Profile(destination).setList("favorites", Collections.singletonList("destination.only"));
+        check(targetSpaces.importNew("Source dock", untouched));
+        HomeLayouts.Layout dock = new HomeLayouts(destination).active();
+        check(dock.customDock && dock.apps.equals(expected));
+        check(new Profile(destination).list("favorites").equals(Collections.singletonList("destination.only")));
+
+        HomeLayouts.Layout defaultLayout = new HomeLayouts.Layout();
+        defaultLayout.apps.add("stale.entry");
+        defaultLayout.modules.add("date");
+        HomeLayouts.Layout exported = SpaceTransfer.read(sourceSpaces.exportCurrent(defaultLayout)).layout;
+        check(exported.customDock && exported.apps.equals(expected));
+        check(exported.modules.equals(Collections.singletonList("date")));
+        check(!defaultLayout.customDock && defaultLayout.apps.equals(Collections.singletonList("stale.entry")));
+
+        profile.setList("favorites", Collections.emptyList());
+        check(targetSpaces.importNew("Empty source dock", sourceSpaces.exportCurrent()));
+        HomeLayouts.Layout emptyDock = new HomeLayouts(destination).active();
+        check(emptyDock.customDock && emptyDock.apps.isEmpty());
+        check(new Profile(destination).list("favorites").equals(Collections.singletonList("destination.only")));
     }
 }

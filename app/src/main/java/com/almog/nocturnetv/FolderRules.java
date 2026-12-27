@@ -46,6 +46,13 @@ final class FolderRules {
         return "".equals(value) || "yes".equals(value);
     }
 
+    static boolean validIcon(String value) {
+        if (value==null) return false;
+        if (value.isEmpty() || "★♥◆▶♫✦".contains(value) && value.length()==1) return true;
+        if (value.startsWith("app:")) return value.substring(4).matches("[A-Za-z0-9_.]{1,210}");
+        return value.codePointCount(0,value.length())<=2 && value.codePoints().allMatch(Character::isLetterOrDigit);
+    }
+
     static boolean validAppearance(String value) {
         return "".equals(value) || "mosaic".equals(value) || "poster".equals(value)
                 || "monogram".equals(value);

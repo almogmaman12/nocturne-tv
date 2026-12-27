@@ -559,6 +559,8 @@ final class ProfileArchive {
                     detail.put("smart",original.getString("smart"));
                 if (original.opt("pinned") instanceof String && FolderRules.validPinned(original.getString("pinned")))
                     detail.put("pinned",original.getString("pinned"));
+                if (original.opt("icon") instanceof String && FolderRules.validIcon(original.getString("icon")))
+                    detail.put("icon",original.getString("icon"));
                 if (original.opt("appearance") instanceof String && FolderRules.validAppearance(original.getString("appearance")))
                     detail.put("appearance",original.getString("appearance"));
                 clean.put(name, detail);

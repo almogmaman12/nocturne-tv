@@ -79,7 +79,7 @@ public final class ProfileArchiveFixtures {
         home.categoryMembership("Movies", "tv.player", true);
         home.set(AppFolders.DETAILS, new JSONObject().put("Movies",
                 new JSONObject().put("art", "01234567890123456789012345678901").put("color", "2")
-                        .put("smart","kind:MUSIC").put("appearance","poster").put("pinned","yes")));
+                        .put("smart","kind:MUSIC").put("icon","♫").put("appearance","poster").put("pinned","yes")));
         HomeLayouts.Layout layout = new HomeLayouts.Layout();
         layout.apps.addAll(Arrays.asList("folder:Movies", "tv.game"));
         layout.modules.addAll(Arrays.asList("clock", "text"));
@@ -206,6 +206,7 @@ public final class ProfileArchiveFixtures {
         check(new Profile(context).folderDetail("Movies","smart").equals("kind:MUSIC"));
         check(new Profile(context).folderDetail("Movies","appearance").equals("poster"));
         check(new Profile(context).folderDetail("Movies","pinned").equals("yes"));
+        check(new Profile(context).folderDetail("Movies","icon").equals("♫"));
         check(new Profile(context).get("lucentLibraryOrder","").equals("newest"));
         check(new HomeLayouts(context).names().containsAll(Arrays.asList("Evening", "Morning")));
         HomeLayouts.Layout restoredLayout = new HomeLayouts(context).active();

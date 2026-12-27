@@ -127,6 +127,7 @@ public final class DeviceLab extends Instrumentation {
         java.util.Set<String> preferenceNames=java.util.Collections.synchronizedSet(new java.util.HashSet<>());
         Context trial=new android.content.ContextWrapper(c) {
             @Override public java.io.File getFilesDir() {return root;}
+            @Override public boolean deleteSharedPreferences(String name) {return super.deleteSharedPreferences(prefix+name);}
             @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
                 preferenceNames.add(prefix+name);
                 return super.getSharedPreferences(prefix+name,mode);
@@ -282,6 +283,71 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("foldericons".equals(screen)) {
+            String scratch="lab-folder-icons-"+java.util.UUID.randomUUID();
+            Context isolated=new android.content.ContextWrapper(c) {
+                @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
+                    return super.getSharedPreferences(name.startsWith("nocturne_ui")?scratch:name,mode);
+                }
+            };
+            java.lang.reflect.Field field=MainActivity.class.getDeclaredField("profile");
+            field.setAccessible(true);
+            Profile original=(Profile)field.get(activity);
+            try {
+                android.os.SystemClock.sleep(900);
+                Profile experiment=new Profile(isolated);
+                experiment.importJson(sourceSettings);
+                experiment.setList("hiddenRows",java.util.Collections.emptyList());
+                experiment.setList("favorites",java.util.Collections.emptyList());
+                java.lang.reflect.Method resolve=MainActivity.class.getDeclaredMethod("resolvedDock",HomeLayouts.Layout.class,boolean.class);
+                java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("openFolder",String.class);
+                resolve.setAccessible(true);open.setAccessible(true);
+                boolean he="he".equals(language);
+                String root=he?"האוסף שלי":"My collection";
+                String[] titles=he?new String[]{"קולנוע","שמע","משחקים","משפחה"}:
+                        new String[]{"Cinema","Audio","Games","Family"};
+                runOnMainSync(()->{
+                    try {
+                        field.set(activity,experiment);
+                        HomeLayouts.Layout dock=(HomeLayouts.Layout)resolve.invoke(activity,null,true);
+                        check(dock.customDock && !dock.apps.isEmpty() && dock.apps.size()<=6,"resolve installed default dock");
+                        experiment.setList("favorites",java.util.Collections.singletonList(dock.apps.get(0)));
+                        HomeLayouts.Layout pinned=(HomeLayouts.Layout)resolve.invoke(activity,null,true);
+                        check(pinned.apps.size()==1 && pinned.apps.get(0).equals(dock.apps.get(0)),"favorite wins");
+                        experiment.setList("hiddenRows",Arrays.asList("apps","favorites"));
+                        check(((HomeLayouts.Layout)resolve.invoke(activity,null,true)).apps.isEmpty(),"hidden rows stay empty");
+                        AppFolders folders=new AppFolders(experiment.json());
+                        folders.create(root);
+                        String[] badges={"▶","♫","app:"+dock.apps.get(0),he?"שי":"AB"};
+                        for (int i=0;i<titles.length;i++) {
+                            String title=titles[i];
+                            folders.create(title);
+                            folders.moveInto(title,root);
+                            folders.style(title,"icon",badges[i]);
+                            folders.style(title,"color",""+(i+1));
+                            folders.setMembers(title,java.util.Collections.singletonList(dock.apps.get(i%dock.apps.size())));
+                        }
+                        experiment.importJson(folders.json());
+                        check(new Profile(isolated).folderDetail(titles[1],"icon").equals("♫"),"saved icon persists");
+                        open.invoke(activity,root);
+                    } catch(Exception error){throw new AssertionError(error);}
+                });
+                waitForIdleSync();
+                android.os.SystemClock.sleep(4800);
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                waitForIdleSync();
+                check(sourceSettings.equals(new Profile(c).json()),"settings unchanged");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"layout unchanged");
+            } finally {
+                runOnMainSync(()->{
+                    try {field.set(activity,original);}catch(Exception error){throw new AssertionError(error);}
+                    activity.finish();
+                });
+                waitForIdleSync();
+                c.deleteSharedPreferences(scratch);
+            }
+            return;
+        }
         if ("photoarchive".equals(screen)) {
             try {
                 galleryBackupTrial(c,activity);
@@ -803,7 +869,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

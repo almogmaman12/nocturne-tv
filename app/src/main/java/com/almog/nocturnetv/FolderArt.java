@@ -20,7 +20,14 @@ final class FolderArt extends View {
     private final int color;
     private final float density;
     private Drawable cover;
-    private String initial="";
+    private String initial="",badgeText="";
+    private Drawable badgeImage;
+
+    void badge(String text,Drawable icon) {
+        badgeText=text;
+        badgeImage=icon;
+        invalidate();
+    }
 
     void monogram(String name) {
         if (name!=null && !name.isEmpty()) initial=name.substring(0,name.offsetByCodePoints(0,1))
@@ -76,6 +83,28 @@ final class FolderArt extends View {
                 paint.setColor(0x3b091117);
                 canvas.drawRoundRect(destination, pad, pad, paint);
                 drawImage(canvas, images.get(i), pad, false);
+            }
+        }
+        if (badgeImage!=null || !badgeText.isEmpty()) {
+            float r=Math.min(w,h)*.221f;
+            float x=getLayoutDirection()==LAYOUT_DIRECTION_RTL?pad+r:w-pad-r;
+            float y=h-pad-r;
+            paint.setColor(0xc6162538);
+            canvas.drawCircle(x,y,r+1.5f*density,paint);
+            paint.setColor(0xffecf1ff);
+            canvas.drawCircle(x,y,r,paint);
+            if (badgeImage!=null) {
+                float size=r*.84f;
+                destination.set(x-size,y-size,x+size,y+size);
+                drawImage(canvas,badgeImage,size,false);
+            } else {
+                paint.setColor(0xff152234);
+                paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(1.25f*r);
+                float width=paint.measureText(badgeText);
+                if (width>1.54f*r) paint.setTextSize(paint.getTextSize()*1.54f*r/width);
+                canvas.drawText(badgeText,x,y-.5f*(paint.ascent()+paint.descent()),paint);
             }
         }
     }

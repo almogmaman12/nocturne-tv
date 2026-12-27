@@ -154,6 +154,35 @@ public final class FolderRuleFixtures {
         check(untouched.equals(initial.json()), "resetting already absent style preserves undo and ownership");
         rejected(() -> initial.style("Music", "smart", "sort"), "unknown preset");
         check(untouched.equals(initial.json()), "invalid style preserves existing undo and ownership");
+        for (boolean auto:new boolean[]{false,true}) {
+            AppFolders generated=new AppFolders(untouched);
+            if (auto) {
+                generated=new AppFolders("{\"version\":2}");
+                generated.apply(generated.plan(apps,false,null),true);
+            }
+            android.content.Context context=new android.content.Context();
+            HomeLayouts saved=new HomeLayouts(context);
+            HomeLayouts.Layout dock=new HomeLayouts.Layout();
+            dock.customDock=true;
+            dock.apps.add("folder:Music");
+            check(!generated.protectDocks(saved),"draft and canceled pin have no effect");
+            check(saved.save("Hand-picked",dock,false),"saved dock");
+            check(saved.save("Other",new HomeLayouts.Layout(),false),"another layout active");
+            check(generated.protectDocks(new HomeLayouts(context)),"all saved docks are considered");
+            check(!generated.protectDocks(saved),"manual ownership is stable");
+            check(generated.hasUndo(auto) && generated.undo(auto).equals(Collections.singletonList("Streaming")),
+                    "unrelated generated folder remains undoable");
+            check(generated.members("Music").equals(Arrays.asList(SPOTIFY,TIDAL))
+                    && !generated.hasUndo(auto),"hand-pinned folder kept through undo");
+            check(!generated.plan(apps,false,null).after.containsKey("Music"),"auto grouping skips saved folder");
+        }
+        for (String good:Arrays.asList("","★","♫","A2","שי","app:tv.radio")) {
+            initial.style("Music","icon",good);
+            check(FolderRules.validIcon(good),"valid folder badge");
+        }
+        for (String bad:Arrays.asList("app:","app:../path","abc","\n","ab ","★♥"," ")) {
+            rejected(()->initial.style("Music","icon",bad),"invalid folder badge");
+        }
         initial.style("Music", "smart", "frequent");
         initial.style("Music", "pinned", "yes");
         initial.style("Music", "appearance", "monogram");

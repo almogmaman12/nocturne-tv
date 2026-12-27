@@ -1557,19 +1557,29 @@ public final class MainActivity extends Activity {
                 .digest(raw.toString().getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
     }
 
+    /** Freeze the visible base dock, excluding temporary usage-based recommendations. */
+    private HomeLayouts.Layout resolvedDock(HomeLayouts.Layout selected, boolean explicit) {
+        HomeLayouts.Layout snapshot=selected==null ? new HomeLayouts.Layout() : selected.copy();
+        if (snapshot.customDock) return snapshot;
+        List<String> hidden=profile.list("hiddenRows");
+        List<App> pinned=hidden.contains("favorites")?new ArrayList<>():namedApps(profile.list("favorites"),false);
+        List<App> available=pinned.isEmpty() && !hidden.contains("apps")?visibleApps():pinned;
+        snapshot.apps.clear();
+        for (App app:available) {
+            if (snapshot.apps.size()==6) break;
+            if (!snapshot.apps.contains(app.id)) snapshot.apps.add(app.id);
+        }
+        snapshot.customDock=explicit;
+        return snapshot;
+    }
+
     private JSONObject phoneState() throws Exception {
         JSONObject list = new JSONObject(), layouts = new JSONObject(), widgets = new JSONObject();
         for (App app : visibleApps()) list.put(app.id, app.label);
         for (String key : HomeLayouts.MODULES) widgets.put(key, personalWidgetLabel(key));
         for (String key : compositions.names()) layouts.put(key, compositions.snapshot(key).json());
         HomeLayouts.Layout current = scheduledComposition != null ? scheduledComposition : composition;
-        HomeLayouts.Layout snapshot = current == null ? new HomeLayouts.Layout() : current.copy();
-        if (!snapshot.customDock) {
-            List<App> pinned = namedApps(profile.list("favorites"),false);
-            if (pinned.isEmpty()) pinned = visibleApps();
-            snapshot.apps.clear();
-            for (App a : pinned) if (snapshot.apps.size()<6) snapshot.apps.add(a.id);
-        }
+        HomeLayouts.Layout snapshot = resolvedDock(current,false);
         ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
         getSystemService(ActivityManager.class).getMemoryInfo(info);
         JSONObject controls = new JSONObject();
@@ -1763,7 +1773,7 @@ public final class MainActivity extends Activity {
             PhoneDraft.require(hasWindowFocus());
             LocalSpaces spaces = new LocalSpaces(this);
             if ("space-export".equals(op))
-                return new JSONObject().put("file",spaces.exportCurrent(scheduledComposition == null ? composition : scheduledComposition));
+                return new JSONObject().put("file",spaces.exportCurrent(resolvedDock(scheduledComposition == null ? composition : scheduledComposition,true)));
             PhoneDraft.require(phonePreview == null);
             String name = request.getString("name");
             switch (op) {
@@ -1847,6 +1857,7 @@ public final class MainActivity extends Activity {
         refreshAppNames();
         if (!draft.themeName.isEmpty()) themes.save(draft.themeName,LucentThemes.fromProfile(profile));
         PhoneDraft.require(compositions.save(draft.name,draft.layout,true));
+        keepDockFolders(draft.layout);
         phonePreview = null;
         activateComposition(draft.name);
         return phoneState();
@@ -1863,13 +1874,7 @@ public final class MainActivity extends Activity {
             HomeLayouts.Layout edited = currentComposition();
             editedLayout = scheduledComposition == null ? compositions.activeName() : appliedSchedule;
             dockPage = 0;
-            homeDraft = edited == null ? new HomeLayouts.Layout() : edited.copy();
-            if (!homeDraft.customDock) {
-                homeDraft.customDock = true;
-                List<App> seeds = namedApps(profile.list("favorites"), false);
-                if (seeds.isEmpty()) seeds = visibleApps();
-                for (int i = 0; i < Math.min(seeds.size(), 6); i++) homeDraft.apps.add(seeds.get(i).id);
-            }
+            homeDraft = resolvedDock(edited,true);
             homeUndo.clear();
             homeRedo.clear();
         }
@@ -1951,7 +1956,10 @@ public final class MainActivity extends Activity {
         String previous = editedLayout;
         textPrompt(t("Save Home layout", "שמירת פריסת הבית"), duplicate ? "" : previous, 32, name -> {
             if (!editingHome) return;
-            if (compositions.save(name, homeDraft, !duplicate && name.equals(previous))) finishHomeEdit(true);
+            if (compositions.save(name, homeDraft, !duplicate && name.equals(previous))) {
+                keepDockFolders(homeDraft);
+                finishHomeEdit(true);
+            }
             else toast(t("Choose a unique name. Up to 12 layouts can be saved.", "בחרו שם ייחודי. אפשר לשמור עד 12 פריסות."));
         });
     }
@@ -2874,6 +2882,48 @@ public final class MainActivity extends Activity {
         menu(t("Smart folder","תיקייה חכמה")+"  ·  "+name,labels,actions);
     }
 
+    private void folderIcon(String name) {
+        String selected=profile.folderDetail(name,"icon");
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        String[] titles={t("None","ללא"),t("Star","כוכב"),t("Heart","לב"),t("Diamond","יהלום"),
+                t("Play","הפעלה"),t("Music","מוזיקה"),t("Spark","ניצוץ")};
+        int i=0;
+        for (String mark:Arrays.asList("","★","♥","◆","▶","♫","✦")) {
+            labels.add((mark.isEmpty()?"":mark+"   ")+titles[i++]+(mark.equals(selected)?"   ✓":""));
+            actions.add(()->setFolderIcon(name,mark));
+        }
+        boolean custom=!selected.startsWith("app:") && !selected.isEmpty()
+                && selected.codePoints().allMatch(Character::isLetterOrDigit);
+        labels.add(t("Custom initials","ראשי תיבות אישיים")+(custom?"   ·   "+selected:""));
+        actions.add(()->textPrompt(t("One or two letters or digits","אות אחת או שתיים, או ספרות"),
+                custom?selected:"",4,value->{
+                    if (!value.isEmpty() && value.codePoints().allMatch(Character::isLetterOrDigit)
+                            && FolderRules.validIcon(value)) setFolderIcon(name,value);
+                    else toast(t("Use one or two letters or digits","יש להזין אות אחת או שתיים, או ספרות"));
+                }));
+        if (!visibleApps().isEmpty()) {
+            labels.add(t("Choose an app icon","בחירת סמל אפליקציה")+(selected.startsWith("app:")?"   ✓":""));
+            actions.add(()->{
+                List<String> names=new ArrayList<>();
+                List<Runnable> choices=new ArrayList<>();
+                for (App app:visibleApps()) {
+                    String key="app:"+app.id;
+                    if (app.icon==null || !FolderRules.validIcon(key)) continue;
+                    names.add(app.label+(key.equals(selected)?"   ✓":""));
+                    choices.add(()->setFolderIcon(name,key));
+                }
+                if (names.isEmpty()) toast(t("No app icons available","אין סמלי אפליקציות זמינים"));
+                else menu(t("App icon","סמל אפליקציה"),names,choices);
+            });
+        }
+        menu(t("Folder icon","סמל תיקייה")+"   ·   "+name,labels,actions);
+    }
+
+    private void setFolderIcon(String name,String value) {
+        if (editFolders(f->f.style(name,"icon",value))) refreshFolderPage(name);
+    }
+
     private void folderAppearance(String name) {
         List<String> labels=new ArrayList<>();
         List<Runnable> actions=new ArrayList<>();
@@ -2898,6 +2948,13 @@ public final class MainActivity extends Activity {
             if (images.size()==4 || "poster".equals(appearance)) break;
         }
         FolderArt art = new FolderArt(this, images, folderColor(name));
+        String badge=profile.folderDetail(name,"icon");
+        if (FolderRules.validIcon(badge)) {
+            if (badge.startsWith("app:")) {
+                for (App app:namedApps(java.util.Collections.singletonList(badge.substring(4)),false))
+                    if (app.icon!=null) art.badge("",cloneIcon(app.icon));
+            } else art.badge(badge,null);
+        }
         if ("monogram".equals(appearance)) art.monogram(name);
         String token = profile.folderDetail(name, "art");
         if (!token.isEmpty() && appearance.isEmpty()) {
@@ -3220,9 +3277,32 @@ public final class MainActivity extends Activity {
 
     private interface FolderEdit { void apply(AppFolders transaction) throws org.json.JSONException; }
 
+    private AppFolders foldersForEdit() throws org.json.JSONException {
+        AppFolders folders=new AppFolders(profile.json());
+        folders.protectDocks(compositions);
+        return folders;
+    }
+
+    private void keepDockFolders(HomeLayouts.Layout layout) {
+        if (!layout.customDock || layout.apps.stream().noneMatch(id->id.startsWith("folder:"))) return;
+        try {
+            AppFolders state=new AppFolders(profile.json());
+            if (state.protectDocks(compositions)) profile.importJson(state.json());
+        } catch (org.json.JSONException unavailable) {
+            // All organization and undo paths recheck persisted docks before making changes.
+            showStaleFolders();
+        }
+    }
+
+    private boolean canUndoOrganization(boolean automatic) {
+        if (!profile.canUndoFolders(automatic)) return false;
+        try { return foldersForEdit().hasUndo(automatic); }
+        catch (org.json.JSONException unavailable) { return false; }
+    }
+
     private boolean editFolders(FolderEdit edit) {
         try {
-            AppFolders transaction = new AppFolders(profile.json());
+            AppFolders transaction = foldersForEdit();
             edit.apply(transaction);
             profile.importJson(transaction.json());
             return true;
@@ -3317,7 +3397,7 @@ public final class MainActivity extends Activity {
 
     private void previewSuggestedFolders() {
         AppFolders.Plan plan;
-        try { plan = new AppFolders(profile.json()).plan(folderEntries(), usesHebrew(), null); }
+        try { plan = foldersForEdit().plan(folderEntries(), usesHebrew(), null); }
         catch (org.json.JSONException failure) { showStaleFolders(); return; }
         if (plan.after.isEmpty()) {
             toast(plan.skipped > 0 ? t("Folder limit reached", "הגעת למגבלת התיקיות")
@@ -6307,9 +6387,9 @@ public final class MainActivity extends Activity {
         if (lucent) {
             action(t("Review automatic organization", "תצוגת סידור אוטומטי"), "categories:suggest", this::previewSuggestedFolders);
             toggle("categories:auto", "lucentAutoFolder", t("Group recognized new apps", "מיון אפליקציות חדשות מוכרות"), false);
-            if (profile.canUndoFolders(false)) action(t("Undo last organization", "ביטול הסידור האחרון"),
+            if (canUndoOrganization(false)) action(t("Undo last organization", "ביטול הסידור האחרון"),
                     "categories:undo", () -> undoFolderChanges(false));
-            if (profile.canUndoFolders(true)) action(t("Undo last new-app grouping", "ביטול מיון האפליקציות החדשות האחרון"),
+            if (canUndoOrganization(true)) action(t("Undo last new-app grouping", "ביטול מיון האפליקציות החדשות האחרון"),
                     "categories:auto-undo", () -> undoFolderChanges(true));
         }
         action(t("Create a folder", "יצירת תיקייה"), "first:add", () -> textPrompt(t("Folder name", "שם התיקייה"),
@@ -6403,6 +6483,8 @@ public final class MainActivity extends Activity {
             actions.add(()->chooseSmartRule(name));
             labels.add(t("Folder appearance","מראה התיקייה"));
             actions.add(()->folderAppearance(name));
+            labels.add(t("Folder icon","סמל תיקייה"));
+            actions.add(()->folderIcon(name));
             boolean first="yes".equals(profile.folderDetail(name,"pinned"));
             labels.add(first?t("Unpin from top of list","ביטול הצמדה לראש הרשימה"):t("Pin to top of list","הצמדה לראש הרשימה"));
             actions.add(()->{ if (editFolders(f->f.style(name,"pinned",first?"":"yes"))) refreshFolderPage(name); });
@@ -8103,7 +8185,7 @@ public final class MainActivity extends Activity {
         String scope = LocalSpaces.suffix(this);
         HomeLayouts.Layout current = currentComposition();
         String exported;
-        try { exported = request == EXPORT_SPACE ? spaces.exportCurrent(current) : null; }
+        try { exported = request == EXPORT_SPACE ? spaces.exportCurrent(resolvedDock(current,true)) : null; }
         catch (Exception invalid) { spaceError(); return; }
         worker.execute(() -> {
             try {

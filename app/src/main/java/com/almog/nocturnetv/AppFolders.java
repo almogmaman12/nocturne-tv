@@ -305,6 +305,28 @@ final class AppFolders {
         return added;
     }
 
+    /** Persisted dock links are manual decisions even when an older version saved them as automatic. */
+    boolean protectDocks(HomeLayouts layouts) throws JSONException {
+        boolean changed=false;
+        for (String label:layouts.names()) {
+            HomeLayouts.Layout layout=layouts.snapshot(label);
+            if (layout==null || !layout.customDock) continue;
+            for (String token:layout.apps) {
+                if (!token.startsWith("folder:")) continue;
+                String name=token.substring(7);
+                if (folders.has(name) && !owner(name).isEmpty()) {
+                    makeManual(name);
+                    changed=true;
+                }
+            }
+        }
+        return changed;
+    }
+
+    boolean hasUndo(boolean automatic) {
+        return object(root,automatic?AUTO_UNDO:UNDO).length()>0;
+    }
+
     private void makeManual(String name) throws JSONException {
         if (!folders.has(name)) throw new JSONException("Missing folder");
         object(details, name).remove("owner");
@@ -340,6 +362,7 @@ final class AppFolders {
         switch (field) {
             case "smart": return FolderRules.validRule(value);
             case "pinned": return FolderRules.validPinned(value);
+            case "icon": return FolderRules.validIcon(value);
             case "appearance": return FolderRules.validAppearance(value);
             case "color": return value.isEmpty() || value.matches("[0-4]");
             case "art": return value.isEmpty() || value.matches("[a-f0-9]{32}");
