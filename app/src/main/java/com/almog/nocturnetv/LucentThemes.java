@@ -53,7 +53,7 @@ final class LucentThemes {
         for (String key : KEYS) {
             Object value = input.opt(key);
             if (value instanceof Boolean || value instanceof Number || (value instanceof String && ((String) value).length() <= 64)) {
-                if ("wallpaper".equals(key) && ("local".equals(value) || "phone".equals(value))) continue;
+                if ("wallpaper".equals(key) && ("local".equals(value) || "gallery".equals(value) || "phone".equals(value))) continue;
                 result.put(key, value);
             }
         }

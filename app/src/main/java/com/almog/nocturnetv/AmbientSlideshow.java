@@ -31,6 +31,7 @@ final class AmbientSlideshow extends ImageView {
     private final Activity host;
     private final Executor worker;
     private final boolean allSpaces;
+    private final String collection;
     private final boolean animate;
     private final long duration;
     private final String initialScope;
@@ -52,6 +53,7 @@ final class AmbientSlideshow extends ImageView {
         this.worker = worker;
         this.animate = animate;
         allSpaces = profile.enabled(ALL_SPACES,false);
+        collection = profile.get("ambientPhotoAlbum","all");
         duration = customInterval>0 ? customInterval : Integer.parseInt(interval(profile)) * 1000L;
         initialScope = LocalSpaces.suffix(activity);
         setScaleType(ScaleType.CENTER_CROP);
@@ -74,8 +76,8 @@ final class AmbientSlideshow extends ImageView {
 
         TextView description = new TextView(host);
         description.setText(rtl
-                ? "המצגת מציגה טפטים מיובאים מהפרופיל הפעיל בלבד. בחרו אם לכלול תמונות ממרחבים נוספים."
-                : "The slideshow uses imported wallpapers from the active profile. Choose whether to include other Spaces.");
+                ? "בחרו את כל התמונות במרחב או בפרופיל. שמירה כאן תבטל בחירה באלבום מסוים."
+                : "Use all imported photos in this Space or profile. Saving here replaces any selected album.");
         panel.addView(description);
 
         RadioGroup scope = new RadioGroup(host);
@@ -109,7 +111,7 @@ final class AmbientSlideshow extends ImageView {
                     }
                     try {
                         profile.importJson(new JSONObject(profile.json())
-                                .put(ALL_SPACES,scope.getCheckedRadioButtonId()==all)
+                                .put(ALL_SPACES,scope.getCheckedRadioButtonId()==all).put("ambientPhotoAlbum","all")
                                 .put(INTERVAL,secondsById.get(durations.getCheckedRadioButtonId())).toString());
                         if (profile.readOnly()) unavailable(host,rtl);
                     } catch (JSONException invalid) {
@@ -192,7 +194,7 @@ final class AmbientSlideshow extends ImageView {
         if (ticket != generation || !initialScope.equals(LocalSpaces.suffix(host))) return;
         List<File> choices = new ArrayList<>();
         addSlides(choices, initialScope);
-        if (allSpaces) {
+        if (allSpaces && "all".equals(collection)) {
             LocalSpaces spaces = new LocalSpaces(host);
             for (String name : spaces.names()) {
                 LocalSpaces.Preview preview = spaces.preview(name);
@@ -215,6 +217,10 @@ final class AmbientSlideshow extends ImageView {
     }
 
     private void addSlides(List<File> choices, String scope) {
+        PhotoLibrary source=new PhotoLibrary(host,scope);
+        for (PhotoLibrary.Photo item:source.photos("all".equals(collection)?PhotoLibrary.ALL:collection))
+            noteSlide(choices,source.file(item.id));
+        if (!"all".equals(collection)) return;
         noteSlide(choices,new File(host.getFilesDir(),"lucent-wallpaper"+scope+".jpg"));
         noteSlide(choices,new File(host.getFilesDir(),"phone-wallpaper"+scope+".jpg"));
     }

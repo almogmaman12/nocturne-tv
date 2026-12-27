@@ -35,6 +35,12 @@ final class LocalArtwork {
         return importImage(context, uri, importedWallpaper(context), WALLPAPER_SIZE);
     }
 
+    static void importPhoto(Context context,Uri uri,File target) throws IOException {
+        if (!"content".equals(uri.getScheme()) || target.exists()) throw new IOException("Image source unavailable");
+        Bitmap image=importImage(context,uri,target,1920);
+        image.recycle();
+    }
+
     private static Bitmap importImage(Context context, Uri uri, File target, int limit) throws IOException {
         Bitmap image = decodeImage(context, uri, limit);
         writeImage(image, target);

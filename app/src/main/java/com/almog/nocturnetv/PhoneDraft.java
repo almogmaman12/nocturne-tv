@@ -8,7 +8,7 @@ final class PhoneDraft {
     static final String[][] options = {
         {"theme","ice","mint","violet","amber"}, {"lucentAppearance","auto","dark","light"},
         {"lucentReflection","normal","soft"}, {"motion","standard","slow","fast"},
-        {"wallpaper","aurora","stillwater","tideline","obsidian","porcelain","dusk","local","solid","phone"},
+        {"wallpaper","aurora","stillwater","tideline","obsidian","porcelain","dusk","local","solid","phone","gallery"},
         {"lucentQuality","balanced","efficient","ultra"},
         {"clockStyle","device","12","24"}, {"glassOpacity","standard","clear","airy"},
         {"lucentCorners","round","soft","crisp"}, {"lucentType","system","compact","serif"}, {"lucentShadow","none","soft"}
@@ -17,7 +17,7 @@ final class PhoneDraft {
     // Optional keys keep already paired browsers compatible after an in-place upgrade.
     static final String[][] studio = {
         {"lucentTextScale","100","90","110","120"}, {"lucentTextWeight","default","medium","bold"},
-        {"liveLight","off","drift","dawn","moonlight"}, {"lucentRotation","off","hour","day"}
+        {"liveLight","off","drift","dawn","moonlight"}, {"lucentRotation","off","hour","day","library15","library60","libraryDay"}
     };
     private static final String[] studioFlags = {"lucentHighContrast","reduceMotion","lucentIsland","lucentIslandPrivacy"};
     static final String[] tuning = {"exposure","contrast","saturation","zoom","panX","panY","tint","shade","vignette","blur","gradient"};
@@ -101,12 +101,14 @@ final class PhoneDraft {
         for (String[] rule : options) {
             String value = input.getString(rule[0]);
             require(Arrays.asList(rule).subList(1,rule.length).contains(value));
+            if ("gallery".equals(value)) require(value.equals(readOption(profile,rule)));
             if (!value.equals(readOption(profile,rule))) settings.put(rule[0],value);
         }
         for (String[] rule : studio) {
             if (!input.has(rule[0])) continue;
             Object value = input.get(rule[0]);
             require(value instanceof String && Arrays.asList(rule).subList(1,rule.length).contains(value));
+            if (((String)value).startsWith("library")) require(value.equals(readOption(profile,rule)));
             if (!value.equals(readOption(profile,rule))) settings.put(rule[0],value);
         }
         for (String flag : studioFlags) {

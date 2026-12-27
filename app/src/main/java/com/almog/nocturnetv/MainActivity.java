@@ -97,6 +97,11 @@ public final class MainActivity extends Activity {
     private static final int HOME_ROLE = 122;
     private static final int LUCENT_WALLPAPER = 123;
     private static final int IMPORT_CLIP = 872;
+    private static final int IMPORT_PHOTOS=873, EXPORT_PHOTO=874;
+    private String photoScope, photoSelection;
+    private android.graphics.Bitmap collectionImage;
+    private String collectionKey, requestedImage;
+    private long imageGeneration;
     private String clipScope;
     private boolean videoMemoryPressure;
     private View movingWallpaper;
@@ -259,7 +264,7 @@ public final class MainActivity extends Activity {
         LucentNotificationAccess.observe(this,noticeHistory,profile);
         profileShield = new ProfileShield(this,rtl(),worker,this::styleLucentDialog);
         if (state != null && !startingScope.equals(state.getString("profileScope"))) state = null;
-        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); }
+        if (state != null) { profileDocumentScope = state.getString("profileDocumentScope"); clipScope=state.getString("clipScope"); photoScope=state.getString("photoScope"); photoSelection=state.getString("photoSelection"); }
         routines = new RoutineEngine(getApplicationContext());
         RecoveryStore recovery = new RecoveryStore(getApplicationContext());
         worker.execute(() -> {
@@ -310,6 +315,8 @@ public final class MainActivity extends Activity {
         state.putString("artworkTarget", artworkTarget);
         state.putString("profileDocumentScope",profileDocumentScope);
         state.putString("clipScope",clipScope);
+        state.putString("photoScope",photoScope);
+        state.putString("photoSelection",photoSelection);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -961,6 +968,7 @@ public final class MainActivity extends Activity {
         lucentWallpaper = frame;
         String setting = effectiveLucentWallpaper();
         activeWallpaperKey = setting;
+        if (!setting.equals(requestedImage)) { requestedImage=null; imageGeneration++; }
         if ("solid".equals(setting)) {
             lucentLight = "light".equals(profile.get("lucentAppearance", "auto"));
             frame.setBackgroundColor(lucentLight ? 0xffe1ddd4 : 0xff10171a);
@@ -972,9 +980,11 @@ public final class MainActivity extends Activity {
         } else {
             ImageView photo = new ImageView(this);
             photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            if ("phone".equals(setting) && uploadedPhoto != null) photo.setImageBitmap(uploadedPhoto);
+            if (setting.equals(collectionKey) && collectionImage!=null) photo.setImageBitmap(collectionImage);
+            else if ("phone".equals(setting) && uploadedPhoto != null) photo.setImageBitmap(uploadedPhoto);
             else {
                 photo.setImageResource(lucentWallpaperArt(setting, false));
+                if (WallpaperCycle.photo(setting)!=null && !setting.equals(requestedImage)) loadCollectionImage(setting);
                 if ("phone".equals(setting) && !loadingPhoto && LocalArtwork.stableFile(phoneWallpaperFile()).isFile()) {
                     loadingPhoto = true;
                     File source = LocalArtwork.stableFile(phoneWallpaperFile());
@@ -1037,12 +1047,34 @@ public final class MainActivity extends Activity {
         frame.addView(lucentShade, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private void loadCollectionImage(String key) {
+        requestedImage=key;
+        File file=new PhotoLibrary(this).file(WallpaperCycle.photo(key));
+        long ticket=++imageGeneration;
+        worker.execute(()->{
+            android.graphics.Bitmap bitmap=LocalArtwork.load(file,1920);
+            handler.post(()->{
+                if (isDestroyed() || ticket!=imageGeneration || !key.equals(activeWallpaperKey)) return;
+                if (bitmap==null) return;
+                requestedImage=null;
+                collectionImage=bitmap;
+                collectionKey=key;
+                render(page,currentFocus());
+            });
+        });
+    }
+
     private String effectiveLucentWallpaper() {
         if (profile.enabled("lucentNightWallpaper", false)) {
-            int hour = java.time.LocalTime.now().getHour();
-            if (hour >= 22 || hour < 7) return "obsidian";
+            int minute=java.time.LocalTime.now().toSecondOfDay()/60;
+            if (WallpaperCycle.active(minute,WallpaperCycle.minutes(profile.get("wallNightFrom","22:00"),1320),
+                    WallpaperCycle.minutes(profile.get("wallNightUntil","07:00"),420))) return "obsidian";
         }
         String rotation = profile.get("lucentRotation","off");
+        if (rotation.startsWith("library") || ("off".equals(rotation) && "gallery".equals(profile.get("wallpaper","")))) {
+            java.time.LocalDateTime current=java.time.LocalDateTime.now();
+            return WallpaperCycle.resolve(profile,new PhotoLibrary(this),current.toLocalDate().toEpochDay(),current.toLocalTime().toSecondOfDay()/60);
+        }
         if (!"off".equals(rotation)) {
             String[] art = {"aurora","tideline","porcelain","obsidian"};
             long index = "hour".equals(rotation) ? System.currentTimeMillis()/3600000L : java.time.LocalDate.now().toEpochDay();
@@ -1066,7 +1098,7 @@ public final class MainActivity extends Activity {
             lucentLight = "light".equals(mode);
             return;
         }
-        android.graphics.Bitmap sample = "phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper : lucentTexture;
+        android.graphics.Bitmap sample = wallpaper.equals(collectionKey) && collectionImage!=null?collectionImage:"phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper : lucentTexture;
         if (sample == null || sample.getConfig() == android.graphics.Bitmap.Config.HARDWARE) return;
         if (luminanceTexture != sample) {
             int total = 0;
@@ -1093,8 +1125,8 @@ public final class MainActivity extends Activity {
     }
 
     private Drawable lucentGlass(View anchor, int radius, boolean dense) {
-        String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
-        android.graphics.Bitmap material = "phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper
+        String wallpaper = isLucent() && !safe() && activeWallpaperKey!=null ? activeWallpaperKey : profile.get("wallpaper", "aurora");
+        android.graphics.Bitmap material = wallpaper.equals(collectionKey) && collectionImage!=null?collectionImage:"phone".equals(wallpaper) && uploadedPhoto != null ? uploadedPhoto : "local".equals(wallpaper) && localWallpaper != null ? localWallpaper
                 : "solid".equals(wallpaper) ? null : lucentTexture;
         String corners = profile.get("lucentCorners","round");
         float factor = "crisp".equals(corners) ? .48f : "soft".equals(corners) ? .78f : 1f;
@@ -1446,7 +1478,7 @@ public final class MainActivity extends Activity {
         preferences.put("names",names).put("stars",new org.json.JSONArray(stars));
         LocalSpaces catalog = new LocalSpaces(this);
         phoneRevision = phoneVersion();
-        return new JSONObject().put("requestLaunch",true).put("appArtwork",!profile.readOnly()).put("originals",originals).put("effectiveWallpaper",effectiveLucentWallpaper()).put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
+        return new JSONObject().put("requestLaunch",true).put("appArtwork",!profile.readOnly()).put("originals",originals).put("effectiveWallpaper",WallpaperCycle.photo(effectiveLucentWallpaper())==null?effectiveLucentWallpaper():"gallery").put("revision",phoneRevision).put("apps",list).put("layouts",layouts)
                 .put("widgets",widgets).put("layout",snapshot.json()).put("rtl",rtl())
                 .put("name",scheduledComposition == null ? compositions.activeName() : appliedSchedule)
                 .put("space",catalog.current()).put("spaces",new org.json.JSONArray(catalog.names()))
@@ -5331,6 +5363,7 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("ambient",media,t("Ambient display","תצוגת אווירה"),this::showAmbient));
         catalog.add(new CommandPalette.Item("notifications",home,t("Notification Center","מרכז התראות"),()->render("notifications",null)));
         catalog.add(new CommandPalette.Item("themes",style,t("Theme Studio","סטודיו ערכות עיצוב"),this::showThemeStudio));
+        catalog.add(new CommandPalette.Item("albums",style,t("Photo library and favorites","ספריית תמונות ומועדפים"),this::gallery));
         catalog.add(new CommandPalette.Item("moving-wall",style,t("Video and album artwork","וידאו ועטיפות אלבומים"),this::motionWallpaperMenu));
         catalog.add(new CommandPalette.Item("wall",style,t("Wallpaper Studio","סטודיו טפטים"),this::showWallpaperStudio));
         catalog.add(new CommandPalette.Item("type",style,t("Typography Studio","סטודיו טיפוגרפיה"),this::typographyStudio));
@@ -5871,7 +5904,7 @@ public final class MainActivity extends Activity {
                 break;
             default:
                 String wallpaper = isLucent() && !safe() ? effectiveLucentWallpaper() : profile.get("wallpaper", "aurora");
-                String caption = "solid".equals(wallpaper) ? t("Solid", "אחיד")
+                String caption = WallpaperCycle.photo(wallpaper)!=null ? t("Photo library","ספריית תמונות") : "solid".equals(wallpaper) ? t("Solid", "אחיד")
                         : "local".equals(wallpaper) && localWallpaper != null ? t("Local image", "תמונה מקומית")
                         : "obsidian".equals(wallpaper) ? t("Obsidian", "אובסידיאן")
                         : "tideline".equals(wallpaper) ? t("Tideline", "קו גאות")
@@ -5887,6 +5920,7 @@ public final class MainActivity extends Activity {
                         new String[]{t("Efficient", "חסכונית"), t("Balanced", "מאוזנת"), t("Ultra", "גבוהה")});
                 addDimmingControl();
                 action(t("Theme Studio", "סטודיו ערכות עיצוב"), "settings:themes", this::showThemeStudio);
+                action(t("Photo library and favorites","ספריית תמונות ומועדפים"),"settings:photos",this::gallery);
                 action(t("Wallpaper Studio", "סטודיו טפטים"), "settings:wall-studio", this::showWallpaperStudio);
                 action(t("Video and album artwork","וידאו ועטיפות אלבומים"),"settings:wall-motion",this::motionWallpaperMenu);
                 toggle("lucent:reduce", "reduceMotion", t("Reduce motion", "הפחתת תנועה"), false);
@@ -5898,8 +5932,9 @@ public final class MainActivity extends Activity {
                         new String[]{t("Off","כבוי"),t("Drift","זרימה"),t("Dawn","שחר"),t("Moonlight","אור ירח")});
                 choices("lucent:rotation","lucentRotation",t("Rotate built-in wallpapers","החלפת טפטים מובנים"),"off",
                         new String[]{"off","hour","day"},new String[]{t("Off","כבוי"),t("Hourly","כל שעה"),t("Daily","כל יום")});
-                toggle("lucent:night-wallpaper", "lucentNightWallpaper",
-                        t("Obsidian at night · 22:00–07:00", "אובסידיאן בלילה · 22:00–07:00"), false);
+                toggle("lucent:night-wallpaper", "lucentNightWallpaper",t("Obsidian at night","אובסידיאן בלילה"),false);
+                action(t("Night hours","שעות הלילה")+"  ·  "+profile.get("wallNightFrom","22:00")+"–"+profile.get("wallNightUntil","07:00"),
+                        "settings:night-hours",this::wallpaperHours);
                 toggle("lucent:depth", "lucentDepth", t("Wallpaper depth", "עומק טפט"), false);
                 choices("lucent:language", "language", t("Language", "שפה"), "device",
                         new String[]{"device", "en", "he"}, new String[]{t("Device language", "שפת המכשיר"), "English", "עברית"});
@@ -6772,6 +6807,7 @@ public final class MainActivity extends Activity {
     }
 
     private int wallpaperTuning(String key, String control) {
+        if (WallpaperCycle.photo(key)!=null) key="gallery";
         String preference = profile.get("wallTuning." + key + "." + control, "50");
         try { return Math.max(0, Math.min(100, Integer.parseInt(preference))); }
         catch (NumberFormatException invalid) { return 50; }
@@ -6785,6 +6821,132 @@ public final class MainActivity extends Activity {
         matrix.postConcat(new android.graphics.ColorMatrix(new float[]{
                 gain, 0, 0, 0, bias, 0, gain, 0, 0, bias, 0, 0, gain, 0, bias, 0, 0, 0, 1, 0}));
         return new android.graphics.ColorMatrixColorFilter(matrix);
+    }
+
+    private boolean libraryAvailable() {
+        return !curtain && !editingHome && !safe() && phonePreview==null && !profile.readOnly();
+    }
+
+    private void gallery() {
+        if (!libraryAvailable()) {
+            toast(t("Return to normal Home to edit photos","חזרו למסך הבית הרגיל כדי לערוך תמונות"));
+            return;
+        }
+        new PhotoStudio(this,rtl(),profile,worker,new PhotoStudio.Host() {
+            @Override public void style(AlertDialog dialog) { styleLucentDialog(dialog); }
+            @Override public void prompt(String title,String before,java.util.function.Consumer<String> save) {
+                String scope=LocalSpaces.suffix(MainActivity.this);
+                textPrompt(title,before,PhotoLibrary.MAX_TITLE,value->{
+                    if (libraryAvailable() && scope.equals(LocalSpaces.suffix(MainActivity.this))) save.accept(value);
+                });
+            }
+            @Override public void pick(String album) {
+                photoScope=LocalSpaces.suffix(MainActivity.this);
+                photoSelection=album;
+                openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),IMPORT_PHOTOS);
+            }
+            @Override public void export(String id) {
+                photoScope=LocalSpaces.suffix(MainActivity.this);
+                photoSelection=id;
+                openDocument(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg")
+                        .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Nocturne-photo.jpg"),EXPORT_PHOTO);
+            }
+            @Override public void applied() { render("home","nav:home"); }
+        }).show();
+    }
+
+    private void importPhotos(Intent data,String album) {
+        PhotoLibrary library=new PhotoLibrary(this);
+        java.util.Set<Uri> sources=new java.util.LinkedHashSet<>();
+        if (data.getData()!=null) sources.add(data.getData());
+        android.content.ClipData items=data.getClipData();
+        int selected=items==null? sources.size() : items.getItemCount();
+        if (items!=null) for (int i=0;i<Math.min(PhotoLibrary.MAX_PHOTOS,items.getItemCount());i++) {
+            Uri uri=items.getItemAt(i).getUri();
+            if (uri!=null) sources.add(uri);
+        }
+        String base=t("Photo","תמונה");
+        worker.execute(()->{
+            int added=0;
+            for (Uri uri:sources) {
+                if (!library.scope.equals(LocalSpaces.suffix(this)) || isDestroyed()) break;
+                String id=library.newPhotoId();
+                if (id==null) break;
+                File target=library.file(id);
+                if (target.exists()) continue;
+                boolean published=false;
+                try {
+                    LocalArtwork.importPhoto(this,uri,target);
+                    if (library.scope.equals(LocalSpaces.suffix(this)) && !isDestroyed()) {
+                        published=library.addPhoto(id,base+" "+(library.count()+1),album);
+                        if (published) added++;
+                    }
+                } catch (IOException | RuntimeException rejected) {
+                    // A bad document must not discard other selections.
+                } finally {
+                    if (!published && target.isFile()) target.delete();
+                }
+            }
+            int count=added,total=Math.max(selected,sources.size());
+            handler.post(()->{
+                if (isDestroyed() || !library.scope.equals(LocalSpaces.suffix(this)) || !libraryAvailable()) return;
+                toast(t("Imported ","יובאו ")+count+" / "+total);
+                if (resumed && hasWindowFocus()) gallery();
+            });
+        });
+    }
+
+    private void exportPhoto(Uri destination,String id) {
+        PhotoLibrary library=new PhotoLibrary(this);
+        worker.execute(()->{
+            boolean success=false;
+            try {
+                if (!"content".equals(destination.getScheme()) || !library.scope.equals(LocalSpaces.suffix(this)))
+                    throw new IOException("Invalid destination");
+                File source=null;
+                for (PhotoLibrary.Photo photo:library.photos(null)) if (photo.id.equals(id)) source=library.file(id);
+                if (source==null || !source.isFile() || source.length()<4 || source.length()>PhotoLibrary.MAX_PHOTO_BYTES)
+                    throw new IOException("Photo unavailable");
+                try (InputStream input=new java.io.FileInputStream(source);
+                     OutputStream output=getContentResolver().openOutputStream(destination,"wt")) {
+                    if (output==null) throw new IOException("Cannot open destination");
+                    byte[] buffer=new byte[16384];
+                    for (int n;(n=input.read(buffer))!=-1;) output.write(buffer,0,n);
+                }
+                success=true;
+            } catch (IOException | RuntimeException failed) { /* Keep the private original. */ }
+            boolean saved=success;
+            handler.post(()->{
+                if (isDestroyed() || !library.scope.equals(LocalSpaces.suffix(this)) || !libraryAvailable()) return;
+                toast(saved?t("JPEG copy saved","עותק JPEG נשמר"):t("Could not export photo","לא ניתן לייצא את התמונה"));
+                if (resumed && hasWindowFocus()) gallery();
+            });
+        });
+    }
+
+    private void wallpaperHours() {
+        if (!libraryAvailable()) return;
+        String scope=LocalSpaces.suffix(this);
+        int start=WallpaperCycle.minutes(profile.get("wallNightFrom","22:00"),1320);
+        int end=WallpaperCycle.minutes(profile.get("wallNightUntil","07:00"),420);
+        android.app.TimePickerDialog from=new android.app.TimePickerDialog(this,(clock,h,m)->{
+            android.app.TimePickerDialog until=new android.app.TimePickerDialog(this,(other,eh,em)->{
+                if (!scope.equals(LocalSpaces.suffix(this)) || !libraryAvailable()) return;
+                if (eh==h && em==m) { toast(t("Choose different times","בחרו שעות שונות")); return; }
+                try {
+                    profile.importJson(new JSONObject(profile.json())
+                            .put("wallNightFrom",String.format(java.util.Locale.ROOT,"%02d:%02d",h,m))
+                            .put("wallNightUntil",String.format(java.util.Locale.ROOT,"%02d:%02d",eh,em))
+                            .put("lucentNightWallpaper",true).toString());
+                    render(page,"settings:night-hours");
+                } catch (Exception invalid) { toast(t("Could not save hours","לא ניתן לשמור את השעות")); }
+            },end/60,end%60,true);
+            until.setTitle(t("End night wallpaper","סיום טפט הלילה"));
+            until.show();
+        },start/60,start%60,true);
+        from.setTitle(t("Start night wallpaper","תחילת טפט הלילה"));
+        from.show();
     }
 
     private void motionWallpaperMenu() {
@@ -6897,7 +7059,7 @@ public final class MainActivity extends Activity {
             }
         }
 
-        String pref(String key) { return theme ? key : "wallTuning."+wallpaper+"."+key; }
+        String pref(String key) { return theme ? key : "wallTuning."+(WallpaperCycle.photo(wallpaper)==null?wallpaper:"gallery")+"."+key; }
         void put(String key,String v) { try { draft.put(key,v); } catch (org.json.JSONException ignored) {} }
         TextView button(String label,Runnable click,int width) {
             TextView b = text(label,14,WHITE,true);
@@ -7691,6 +7853,16 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (curtain) return;
+        if (request==IMPORT_PHOTOS || request==EXPORT_PHOTO) {
+            String scope=photoScope,selection=photoSelection;
+            photoScope=photoSelection=null;
+            if (result==RESULT_OK && data!=null && selection!=null && LocalSpaces.suffix(this).equals(scope)
+                    && libraryAvailable()) {
+                if (request==IMPORT_PHOTOS) importPhotos(data,selection);
+                else if (data.getData()!=null) exportPhoto(data.getData(),selection);
+            }
+            return;
+        }
         if (request==IMPORT_CLIP) {
             String scope=clipScope;
             clipScope=null;

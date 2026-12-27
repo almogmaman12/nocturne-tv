@@ -197,6 +197,10 @@ const hebrew={
   "Hide capsule details": "הסתרת פרטים בראש המסך",
   "Live lighting": "תאורה חיה",
   "Wallpaper rotation": "החלפת טפטים",
+  "Photo on TV": "תמונה בטלוויזיה",
+  "Album · 15 minutes": "אלבום · 15 דקות",
+  "Album · hourly": "אלבום · כל שעה",
+  "Album · daily": "אלבום · כל יום",
   "default": "ברירת מחדל",
   "medium": "בינוני",
   "bold": "מודגש",
@@ -416,7 +420,7 @@ function btn(parent,title,fn,cls){
 function box(title){let p=el('div',null,'panel');if(title)p.append(el('h2',title));$('content').append(p);return p}
 function field(p,label,value,fn,max=32){let l=el('label',label,'title'),i=el('input');i.dir='auto';i.value=value;i.maxLength=max;i.onchange=()=>{let v=i.value.trim();setTimeout(()=>fn(v),0)};l.append(i);p.append(l);return i}
 function select(p,label,values,selected,fn){let s=el('select');for(let [v,text] of Object.entries(values)){let o=el('option',text);o.value=v;s.append(o)}s.value=selected;s.onchange=()=>fn(s.value);let l=el('label',label,'title');l.append(s);p.append(l);return s}
-function choices(p,label,obj,key,values){select(p,label,Object.fromEntries(values.map(v=>[v,tr(v||'Default')])),obj[key],v=>change(()=>obj[key]=v))}
+function choices(p,label,obj,key,values){let display={gallery:'Photo on TV',library15:'Album · 15 minutes',library60:'Album · hourly',libraryDay:'Album · daily'};select(p,label,Object.fromEntries(values.map(v=>[v,tr(display[v]||v||'Default')])),obj[key],v=>change(()=>obj[key]=v))}
 function toggle(p,text,obj,key){let l=el('label',text,'spread'),i=el('input');i.type='checkbox';i.checked=obj[key];i.onchange=()=>change(()=>obj[key]=i.checked);l.append(i);p.append(l)}
 const grid=()=>draft.layout.cells,cell=k=>grid()[k]?.split(',').map(Number),rows=()=>Math.max(6,...draft.layout.modules.map(k=>cell(k)[1]+cell(k)[3]));
 function fits(k,[x,y,w,h]){return x>=0&&x+w<=20&&y>=0&&y+h<=rows()&&draft.layout.modules.every(other=>{if(other===k)return true;let[a,b,c,d]=cell(other);return x>=a+c||y>=b+d||x+w<=a||y+h<=b})}
@@ -1044,8 +1048,8 @@ function draw(){
   toggle(p,tr('High contrast'),s,'lucentHighContrast');
   toggle(p,tr('Reduce motion'),s,'reduceMotion');
  }else if(tab==='Wallpaper'){
-  p=box(tr('Wallpaper'));choices(p,tr('Collection'),s,'wallpaper',['stillwater','tideline','obsidian','porcelain','dusk','solid',...['local','aurora','phone'].filter(x=>x===base.settings.wallpaper||x==='phone'&&draft.jpeg)]);toggle(p,tr('Obsidian overnight'),s,'lucentNightWallpaper');
-  choices(p,tr('Wallpaper rotation'),s,'lucentRotation',['off','hour','day']);
+  p=box(tr('Wallpaper'));choices(p,tr('Collection'),s,'wallpaper',['stillwater','tideline','obsidian','porcelain','dusk','solid',...['local','aurora','phone','gallery'].filter(x=>x===base.settings.wallpaper||x==='phone'&&draft.jpeg)]);toggle(p,tr('Obsidian overnight'),s,'lucentNightWallpaper');
+  choices(p,tr('Wallpaper rotation'),s,'lucentRotation',['off','hour','day',...['library15','library60','libraryDay'].filter(x=>x===base.settings.lucentRotation)]);
   choices(p,tr('Live lighting'),s,'liveLight',['off','drift','dawn','moonlight']);
   p.append(el('small',tr('Upload replaces the phone wallpaper only. Local originals stay on TV.')));
   let f=el('input');f.type='file';f.accept='image/jpeg,image/png,image/webp';f.setAttribute('aria-label',tr('Wallpaper image'));p.append(f);

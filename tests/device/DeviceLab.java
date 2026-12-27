@@ -111,6 +111,58 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("photos".equals(screen) || "photohome".equals(screen)) {
+            try {
+                PhotoLibrary library=new PhotoLibrary(c);
+                check(!library.scope.isEmpty() && library.readable(),"disposable gallery available");
+                if (library.count()==0) {
+                    String album=library.createAlbum("he".equals(language)?"נופים":"Landscapes");
+                    check(album!=null,"created album");
+                    for (int art:new int[]{R.drawable.lucent_tideline,R.drawable.lucent_porcelain}) {
+                        String id=library.newPhotoId();
+                        check(id!=null,"reserve photo");
+                        writePhoto(c,library.file(id),art);
+                        String label=art==R.drawable.lucent_tideline?("he".equals(language)?"קו גאות":"Tideline"):
+                                ("he".equals(language)?"חרסינה":"Porcelain");
+                        check(library.addPhoto(id,label,album),"publish to gallery");
+                        if (art==R.drawable.lucent_tideline) check(library.favoritePhoto(id,true),"favorite photo");
+                    }
+                }
+                check(library.photos(null).size()==2 && library.favorites().size()==1,"saved album and favorite");
+                String selected=library.favorites().get(0).id;
+                android.os.SystemClock.sleep(850);
+                java.lang.reflect.Field field=MainActivity.class.getDeclaredField("profile");
+                java.lang.reflect.Field image=MainActivity.class.getDeclaredField("collectionImage");
+                java.lang.reflect.Method draw=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
+                java.lang.reflect.Method open=MainActivity.class.getDeclaredMethod("gallery");
+                field.setAccessible(true); draw.setAccessible(true); open.setAccessible(true); image.setAccessible(true);
+                Profile profile=(Profile)field.get(activity);
+                runOnMainSync(()->{
+                    try {
+                        if ("photos".equals(screen)) open.invoke(activity);
+                        else {
+                            profile.preview(new org.json.JSONObject().put("wallpaper","gallery").put("wallSelected",selected)
+                                    .put("lucentNightWallpaper",false).put("wallMotion","off").put("lucentRotation","off"));
+                            draw.invoke(activity,"home","nav:home");
+                        }
+                    } catch (Exception failed) { throw new AssertionError(failed); }
+                });
+                waitForIdleSync();
+                android.os.SystemClock.sleep(4000);
+                if ("photohome".equals(screen)) check(image.get(activity)!=null,"selected full size photo decoded");
+                else {
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+                    waitForIdleSync();
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                }
+                check(sourceSettings.equals(new Profile(c).json()),"photo preview leaves settings intact");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"photo preview leaves layout intact");
+            } finally {
+                runOnMainSync(activity::finish);
+                waitForIdleSync();
+            }
+            return;
+        }
         if ("motion".equals(screen)) {
             String scope=LocalSpaces.suffix(c);
             java.io.File video=VideoStorage.file(c,scope);
@@ -443,7 +495,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);
