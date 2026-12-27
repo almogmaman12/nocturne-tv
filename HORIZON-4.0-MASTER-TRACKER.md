@@ -548,15 +548,15 @@ H15-007 | Remembered devices. | Implemented
 H15-008 | Trusted-device management. | Implemented
 H15-009 | Device revocation. | Implemented
 H15-010 | Reconnection. | Implemented
-H15-011 | Local network discovery. | Not started
+H15-011 | Local network discovery. | In development
 H15-012 | Address-change handling. | Not started
 H15-013 | Clear connection states. | Implemented
 H15-014 | Session expiration. | Implemented
-H15-015 | Connection recovery. | Not started
+H15-015 | Connection recovery. | In development
 H15-016 | Responsive mobile interface. | Implemented
 H15-017 | Hebrew and English. | Host tested
 H15-018 | Correct RTL support. | Host tested
-H15-019 | Installable web application where browser security requirements permit it. | Not started
+H15-019 | Installable web application where browser security requirements permit it. | In development
 H15-020 | Safe handling of local HTTPS certificates. | Implemented
 H15-021 | Native Android companion option if necessary and practical. | Not started
 H15-022 | Companion features: | Not started
@@ -579,9 +579,9 @@ H15-038 | Profile management. | Implemented
 H15-039 | Routine management. | Host tested
 H15-040 | Control Center editing. | Implemented
 H15-041 | Music controls. | Implemented
-H15-042 | Backup and restore. | Not started
+H15-042 | Backup and restore. | In development
 H15-043 | Live launcher preview. | Implemented
-H15-044 | Device diagnostics. | Not started
+H15-044 | Device diagnostics. | In development
 H15-045 | Do not bypass Android security restrictions to control other applications. | Host tested
 H15-046 | Clearly distinguish launcher-only remote control from system-wide capabilities. | Implemented
 H15-047 | Do not weaken authentication or TLS security simply to make pairing easier. | Implemented
@@ -594,7 +594,7 @@ H15-053 | Local server status. | Implemented
 H15-054 | Configurable HTTP/HTTPS health endpoints. | Implemented
 H15-055 | Local network services. | Not started
 H15-056 | Provide secure credential handling and avoid unnecessary network scanning. | Not started
-H15-057 | All integrations must remain optional. | Not started
+H15-057 | All integrations must remain optional. | Implemented
 
 ## 16. Advanced Control Center
 
@@ -802,7 +802,7 @@ H21-024 | Supported extension types should include: | Not started
 H21-025 | Widgets. | Host tested
 H21-026 | Themes. | Host tested
 H21-027 | Wallpaper collections. | Host tested
-H21-028 | Icon and banner packs. | Not started
+H21-028 | Icon and banner packs. | Device verified
 H21-029 | Control Center tiles. | Host tested
 H21-030 | Search providers. | Host tested
 H21-031 | Space presets. | Host tested
@@ -813,13 +813,13 @@ H21-035 | Supported integration adapters. | Host tested
 H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted filesystem access, unsafe scripting, or uncontrolled Android permissions. | Host tested
 H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Host tested
 H21-038 | If advanced executable extensions are considered, perform a separate security and Android compatibility assessment before implementing them. | Not started
-H21-039 | Create a polished Extension Manager with: | In development
+H21-039 | Create a polished Extension Manager with: | Device verified
 H21-040 | Installed extensions. | Device verified
 H21-041 | Browse. | Device verified
 H21-042 | Categories. | Implemented
 H21-043 | Search. | Implemented
 H21-044 | Extension details. | Device verified
-H21-045 | Screenshots. | Not started
+H21-045 | Screenshots. | Host tested
 H21-046 | Compatibility indicators. | Implemented
 H21-047 | Permissions. | Implemented
 H21-048 | Version information. | Implemented
@@ -1317,3 +1317,11 @@ H21-007/011–023/040–044/046/049–051. Catalog files are offline and require
 Added explicit per-entry extension repair with bounded preservation, shared Android and SDK UTF-8 validation, searchable offline catalogs, local extension settings, included update checks and fresh validation of deferred actions.
 
 2,385 Java checks including 305 extension and 43 document checks, 29 Node tests, integration and offline SDK checks passed. Production and lab signatures verified. Isolated Hebrew TV dialogs installed Twilight disabled, enabled it, applied its version 2 update, rolled it back, disabled it and removed it. English repair dialog retained a valid enabled row and archived the exact damaged list. Both trials kept the original lab layout and settings. Android file selection, long-list margins and physical-phone tests remain to verify. Production remains on 48.
+
+## Build 51 · 3704bad
+
+H21-028/039/045/052. Independent connected-feature audit marks address migration, cross-address reapproval, offline installation and remote backup coverage as remaining work.
+
+Added native icon and banner design packages, an eleventh bundled sample, theme colors, an optional bounded screenshot format and SDK screenshot conversion. Limited long dialog heights to keep the list inside the TV picture.
+
+2,431 Java checks including 310 extension and 41 visual pack assertions, 29 Node tests, integration fixtures and offline SDK commands passed. SDK emitted a validated 13,029-byte example with a preview. Original signatures verified. Hebrew TV lab displayed the artwork review and installed the disabled sample, showed all 11 catalog entries and passed the Twilight lifecycle again. English Home preview rendered app banners without changing stored settings or the layout. Production upgraded from 48 to 51. Pulled bytes matched the signed APK, and first-install time, default Home, Projectivy and the visible owner layout were preserved. Author screenshot display with a picked document remains unverified.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 19 · build 51 · 3704bad
+
+Added native icon and banner design packages, an eleventh bundled sample, theme colors, an optional bounded screenshot format and SDK screenshot conversion. Limited long dialog heights to keep the list inside the TV picture. APK SHA-256 42D6E17CB3E84455AF0B00203DE824D7549B868F35150AF5E7373E2A060EEFB1.
+
 ## Horizon developer preview 18 · build 50 · d1ce87f
 
 Added explicit per-entry extension repair with bounded preservation, shared Android and SDK UTF-8 validation, searchable offline catalogs, local extension settings, included update checks and fresh validation of deferred actions. APK SHA-256 DF0DDE5AACE0730E11F2E318D93913D88312866DD6583F148417FE5859115603.

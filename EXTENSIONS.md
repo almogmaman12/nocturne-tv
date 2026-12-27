@@ -1,6 +1,6 @@
 # Horizon extension developer guide
 
-Extensions are local JSON packages for Android TV. The first manifest schema supports themes, Ambient presets, built-in widget arrangements, Space presets, wallpaper collections, Control Center presets, routine templates, launcher search providers and integration shortcuts. The manager lists installed packages by category and provides local search, details, installation, updates, activation and removal. Included examples are available offline.
+Extensions are local JSON packages for Android TV. The first manifest schema supports themes, Ambient presets, built-in widget arrangements, Space presets, wallpaper collections, Control Center presets, routine templates, launcher search providers, integration shortcuts and native icon and banner packs. The manager lists installed packages by category and provides local search, details, installation, updates, activation and removal. Included examples are available offline.
 
 ## Try a sample
 
@@ -16,7 +16,7 @@ Open Settings → System → Horizon extensions. Browse included examples or cho
 | version | Increasing integer 1–1,000,000 |
 | name / nameHe | English and Hebrew labels, up to 48 UTF-16 code units each |
 | description / descriptionHe | English and Hebrew descriptions, up to 220 UTF-16 code units each |
-| type | theme, ambient, widgets, space, wallpapers, controls, routine, search or integrations |
+| type | theme, ambient, widgets, space, wallpapers, controls, routine, search, integrations or artwork |
 | capability | One matching built-in capability from the next table |
 | payload | Object restricted to the supported adapter fields |
 
@@ -25,6 +25,7 @@ Package limit is 16 KiB of UTF-8 JSON. A profile can hold 16 packages. Local fil
 | Type | Capability | Payload |
 |---|---|---|
 | theme | appearance.apply | At least one supported theme field |
+| artwork | artwork.apply | Tile format, native motif, mark, gradient colors and optional symbol overrides. Requires build 51. |
 | ambient | ambient.apply | style from landscape, black, glass, playing, weather, calendar, analog or photos |
 | widgets | widgets.layout | modules array and cells object mapping each widget to its grid position |
 | space | space.create | preset with one supported template ID |
@@ -92,7 +93,7 @@ A wallpaper collection contains one or more distinct built-in wallpaper IDs from
 
 A Control Center preset replaces the current Space’s tile arrangement on Apply. The tiles array is in display order. Allowed IDs are wifi, bluetooth, display, audio, network, installed and ambient. The optional wide array can contain any subset of the listed tiles. Unsupported tiles on the current TV are skipped. Packages cannot invoke the tiles or include system-wide Settings, dream, or power actions.
 
-The format cannot declare code, URLs, external assets, credentials or Android permissions. The client handles declared capabilities only after confirmation. Compatibility, version, type, size, placement and allowed values are checked on ingest and storage load. Coverage includes tests/ExtensionFixtures.java. Remote catalogs, screenshots, arbitrary custom widgets, formal publisher identity and additional adapter types remain outside schema 1.
+The format cannot declare code, URLs, external assets, credentials or Android permissions. The client handles declared capabilities only after confirmation. Compatibility, version, type, size, placement and allowed values are checked on ingest and storage load. Coverage includes tests/ExtensionFixtures.java. Remote catalogs, arbitrary custom widgets, formal publisher identity and additional adapter types remain outside schema 1.
 
 ## Offline developer toolkit
 
@@ -127,3 +128,18 @@ A catalog is one UTF-8 JSON document with exactly two fields, integer `catalog` 
 Select **Import or update from file** on the TV. Search by either localized name, package ID, category or description. Filter by category to narrow the list. Each package requires its own review and installation. The catalog is a file, has no network dependency and installs nothing by itself.
 
 Under **Manage → Extension settings**, pin a package, assign a local display name or block its actions in this Space. Pinning and display names follow the profile. A Space block suppresses its search aliases and future actions. A block does not undo an appearance, layout or template already applied. Removing the package removes its local manager preferences. **Check for updates** compares included examples and accepts a manually selected package or catalog. An update requires review and keeps the activation state of the existing package.
+
+## Visual packages from build 51
+
+See `examples/afterglow.horizon.json` for an icon and banner design. Choose `icons`, `banners` or `both` for `format`. The motif can be `halo`, `ribbons` or `steps`. The mark can be `original` or `letter`. The `left`, `right` and `ink` fields are opaque #RRGGBB colors. Supply up to 32 optional per-app symbols in `overrides`, mapping an Android package ID to `original`, `letter`, `play`, `star`, `screen` or `music`. Names and installed artwork remain local to the TV. Pack designs cannot execute instructions or replace an app's original resources.
+
+A theme with minimum build 51 may also include `accentMode` (base, wall, album or custom), `focusWidth` (normal, fine or bold) and `accentHex`, `canvasHex`, `surfaceHex`, `textHex` and `focusHex` colors. An empty color means automatic. Custom accent mode requires an accent color.
+
+Add an optional author screenshot with the SDK. Use a PNG or JPEG you may share. Review it for personal data first. The tool writes a new manifest, raises its minimum build to at least 51 and checks the final size. It will not overwrite an existing file.
+
+~~~powershell
+./sdk/Horizon.ps1 -Arguments @('screenshot','examples/afterglow.horizon.json','preview.png','afterglow-preview.json')
+./sdk/Horizon.ps1 -Arguments @('check','afterglow-preview.json')
+~~~
+
+The screenshot object contains `width` and `rgb565`. Width is 80, 96, 128, 160, 192, 256 or 320. Height is width × 9/16. Pixels use row-major big-endian RGB565. The byte stream uses zlib compression and Base64 with standard padding, up to 13,700 characters. The package limit remains 16 KiB. The SDK scales the picture to fit and omits source metadata. The TV verifies exact dimensions, decompressed length and end of stream. The image is labelled as an author's screenshot. It grants no capabilities.

@@ -99,3 +99,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 50 · d1ce87f
 
 2,385 Java checks including 305 extension and 43 document checks, 29 Node tests, integration and offline SDK checks passed. Production and lab signatures verified. Isolated Hebrew TV dialogs installed Twilight disabled, enabled it, applied its version 2 update, rolled it back, disabled it and removed it. English repair dialog retained a valid enabled row and archived the exact damaged list. Both trials kept the original lab layout and settings. Android file selection, long-list margins and physical-phone tests remain to verify. Production remains on 48.
+
+## Build 51 · 3704bad
+
+2,431 Java checks including 310 extension and 41 visual pack assertions, 29 Node tests, integration fixtures and offline SDK commands passed. SDK emitted a validated 13,029-byte example with a preview. Original signatures verified. Hebrew TV lab displayed the artwork review and installed the disabled sample, showed all 11 catalog entries and passed the Twilight lifecycle again. English Home preview rendered app banners without changing stored settings or the layout. Production upgraded from 48 to 51. Pulled bytes matched the signed APK, and first-install time, default Home, Projectivy and the visible owner layout were preserved. Author screenshot display with a picked document remains unverified.

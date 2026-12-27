@@ -1,6 +1,6 @@
 # Horizon continuation
 
-Build 48 (4c4fe66) is installed in place. The isolated TV trials covered both gallery languages and using an imported photo on Home. Build 49 added colors and theme schedules and passed three TV lab scenarios. Build 50 added a local SDK catalog, settings, validation and registry repair. The Hebrew Manager trial and English repair trial passed in isolated storage. Next up are visual pack support, Ambient configuration, remaining automation coverage, recovery of multimedia, external dependency checks and independent release audit. Always check the latest verification in TEST-MATRIX.md for later upgrades.
+Build 51 (3704bad) is installed in place. TV lab verified extension repair, lifecycle, a native artwork pack preview and Hebrew catalog margins. Next up are Ambient, photo recovery integration, local recommendations and automation work, connected features and independent release review. Always check TEST-MATRIX.md for the latest upgrade.
 
 Use only main. Compare git status, git log, the upstream head, Android version, Home resolution and signing certificate. Read the latest build entry in CHANGELOG.md, TEST-MATRIX.md and HORIZON-4.0-MASTER-TRACKER.md first. A build number records a milestone and carries no final release approval.
 

@@ -105,3 +105,9 @@ Choose a saved theme to duplicate, rename or export it. The Android file option 
 Open **System → Horizon extensions**. Choose an included example or a local JSON package or catalog. Check its requested action, version and compatibility. Installation adds a disabled package. Enable it, then choose Apply when you want to use it. A catalog lets you search and filter multiple packages without installing the full set. **Manage** offers local naming, pinning, Space-specific blocking and removal. A previous version is available after a successful update. Repair previews show which entries can be kept and whether a previous list must be restored.
 
 פתחו **מערכת ← הרחבות Horizon**. בחרו דוגמה כלולה או קובץ JSON מתאים. עיינו בהרשאה ובגרסה לפני התקנה. הפעילו את ההרחבה ובחרו בהחלה כדי להשתמש בה. בקטלוג ניתן לסנן לפי קטגוריה ולחפש. בתפריט הניהול ניתן להצמיד הרחבה לראש הרשימה, לשנות את השם המקומי ולחסום פעולות במרחב הנוכחי.
+
+## Icon and banner packs
+
+In the offline extension catalog choose **Afterglow**. Review its icon and banner examples, install and enable the pack, then select Apply. This changes the current Space. Existing custom banners stay in place. To change packs or return to the original look, open **Appearance → App icons and banners**. Removing an extension leaves an already applied design available. Use the restore option to turn it off.
+
+בקטלוג ההרחבות בחרו **אור אחרון**. לאחר ההתקנה הפעילו את החבילה ובחרו בהחלה. כרזות אישיות יישמרו. לחזרה למראה הקודם פתחו את הגדרות המראה ובחרו **סמלי יישומים וכרזות**.
