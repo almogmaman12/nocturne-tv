@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 18 · build 50 · d1ce87f
+
+Added explicit per-entry extension repair with bounded preservation, shared Android and SDK UTF-8 validation, searchable offline catalogs, local extension settings, included update checks and fresh validation of deferred actions. APK SHA-256 DF0DDE5AACE0730E11F2E318D93913D88312866DD6583F148417FE5859115603.
+
 ## Horizon developer preview 17 · build 49 · 2171d1c
 
 Added live color, glass and focus editing on Home, wallpaper and active-album accents, portable palette choices, phone controls, theme document export and daily theme overlays. Archive and Space exports now omit the private gallery selection. APK SHA-256 CFAF9F29C7E7B5C04386047A45917D565ED41E52C05CDC6690BE9877705ED3CF.

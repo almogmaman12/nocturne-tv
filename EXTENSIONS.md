@@ -11,7 +11,7 @@ Open Settings → System → Horizon extensions. Browse included examples or cho
 | Field | Accepted value |
 |---|---|
 | schema | Integer 1 |
-| minLauncherBuild | Integer 1–41. Space, wallpaper and Control Center packages require 33. Photo slideshows require 38. Routine templates require 39. Search providers, integration shortcuts and routine conditions require 41. |
+| minLauncherBuild | Integer 1 through the SDK’s ADAPTER_BUILD value. Space, wallpaper and Control Center packages require 33. Photo slideshows require 38. Routine templates require 39. Search providers, integration shortcuts and routine conditions require 41. |
 | id | Stable lowercase dotted identifier with two to six components, each beginning with a letter |
 | version | Increasing integer 1–1,000,000 |
 | name / nameHe | English and Hebrew labels, up to 48 UTF-16 code units each |
@@ -105,12 +105,25 @@ Run from a source checkout in PowerShell with Android SDK platform 34, Android S
 ./sdk/Horizon.ps1 -Arguments @('upgrade','night.horizon.json','night-v2.horizon.json')
 ~~~
 
-Choose a template for your adapter. The new command creates version 1 and refuses to overwrite a file. Replace both localized names and descriptions and edit the payload before import. The batch checker rejects repeated IDs. For an update, save a second file with a higher integer version. The upgrade command checks both files and compares their types, IDs and versions. The host reuses ExtensionRegistry with host org.json. Check on Android too, since JSON parsers and available tiles can differ. Use a disposable profile for installation, enable, apply, update, disable and removal. Run tests/Test-HorizonSdk.ps1 for positive and negative tests.
+Choose a template for your adapter. The new command creates version 1 and refuses to overwrite a file. Replace both localized names and descriptions and edit the payload before import. The batch checker rejects repeated IDs. For an update, save a second file with a higher integer version. The upgrade command checks both files and compares their types, IDs and versions. The SDK and TV use the same bounded UTF-8 reader, strict JSON grammar and adapter validator. Check on Android too, as tile availability and dialog layouts depend on the device. Use a disposable profile for installation, enable, apply, update, disable and removal. Run tests/Test-HorizonSdk.ps1 for positive and negative tests.
 
 ## Updates, rollback and diagnostics
 
-On build 35, install Twilight from the included examples. Open Twilight from the installed list, choose Manage and review its included version 2 update. The portable equivalent lives in examples/updates/twilight-v2.horizon.json. Enabling the package controls whether Apply is available. Installation, updates and rollback never apply settings.
+Install Twilight from the included examples. Open Twilight from the installed list, choose Manage and review its included version 2 update. The portable equivalent lives in examples/updates/twilight-v2.horizon.json. Enabling the package controls whether Apply is available. Installation, updates and rollback never apply settings.
 
 After an update, Manage offers one previous version of that package. Rolling back restores its earlier payload and keeps its current enabled or disabled state. To change Home, review and Apply the restored package. Removing a package also removes its rollback option.
 
-Extension diagnostics shows package usage, enabled packages, included updates, rollback availability and the size of the last readable recovery list. A registry that fails validation opens this screen with a review action when a valid recovery list exists. Restoration preserves a bounded copy of unreadable text and refuses to overwrite a different copy already held. Diagnostics and recovery are scoped to the active profile.
+Diagnostics shows enabled counts, updates and rollback coverage. If the list is damaged, open **Review repair**. Check the retained package count, omitted entries and damaged rollback versions before approving. The repair keeps readable packages in their current state. When no valid current entries survive and a previous list is available, its entries return disabled. The original is preserved privately before any replacement. At most four distinct originals are retained. If no slot is free or a value exceeds the archive limit, Nocturne leaves it untouched. A changed list must be reviewed again.
+
+## Local catalogs
+
+A catalog is one UTF-8 JSON document with exactly two fields, integer `catalog` set to 1 and an array named `packages`. Include one to sixteen distinct manifests within a combined 16 KiB. The SDK refuses duplicate IDs, malformed UTF-8, duplicate JSON keys and overwrite of an existing output. In PowerShell run the following commands from the project root.
+
+~~~powershell
+./sdk/Horizon.ps1 -Arguments (@('catalog','catalog.json') + (Get-ChildItem examples -Filter '*.horizon.json').FullName)
+./sdk/Horizon.ps1 -Arguments @('check-catalog','catalog.json')
+~~~
+
+Select **Import or update from file** on the TV. Search by either localized name, package ID, category or description. Filter by category to narrow the list. Each package requires its own review and installation. The catalog is a file, has no network dependency and installs nothing by itself.
+
+Under **Manage → Extension settings**, pin a package, assign a local display name or block its actions in this Space. Pinning and display names follow the profile. A Space block suppresses its search aliases and future actions. A block does not undo an appearance, layout or template already applied. Removing the package removes its local manager preferences. **Check for updates** compares included examples and accepts a manually selected package or catalog. An update requires review and keeps the activation state of the existing package.

@@ -99,3 +99,9 @@ Choose **Save current appearance** first, then **Daily theme schedule** to assig
 Choose a saved theme to duplicate, rename or export it. The Android file option is available on TVs with a document picker. Exports include color values and supported appearance options. They omit private photo files, album IDs and media data. The phone editor includes the same color and focus choices. Use the TV preview for artwork-derived colors.
 
 בסטודיו ערכות העיצוב בחרו **צבעים ומיקוד**. אפשר לבחור דוגמית, להזין קוד צבע, להתאים את עובי מסגרת המיקוד ולבחור צבע לפי הטפט או לפי עטיפת האלבום המתנגן. **החלה** שומרת את ההגדרות ולחיצה על חזרה מבטלת את הטיוטה. לאחר שמירת המראה בחרו **תזמון ערכה יומית** והגדירו שעות התחלה וסיום. בתום הזמן יוצג שוב המראה הרגיל.
+
+## Managing extensions
+
+Open **System → Horizon extensions**. Choose an included example or a local JSON package or catalog. Check its requested action, version and compatibility. Installation adds a disabled package. Enable it, then choose Apply when you want to use it. A catalog lets you search and filter multiple packages without installing the full set. **Manage** offers local naming, pinning, Space-specific blocking and removal. A previous version is available after a successful update. Repair previews show which entries can be kept and whether a previous list must be restored.
+
+פתחו **מערכת ← הרחבות Horizon**. בחרו דוגמה כלולה או קובץ JSON מתאים. עיינו בהרשאה ובגרסה לפני התקנה. הפעילו את ההרחבה ובחרו בהחלה כדי להשתמש בה. בקטלוג ניתן לסנן לפי קטגוריה ולחפש. בתפריט הניהול ניתן להצמיד הרחבה לראש הרשימה, לשנות את השם המקומי ולחסום פעולות במרחב הנוכחי.

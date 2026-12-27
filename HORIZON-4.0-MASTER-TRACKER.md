@@ -789,15 +789,15 @@ H21-011 | Extension installation. | Device verified
 H21-012 | Enable and disable. | Device verified
 H21-013 | Uninstallation. | Device verified
 H21-014 | Local extension management. | Host tested
-H21-015 | Extension settings. | Not started
-H21-016 | Extension error isolation. | Not started
-H21-017 | Extension recovery. | Host tested
+H21-015 | Extension settings. | Host tested
+H21-016 | Extension error isolation. | Device verified
+H21-017 | Extension recovery. | Device verified
 H21-018 | Developer diagnostics. | Host tested
 H21-019 | Extension documentation. | Host tested
 H21-020 | Example extensions. | Host tested
 H21-021 | Local package import. | Host tested
-H21-022 | Optional catalog support. | Not started
-H21-023 | Manual update checking. | Implemented
+H21-022 | Optional catalog support. | Host tested
+H21-023 | Manual update checking. | Host tested
 H21-024 | Supported extension types should include: | Not started
 H21-025 | Widgets. | Host tested
 H21-026 | Themes. | Host tested
@@ -814,11 +814,11 @@ H21-036 | Do not introduce arbitrary downloaded executable code, unrestricted fi
 H21-037 | Prefer declarative schemas and narrowly scoped, built-in capability adapters. | Host tested
 H21-038 | If advanced executable extensions are considered, perform a separate security and Android compatibility assessment before implementing them. | Not started
 H21-039 | Create a polished Extension Manager with: | In development
-H21-040 | Installed extensions. | Implemented
-H21-041 | Browse. | Implemented
+H21-040 | Installed extensions. | Device verified
+H21-041 | Browse. | Device verified
 H21-042 | Categories. | Implemented
 H21-043 | Search. | Implemented
-H21-044 | Extension details. | Implemented
+H21-044 | Extension details. | Device verified
 H21-045 | Screenshots. | Not started
 H21-046 | Compatibility indicators. | Implemented
 H21-047 | Permissions. | Implemented
@@ -1309,3 +1309,11 @@ H13-007–013/016/023. H21-017 corrected after independent review. TV extension 
 Added live color, glass and focus editing on Home, wallpaper and active-album accents, portable palette choices, phone controls, theme document export and daily theme overlays. Archive and Space exports now omit the private gallery selection.
 
 2,291 Java assertions including 197 palette and 74 theme cases, 29 Node tests, integration and offline SDK tests passed. Both signed APKs verified. TV lab passed the English editor, Hebrew swatch selection and cancel, plus Hebrew Home with wallpaper-derived color, glass tint, foreground and focus contrast checks. Persistent settings and layout were unchanged. Production remains on 48 pending a grouped update. Live playback, clock crossing, physical phone and document picker round trips remain open.
+
+## Build 50 · d1ce87f
+
+H21-007/011–023/040–044/046/049–051. Catalog files are offline and require individual approval. Category filtering, pinning and nicknames have host or implementation evidence only.
+
+Added explicit per-entry extension repair with bounded preservation, shared Android and SDK UTF-8 validation, searchable offline catalogs, local extension settings, included update checks and fresh validation of deferred actions.
+
+2,385 Java checks including 305 extension and 43 document checks, 29 Node tests, integration and offline SDK checks passed. Production and lab signatures verified. Isolated Hebrew TV dialogs installed Twilight disabled, enabled it, applied its version 2 update, rolled it back, disabled it and removed it. English repair dialog retained a valid enabled row and archived the exact damaged list. Both trials kept the original lab layout and settings. Android file selection, long-list margins and physical-phone tests remain to verify. Production remains on 48.
