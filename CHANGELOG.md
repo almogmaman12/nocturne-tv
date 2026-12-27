@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 21 · build 53 · d8977ff
+
+Recovery Center can now save, inspect and restore a Space gallery. Three private slots are shared within a profile. The optional portable ZIP has strict metadata, file, image and size checks. Restore targets empty galleries. Unfinished transfers are cleaned up on cold start and a recovery record covers interrupted publication. APK SHA-256 80B1EBF8926A930861ACC4A4A55A7C8C45B1A58D00358239F23D646A3DCB28C3.
+
 ## Horizon developer preview 20 · build 52 · 3ca3eb9
 
 Ambient Studio adds a time window, a personal dashboard with one, two or four configurable cards, a rotating landscape gallery and a privacy-aware music scene. Reduced motion and resource pressure disable slideshow fades. The extension validator requires build 52 for new styles. APK SHA-256 C667B7D9F6F4FE502F2A7947A9CF2875ABFE575350E73DA01E7CA82115D81164.

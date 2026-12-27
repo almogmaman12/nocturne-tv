@@ -755,7 +755,7 @@ H20-010 | Profile backup. | Host tested
 H20-011 | Optional artwork and wallpaper backup. | Device verified
 H20-012 | Automatic local backups. | Host tested
 H20-013 | Backup history. | Host tested
-H20-014 | Restore previews. | Implemented
+H20-014 | Restore previews. | Device verified
 H20-015 | Selective restore. | Device verified
 H20-016 | Schema migration. | Host tested
 H20-017 | Integrity validation. | Host tested
@@ -1333,3 +1333,11 @@ H14-001, H14-007, H14-009, H14-011, H14-013, H14-015–019. Power behavior is ex
 Ambient Studio adds a time window, a personal dashboard with one, two or four configurable cards, a rotating landscape gallery and a privacy-aware music scene. Reduced motion and resource pressure disable slideshow fades. The extension validator requires build 52 for new styles.
 
 The staged tree passed 2,594 JVM assertions including 163 Ambient checks, integration, offline SDK, 29 Node tests and both signed builds. On TV, the test package passed Hebrew four-card grid, English column, Hebrew hidden playback, English Studio and Hebrew gallery tests. Gallery artwork changed after the 15-second interval. The remote exited each scene and saved layout and settings matched their original values. Reviewed five screenshots. The overnight transition, live playback art, memory pressure and long-duration shifting remain unobserved on hardware. Production remained on build 51.
+
+## Build 53 · d8977ff
+
+H12 gallery and H20-011, H20-014, H20-015, H20-017, H20-018, H20-021, H20-025 and H20-026. Gallery copies are optional and separate from portable profile settings.
+
+Recovery Center can now save, inspect and restore a Space gallery. Three private slots are shared within a profile. The optional portable ZIP has strict metadata, file, image and size checks. Restore targets empty galleries. Unfinished transfers are cleaned up on cold start and a recovery record covers interrupted publication.
+
+The staged tree passed 2,698 JVM assertions including 104 archive checks, integration, offline SDK, 29 Node tests and both signed builds. English and Hebrew TV trials saved a gallery, canceled review, confirmed restore into a separate empty Space, decoded the JPEG, compared album and favorites, checked that existing data blocks another restore and verified preview cleanup. A reviewer identified a partial-copy failure window. The revised flow publishes the checked images in one directory and tests simulated interruption, failed index publication, retry and later edits. Repeated both TV trials after that change. No process interruption was performed on the TV. External document provider behavior and extreme storage pressure remain unverified. Production stayed on build 51.

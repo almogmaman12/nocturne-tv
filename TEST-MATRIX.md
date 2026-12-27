@@ -107,3 +107,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 52 · 3ca3eb9
 
 The staged tree passed 2,594 JVM assertions including 163 Ambient checks, integration, offline SDK, 29 Node tests and both signed builds. On TV, the test package passed Hebrew four-card grid, English column, Hebrew hidden playback, English Studio and Hebrew gallery tests. Gallery artwork changed after the 15-second interval. The remote exited each scene and saved layout and settings matched their original values. Reviewed five screenshots. The overnight transition, live playback art, memory pressure and long-duration shifting remain unobserved on hardware. Production remained on build 51.
+
+## Build 53 · d8977ff
+
+The staged tree passed 2,698 JVM assertions including 104 archive checks, integration, offline SDK, 29 Node tests and both signed builds. English and Hebrew TV trials saved a gallery, canceled review, confirmed restore into a separate empty Space, decoded the JPEG, compared album and favorites, checked that existing data blocks another restore and verified preview cleanup. A reviewer identified a partial-copy failure window. The revised flow publishes the checked images in one directory and tests simulated interruption, failed index publication, retry and later edits. Repeated both TV trials after that change. No process interruption was performed on the TV. External document provider behavior and extreme storage pressure remain unverified. Production stayed on build 51.

@@ -27,3 +27,14 @@ An import validates the document before publishing a new profile. It refuses dup
 - An interrupted artwork write may leave a recovery sidecar. Keep both files until a readable version is identified.
 - A full quarantine or damaged index can leave a component read-only. Preserve the original and export any readable configuration. New profiles skip unpublished occupied slots. A profile with URL-like names may require renaming before export.
 - If a document picker is missing, use TV-local copies. Restore to a new name and inspect the recovered Home before making other changes.
+
+## Gallery files
+
+Gallery backups are separate from profile configuration and wallpaper or banner copies. Each backup contains one Space’s private JPEGs, their names, album membership, archive state, favorites and built-in wallpaper favorites. It excludes video, live phone access, accounts and the Android gallery outside Nocturne. The ZIP and local slots are unencrypted. Only share files with trusted recipients.
+
+1. Save from a populated gallery. The three local slots belong to the current profile and are shared among its Spaces. Replacing one requires confirmation. The app verifies the new ZIP before replacing an older slot.
+2. For a portable copy, use **Export gallery ZIP** with a private document provider. Keep the file as exported. Nocturne checks the manifest, exact entry list, sizes, integrity and Android JPEG decoding. Repacking, compressing or editing the ZIP can make it unreadable.
+3. Switch to an empty gallery in the destination Space. Open the saved slot or **Review a ZIP file**, check the photo, album and archived counts, then choose **Restore**. Opening or canceling the review leaves the gallery unchanged. A nonempty destination can review the backup. Use a separate empty Space to restore it.
+4. Verify photos and favorites before replacing any older backup. If an export was interrupted, retry with a fresh document and check the result through Review.
+
+Allow room for the ZIP and a temporary decoded collection. A gallery supports up to 32 images, 8 MiB each, and 12 albums. Abandoned temporary reviews are removed on the next cold start. A recovery record inside a published image directory allows the index write to finish after interruption. Unexpected existing data and unidentified files are preserved. Never clear launcher data to get around an unavailable restore.

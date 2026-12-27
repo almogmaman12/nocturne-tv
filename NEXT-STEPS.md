@@ -1,6 +1,6 @@
 # Horizon continuation
 
-Build 51 (3704bad) is installed in place. TV lab verified extension repair, lifecycle, a native artwork pack preview and Hebrew catalog margins. Build 52 (3ca3eb9) passed five Ambient scenarios in the isolated TV lab. Next up are photo recovery integration, local recommendations and automation work, connected features and independent release review. Always check TEST-MATRIX.md for the latest upgrade.
+Build 53 (d8977ff) passed both gallery trials on the TV. Production is on build 51. Continue with Space export and duplication, folder ownership, Companion, automation, recovery and the release audit. See TEST-MATRIX.md for exact evidence and limitations.
 
 Use only main. Compare git status, git log, the upstream head, Android version, Home resolution and signing certificate. Read the latest build entry in CHANGELOG.md, TEST-MATRIX.md and HORIZON-4.0-MASTER-TRACKER.md first. A build number records a milestone and carries no final release approval.
 

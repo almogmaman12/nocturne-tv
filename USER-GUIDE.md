@@ -122,3 +122,9 @@ Open **Ambient Studio** in the command palette. **Preview now** opens the style 
 - **Music and light** uses available playback artwork and respects playback privacy. Calendar and server cards use their existing access and setup. Choose cards appropriate for anyone who might see the TV.
 
 The clock and information group shift slightly each minute. Ambient leaves the television’s sleep and power settings alone.
+
+## Back up your photo gallery
+
+Open **Recovery Center → Gallery backups**. Select **Save on this TV** to choose one of three slots shared by your profile’s Spaces. Check the date before replacing a slot. **Export gallery ZIP** creates an unencrypted file through the Android file picker. Store it privately. Photos, album names, archived items, and favorites are included.
+
+To restore, open the destination Space and choose a saved backup or **Review a ZIP file**. Check the counts before confirming. Restoring requires an empty gallery, including its wallpaper favorites. Use an empty Space in the same profile to keep the current collection. See [Backup and recovery](BACKUP-RECOVERY.md) for details.
