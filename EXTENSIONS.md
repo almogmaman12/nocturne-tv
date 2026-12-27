@@ -26,7 +26,7 @@ Package limit is 16 KiB of UTF-8 JSON. A profile can hold 16 packages. Local fil
 |---|---|---|
 | theme | appearance.apply | At least one supported theme field |
 | artwork | artwork.apply | Tile format, native motif, mark, gradient colors and optional symbol overrides. Requires build 51. |
-| ambient | ambient.apply | style from landscape, black, glass, playing, weather, calendar, analog or photos |
+| ambient | ambient.apply | style from landscape, black, glass, playing, weather, calendar, analog or photos. Build 52 also supports gallery, dashboard and music with a declared minimum of 52 or higher |
 | widgets | widgets.layout | modules array and cells object mapping each widget to its grid position |
 | space | space.create | preset with one supported template ID |
 | wallpapers | wallpaper.choose | wallpapers array of built-in IDs and optional light setting |

@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 20 · build 52 · 3ca3eb9
+
+Ambient Studio adds a time window, a personal dashboard with one, two or four configurable cards, a rotating landscape gallery and a privacy-aware music scene. Reduced motion and resource pressure disable slideshow fades. The extension validator requires build 52 for new styles. APK SHA-256 C667B7D9F6F4FE502F2A7947A9CF2875ABFE575350E73DA01E7CA82115D81164.
+
 ## Horizon developer preview 19 · build 51 · 3704bad
 
 Added native icon and banner design packages, an eleventh bundled sample, theme colors, an optional bounded screenshot format and SDK screenshot conversion. Limited long dialog heights to keep the list inside the TV picture. APK SHA-256 42D6E17CB3E84455AF0B00203DE824D7549B868F35150AF5E7373E2A060EEFB1.

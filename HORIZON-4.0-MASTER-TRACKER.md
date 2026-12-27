@@ -511,25 +511,25 @@ H13-028 | Sound Studio should include optional navigation sounds, confirmation s
 
 ID | Requirement | Implementation
 ---|---|---
-H14-001 | Build a complete personalized Ambient system. | In development
+H14-001 | Build a complete personalized Ambient system. | Implemented
 H14-002 | Include: | Not started
 H14-003 | Minimal clock. | Implemented
 H14-004 | Analog clock. | Implemented
 H14-005 | Weather dashboard. | Implemented
 H14-006 | Music artwork. | Implemented
-H14-007 | Music visual experience. | In development
+H14-007 | Music visual experience. | Implemented
 H14-008 | Photo slideshow. | Device verified
-H14-009 | Wallpaper gallery. | Not started
+H14-009 | Wallpaper gallery. | Device verified
 H14-010 | Calendar dashboard. | Implemented
-H14-011 | Personal information dashboard. | In development
+H14-011 | Personal information dashboard. | Device verified
 H14-012 | Night appearance. | Implemented
-H14-013 | Custom Ambient layouts. | In development
+H14-013 | Custom Ambient layouts. | Device verified
 H14-014 | Per-Space Ambient settings. | Implemented
-H14-015 | Scheduled appearance. | In development
-H14-016 | Configurable transitions. | In development
-H14-017 | Configurable information density. | Not started
+H14-015 | Scheduled appearance. | Host tested
+H14-016 | Configurable transitions. | Implemented
+H14-017 | Configurable information density. | Host tested
 H14-018 | Burn-in mitigation. | Implemented
-H14-019 | Low-resource rendering. | In development
+H14-019 | Low-resource rendering. | Implemented
 H14-020 | Ambient mode must not turn off the television or change system power behavior. | Implemented
 
 ## 15. Nocturne 3.4 — Connected
@@ -1325,3 +1325,11 @@ H21-028/039/045/052. Independent connected-feature audit marks address migration
 Added native icon and banner design packages, an eleventh bundled sample, theme colors, an optional bounded screenshot format and SDK screenshot conversion. Limited long dialog heights to keep the list inside the TV picture.
 
 2,431 Java checks including 310 extension and 41 visual pack assertions, 29 Node tests, integration fixtures and offline SDK commands passed. SDK emitted a validated 13,029-byte example with a preview. Original signatures verified. Hebrew TV lab displayed the artwork review and installed the disabled sample, showed all 11 catalog entries and passed the Twilight lifecycle again. English Home preview rendered app banners without changing stored settings or the layout. Production upgraded from 48 to 51. Pulled bytes matched the signed APK, and first-install time, default Home, Projectivy and the visible owner layout were preserved. Author screenshot display with a picked document remains unverified.
+
+## Build 52 · 3ca3eb9
+
+H14-001, H14-007, H14-009, H14-011, H14-013, H14-015–019. Power behavior is excluded from testing.
+
+Ambient Studio adds a time window, a personal dashboard with one, two or four configurable cards, a rotating landscape gallery and a privacy-aware music scene. Reduced motion and resource pressure disable slideshow fades. The extension validator requires build 52 for new styles.
+
+The staged tree passed 2,594 JVM assertions including 163 Ambient checks, integration, offline SDK, 29 Node tests and both signed builds. On TV, the test package passed Hebrew four-card grid, English column, Hebrew hidden playback, English Studio and Hebrew gallery tests. Gallery artwork changed after the 15-second interval. The remote exited each scene and saved layout and settings matched their original values. Reviewed five screenshots. The overnight transition, live playback art, memory pressure and long-duration shifting remain unobserved on hardware. Production remained on build 51.

@@ -103,3 +103,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 51 · 3704bad
 
 2,431 Java checks including 310 extension and 41 visual pack assertions, 29 Node tests, integration fixtures and offline SDK commands passed. SDK emitted a validated 13,029-byte example with a preview. Original signatures verified. Hebrew TV lab displayed the artwork review and installed the disabled sample, showed all 11 catalog entries and passed the Twilight lifecycle again. English Home preview rendered app banners without changing stored settings or the layout. Production upgraded from 48 to 51. Pulled bytes matched the signed APK, and first-install time, default Home, Projectivy and the visible owner layout were preserved. Author screenshot display with a picked document remains unverified.
+
+## Build 52 · 3ca3eb9
+
+The staged tree passed 2,594 JVM assertions including 163 Ambient checks, integration, offline SDK, 29 Node tests and both signed builds. On TV, the test package passed Hebrew four-card grid, English column, Hebrew hidden playback, English Studio and Hebrew gallery tests. Gallery artwork changed after the 15-second interval. The remote exited each scene and saved layout and settings matched their original values. Reviewed five screenshots. The overnight transition, live playback art, memory pressure and long-duration shifting remain unobserved on hardware. Production remained on build 51.

@@ -111,3 +111,14 @@ Open **System → Horizon extensions**. Choose an included example or a local JS
 In the offline extension catalog choose **Afterglow**. Review its icon and banner examples, install and enable the pack, then select Apply. This changes the current Space. Existing custom banners stay in place. To change packs or return to the original look, open **Appearance → App icons and banners**. Removing an extension leaves an already applied design available. Use the restore option to turn it off.
 
 בקטלוג ההרחבות בחרו **אור אחרון**. לאחר ההתקנה הפעילו את החבילה ובחרו בהחלה. כרזות אישיות יישמרו. לחזרה למראה הקודם פתחו את הגדרות המראה ובחרו **סמלי יישומים וכרזות**.
+
+## Ambient Studio
+
+Open **Ambient Studio** in the command palette. **Preview now** opens the style for the current time. Press a direction or OK to return. Each Space keeps its own choices.
+
+- Under **Personal dashboard**, choose one, two or four cards. Pick a grid, row or column and a screen position. Selecting a card that already has a position swaps the two. Hidden positions keep their selections.
+- Choose a black background, Home wallpaper, built-in gallery or local slideshow. **Slideshow transitions** controls the fade. Reduced motion and low-resource mode switch to instant changes.
+- Use **Schedule** to set the style between two times, including across midnight. Outside those hours the default style returns. The schedule only affects the launcher while it is open.
+- **Music and light** uses available playback artwork and respects playback privacy. Calendar and server cards use their existing access and setup. Choose cards appropriate for anyone who might see the TV.
+
+The clock and information group shift slightly each minute. Ambient leaves the television’s sleep and power settings alone.
