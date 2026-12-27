@@ -482,23 +482,23 @@ H13-003 | Theme editing. | Implemented
 H13-004 | Theme duplication. | Implemented
 H13-005 | Theme previews. | Implemented
 H13-006 | Theme gallery. | Implemented
-H13-007 | Theme import and export. | In development
-H13-008 | Custom accent colors. | In development
-H13-009 | Dynamic wallpaper-derived colors. | In development
-H13-010 | Album-art-derived colors. | In development
-H13-011 | Background colors. | In development
-H13-012 | Surface colors. | In development
-H13-013 | Text colors. | In development
+H13-007 | Theme import and export. | Implemented
+H13-008 | Custom accent colors. | Device verified
+H13-009 | Dynamic wallpaper-derived colors. | Device verified
+H13-010 | Album-art-derived colors. | Implemented
+H13-011 | Background colors. | Implemented
+H13-012 | Surface colors. | Device verified
+H13-013 | Text colors. | Device verified
 H13-014 | Glass opacity. | Implemented
 H13-015 | Corner radius. | Implemented
-H13-016 | Focus indicators. | In development
+H13-016 | Focus indicators. | Device verified
 H13-017 | Typography. | Implemented
 H13-018 | Font size. | Implemented
 H13-019 | Widget styling. | Implemented
 H13-020 | Dock styling. | Implemented
 H13-021 | Navigation styling. | Implemented
 H13-022 | Light, dark, and adaptive appearance. | Implemented
-H13-023 | Scheduled themes. | In development
+H13-023 | Scheduled themes. | Host tested
 H13-024 | Per-Space themes. | Implemented
 H13-025 | Per-profile themes. | Implemented
 H13-026 | Add several distinctive premium presets while preserving the original Lucent themes. | Implemented
@@ -791,7 +791,7 @@ H21-013 | Uninstallation. | Device verified
 H21-014 | Local extension management. | Host tested
 H21-015 | Extension settings. | Not started
 H21-016 | Extension error isolation. | Not started
-H21-017 | Extension recovery. | Device verified
+H21-017 | Extension recovery. | Host tested
 H21-018 | Developer diagnostics. | Host tested
 H21-019 | Extension documentation. | Host tested
 H21-020 | Example extensions. | Host tested
@@ -1301,3 +1301,11 @@ H12-002–006/018–019, H14 album source. Independent H8 and H10 review identif
 Added private Space albums, favorite photos and supplied wallpapers, reversible archiving, image selection and JPEG export. Home supports 15-minute, hourly and daily collection rotation, adjustable night hours and album-based Ambient slideshows.
 
 2020 Java assertions including 209 library and 42 rotation checks, 29 Node tests, integration and offline SDK tests passed. Signed production and lab APKs verified. Isolated TV profiles created an album from two built-in test photos, saved a favorite, displayed the gallery in English and Hebrew, navigated by D-pad and previewed a photo on Hebrew Home with unchanged saved layout and settings. Installed production 46 to 48 in place, matched the certificate and installed APK hash, retained first-install time, default Home, visible layout and Projectivy. Android document picker round trips and timed transitions on a live clock remain unverified.
+
+## Build 49 · 2171d1c
+
+H13-007–013/016/023. H21-017 corrected after independent review. TV extension rollback was verified separately from the host-only registry repair checks.
+
+Added live color, glass and focus editing on Home, wallpaper and active-album accents, portable palette choices, phone controls, theme document export and daily theme overlays. Archive and Space exports now omit the private gallery selection.
+
+2,291 Java assertions including 197 palette and 74 theme cases, 29 Node tests, integration and offline SDK tests passed. Both signed APKs verified. TV lab passed the English editor, Hebrew swatch selection and cancel, plus Hebrew Home with wallpaper-derived color, glass tint, foreground and focus contrast checks. Persistent settings and layout were unchanged. Production remains on 48 pending a grouped update. Live playback, clock crossing, physical phone and document picker round trips remain open.

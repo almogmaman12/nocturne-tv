@@ -1,6 +1,6 @@
 # Horizon continuation
 
-Build 48 (4c4fe66) is installed in place. The isolated TV trials covered both gallery languages and using an imported photo on Home. Next up are Theme Studio, Ambient configuration, remaining automation and extension coverage, recovery of multimedia, external dependency checks and independent release audit. Always check the latest verification in TEST-MATRIX.md for later upgrades.
+Build 48 (4c4fe66) is installed in place. The isolated TV trials covered both gallery languages and using an imported photo on Home. Build 49 added colors and theme schedules and passed three TV lab scenarios. Next up are Ambient configuration, remaining automation and extension coverage, recovery of multimedia, external dependency checks and independent release audit. Always check the latest verification in TEST-MATRIX.md for later upgrades.
 
 Use only main. Compare git status, git log, the upstream head, Android version, Home resolution and signing certificate. Read the latest build entry in CHANGELOG.md, TEST-MATRIX.md and HORIZON-4.0-MASTER-TRACKER.md first. A build number records a milestone and carries no final release approval.
 

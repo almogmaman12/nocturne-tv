@@ -91,3 +91,7 @@ Build.ps1 -DeviceLab produces a separate test-only package without a Home filter
 ## Build 48 · 4c4fe66
 
 2020 Java assertions including 209 library and 42 rotation checks, 29 Node tests, integration and offline SDK tests passed. Signed production and lab APKs verified. Isolated TV profiles created an album from two built-in test photos, saved a favorite, displayed the gallery in English and Hebrew, navigated by D-pad and previewed a photo on Hebrew Home with unchanged saved layout and settings. Installed production 46 to 48 in place, matched the certificate and installed APK hash, retained first-install time, default Home, visible layout and Projectivy. Android document picker round trips and timed transitions on a live clock remain unverified.
+
+## Build 49 · 2171d1c
+
+2,291 Java assertions including 197 palette and 74 theme cases, 29 Node tests, integration and offline SDK tests passed. Both signed APKs verified. TV lab passed the English editor, Hebrew swatch selection and cancel, plus Hebrew Home with wallpaper-derived color, glass tint, foreground and focus contrast checks. Persistent settings and layout were unchanged. Production remains on 48 pending a grouped update. Live playback, clock crossing, physical phone and document picker round trips remain open.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 17 · build 49 · 2171d1c
+
+Added live color, glass and focus editing on Home, wallpaper and active-album accents, portable palette choices, phone controls, theme document export and daily theme overlays. Archive and Space exports now omit the private gallery selection. APK SHA-256 CFAF9F29C7E7B5C04386047A45917D565ED41E52C05CDC6690BE9877705ED3CF.
+
 ## Horizon developer preview 16 · build 48 · 4c4fe66
 
 Added private Space albums, favorite photos and supplied wallpapers, reversible archiving, image selection and JPEG export. Home supports 15-minute, hourly and daily collection rotation, adjustable night hours and album-based Ambient slideshows. APK SHA-256 BE5FEDBE6FD709FC95B7F29D45C28EBEE0122F4E3739C84489263DA1027A992A.

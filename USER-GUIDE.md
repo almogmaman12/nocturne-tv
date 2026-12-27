@@ -89,3 +89,13 @@ Choose **Rotation and slideshow** on a collection to change Home every 15 minute
 Each Space holds up to 32 photos and 12 albums. Archiving hides an item without deleting it. Archived entries still count toward both limits. Duplicating a Space copies the library. Keep originals outside the launcher for recovery.
 
 בהגדרות המראה או בתפריט הפקודות פתחו **ספריית תמונות ומועדפים**. בחרו באלבום לפני הייבוא כדי לשמור בו תמונות. בחירת תמונה מאפשרת להגדיר אותה כטפט, לסמן כמועדפת, להעביר לאלבום, לייצא עותק JPEG או להעביר לארכיון. ניתן לשחזר פריטים מתוך **אלבומים ומועדפים**. בכל מרחב עד 32 תמונות ו־12 אלבומים, כולל פריטים בארכיון. **החלפה ומצגת** מאפשרת להחליף טפט כל רבע שעה, שעה או יום, או להציג את התמונות במצב אווירה. שמרו גם את קובצי המקור.
+
+## Theme colors, focus and schedules
+
+In **Theme Studio → Colors and focus**, try a swatch or enter a six-digit color such as `#89CDEA`. Accent source can follow the current theme, a custom color, wallpaper, or a playing album. Album colors require permission to read media sessions and visible media details. With no suitable art, the regular accent returns. The background color fills a solid wallpaper or tints the shading over a photo. Glass, text and focus colors can be adjusted separately. Contrast adjustments can change the exact color rendered. Select **Apply** to save, or press Back to discard the draft.
+
+Choose **Save current appearance** first, then **Daily theme schedule** to assign a saved copy to a time window. Choose two different times. An earlier end time means the next day. This overlays the regular Home appearance during the chosen hours, without replacing the original settings. The schedule keeps its own copy even if you later rename or delete the saved theme. Reopen this menu to turn off the schedule. Wallpaper rotation and the night wallpaper take priority over a theme's wallpaper.
+
+Choose a saved theme to duplicate, rename or export it. The Android file option is available on TVs with a document picker. Exports include color values and supported appearance options. They omit private photo files, album IDs and media data. The phone editor includes the same color and focus choices. Use the TV preview for artwork-derived colors.
+
+בסטודיו ערכות העיצוב בחרו **צבעים ומיקוד**. אפשר לבחור דוגמית, להזין קוד צבע, להתאים את עובי מסגרת המיקוד ולבחור צבע לפי הטפט או לפי עטיפת האלבום המתנגן. **החלה** שומרת את ההגדרות ולחיצה על חזרה מבטלת את הטיוטה. לאחר שמירת המראה בחרו **תזמון ערכה יומית** והגדירו שעות התחלה וסיום. בתום הזמן יוצג שוב המראה הרגיל.
