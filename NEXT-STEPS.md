@@ -1,6 +1,6 @@
 # Horizon continuation
 
-Build 54 (d2fcca3) passed TV checks for folder icons, dock selection and gallery recovery. Production remains at 51. Continue with gallery crop, module and app repair, Companion, automation and the release audit. See TEST-MATRIX.md for exact evidence and limitations.
+Build 55 (eb2c278) is installed in place and its signed APK was verified against the TV. Continue with missing-app and module repair, stored layouts, Companion, automation, contrast, motion and the release audit. See TEST-MATRIX.md for exact evidence and limitations.
 
 Use only main. Compare git status, git log, the upstream head, Android version, Home resolution and signing certificate. Read the latest build entry in CHANGELOG.md, TEST-MATRIX.md and HORIZON-4.0-MASTER-TRACKER.md first. A build number records a milestone and carries no final release approval.
 

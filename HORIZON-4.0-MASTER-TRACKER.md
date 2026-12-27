@@ -441,7 +441,7 @@ H12-003 | Wallpaper collections. | Device verified
 H12-004 | Personal photo collections. | Device verified
 H12-005 | Wallpaper rotation. | Host tested
 H12-006 | Scheduled wallpapers. | Host tested
-H12-007 | Image cropping. | In development
+H12-007 | Image cropping. | Device verified
 H12-008 | Position and scaling. | Implemented
 H12-009 | Saturation. | Implemented
 H12-010 | Contrast. | Implemented
@@ -1349,3 +1349,11 @@ H9-001, H9-016, H9-026, H9-033, H9-037, H11-004, H11-014, H11-019 and H11-020. C
 Space duplication and import track unpublished writes, roll back recoverable failures and preserve occupied destinations. Portable exports resolve source favorites and the visible default app list without including usage-based suggestions. A saved folder link takes precedence over automatic ownership. Folder icons support initials, symbols and visible applications independently of cover art.
 
 2,822 JVM assertions including 297 Space, 94 folder rule and 89 profile archive checks, integration, offline SDK, 29 Node tests and signed APKs passed. Trial failures covered gallery, banner, layout, theme, UI and index writes plus slot reuse. The TV lab verified English and Hebrew badge rendering, saved icon metadata, visible app fallback, favorite selection, hidden rows and the separate gallery restore flow. Inspected both directions. A legacy export without explicit dock IDs cannot supply the old favorites. A failed index rollback conservatively retains unpublished files. Phone hardware remains unverified. Build 51 remained installed in production.
+
+## Build 55 · eb2c278
+
+H12-007, H19-022, H19-025, H24 and H25. No power or network interruption tests.
+
+Gallery photos can be cropped to TV, square or portrait with a D-pad, a movable frame and a side-by-side preview. Saving writes a new JPEG into the same album. The selected favorite and the original are preserved.
+
+The staged tree passed 9,368 JVM assertions, including 6,546 crop geometry checks, integration, offline SDK, 29 Node tests and both signed builds. TV lab checked both languages, cancel, directional aspect selection, zoom, moving, Back, reaching Save by remote, distinct ID, album retention, exact original bytes and saved dimensions. Both screenshots reviewed. Production updated in place from 51 to 55. The original install timestamp, default Nocturne Home, fallback launcher package and signing certificate were retained. Android briefly exposed the pre-existing Settings activity under Home. Resolved Home again, pulled the installed APK and verified identical SHA-256. Home retained the same Hebrew layout, wallpaper and dock. The light navigation surface still needs more text contrast.

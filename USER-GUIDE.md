@@ -134,3 +134,9 @@ To restore, open the destination Space and choose a saved backup or **Review a Z
 In **Edit folder → Folder icon**, choose a symbol, enter one or two letters or digits, or choose an app icon. The small mark sits above the cover. It follows the reading direction and disappears when its app is hidden or unavailable. Choose **None** to remove the mark and keep the cover.
 
 Saving a generated folder on any dock protects it from future automatic changes and undo. A canceled draft has no effect. A portable Space export captures up to six standard dock apps or your custom app order. It skips usage suggestions, folder links, private artwork and free-form notes. Use a profile backup for folder membership and saved layouts. A previously exported file without its original dock choices cannot reconstruct them.
+
+## Crop a gallery photo
+
+Open a photo and select **Crop and save a copy**. Choose TV, square, or portrait, then zoom in or out. Select **Move** and press the arrows to reposition the crop. OK or Back ends movement. The unobscured second image shows the exact area that will be saved.
+
+Choose **Save as new photo** to add a JPEG to the same album. The original image and its favorite status stay intact. A new copy requires an available gallery slot. Cancel or press Back outside move mode to leave without adding a photo.

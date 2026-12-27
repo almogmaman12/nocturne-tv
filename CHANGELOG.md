@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 23 · build 55 · eb2c278
+
+Gallery photos can be cropped to TV, square or portrait with a D-pad, a movable frame and a side-by-side preview. Saving writes a new JPEG into the same album. The selected favorite and the original are preserved. APK SHA-256 7FE0FEFA0CE23B6B4887E6E19812EE2CE4733DEC2BEA197C90563CAF84D7427D.
+
 ## Horizon developer preview 22 · build 54 · d2fcca3
 
 Space duplication and import track unpublished writes, roll back recoverable failures and preserve occupied destinations. Portable exports resolve source favorites and the visible default app list without including usage-based suggestions. A saved folder link takes precedence over automatic ownership. Folder icons support initials, symbols and visible applications independently of cover art. APK SHA-256 0F0B7BA2E03EB4F69A279F55956EA302C366379250E63BE9963F80D98C267C5D.
