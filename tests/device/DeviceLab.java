@@ -202,6 +202,50 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if (Arrays.asList("ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
+            try {
+                android.os.SystemClock.sleep(700);
+                java.lang.reflect.Field field=MainActivity.class.getDeclaredField("profile");
+                java.lang.reflect.Field sceneField=MainActivity.class.getDeclaredField("ambientScene");
+                java.lang.reflect.Method launch=MainActivity.class.getDeclaredMethod(
+                        "ambienttools".equals(screen)?"ambientStudio":"showAmbient");
+                field.setAccessible(true);sceneField.setAccessible(true);launch.setAccessible(true);
+                Profile profile=(Profile)field.get(activity);
+                String style="ambientgallery".equals(screen)?"gallery":"ambientmusic".equals(screen)?"music":"dashboard";
+                boolean column="ambientcolumn".equals(screen);
+                org.json.JSONObject draft=new org.json.JSONObject().put("lucentAmbientStyle",style)
+                        .put("ambientTimedStyle","off").put("ambientDensity","full").put("ambientCard1","analog")
+                        .put("ambientCard2","ram").put("ambientCard3","storage").put("ambientCard4","calendar")
+                        .put("ambientLayout",column?"column":"grid").put("ambientPosition",column?"end":"center")
+                        .put("ambientBackdrop",column?"black":"wall").put("ambientPhotosInterval","15")
+                        .put("ambientTransition","slow").put("lucentIslandPrivacy","ambientmusic".equals(screen));
+                runOnMainSync(()->{
+                    profile.preview(draft);
+                    try {launch.invoke(activity);}catch(Exception error){throw new AssertionError(error);}
+                });
+                waitForIdleSync();
+                android.os.SystemClock.sleep(4250);
+                if (!"ambienttools".equals(screen)) {
+                    AmbientScene scene=(AmbientScene)sceneField.get(activity);
+                    check(scene!=null && scene.plan.style.equals(style),"ambient scene opened");
+                    check(scene.group.getX()>=0 && scene.group.getY()>=0
+                            && scene.group.getX()+scene.group.getWidth()<=scene.canvas.getWidth()
+                            && scene.group.getY()+scene.group.getHeight()<=scene.canvas.getHeight(),"ambient bounds");
+                    if ("ambientgallery".equals(screen)) {
+                        check(scene.slides!=null && scene.slides.getDrawable()!=null,"bundled landscape rendered");
+                        android.graphics.drawable.Drawable first=scene.slides.getDrawable();
+                        android.os.SystemClock.sleep(14000);
+                        check(scene.slides.getDrawable()!=null && scene.slides.getDrawable()!=first,"real timed change");
+                    }
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                    waitForIdleSync();
+                    check(sceneField.get(activity)==null,"remote exits ambient");
+                } else sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                check(sourceSettings.equals(new Profile(c).json()),"ambient settings unchanged");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"ambient layout unchanged");
+            } finally {runOnMainSync(activity::finish);waitForIdleSync();}
+            return;
+        }
         if ("packhome".equals(screen)) {
             try {
                 android.os.SystemClock.sleep(650);
@@ -671,7 +715,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

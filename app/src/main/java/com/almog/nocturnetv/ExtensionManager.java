@@ -575,6 +575,9 @@ final class ExtensionManager {
 
     private String ambientLabel(String value) {
         switch (value) {
+            case "gallery": return t("Wallpaper gallery","גלריית טפטים");
+            case "dashboard": return t("Personal dashboard","לוח אישי");
+            case "music": return t("Music and light","מוזיקה ואור");
             case "landscape": return t("Landscape", "נוף");
             case "black": return t("Night clock", "שעון לילה");
             case "glass": return t("Glass", "זכוכית");

@@ -119,7 +119,15 @@ public final class MainActivity extends Activity {
     private final Map<String, App> focusApps = new HashMap<>();
     private final List<String> diagnostics = new ArrayList<>();
     private final Runnable clockUpdate = this::updateClock;
-    private final Runnable ambientTimer = this::showAmbient;
+    private AmbientScene ambientScene;
+    private final Runnable ambientTimer=this::onAmbientIdle;
+    private void onAmbientIdle() {
+        if (!resumed || curtain || safe() || !"home".equals(page)) return;
+        if (editingHome || editingColors || phone!=null || phonePreview!=null || !hasWindowFocus()) {
+            scheduleAmbient(); return;
+        }
+        showAmbient();
+    }
     private Profile profile;
     private ProfileShield profileShield;
     private NotificationJournal noticeHistory;
@@ -651,6 +659,7 @@ public final class MainActivity extends Activity {
                 && !"lucent:folder-filter".equals(focus)
                 ? pageScroll.getScrollY() : 0;
         page = target;
+        ambientScene=null;
         palette=null;
         profile.scheduleAppearance(useThemeSchedule(),minuteNow());
         syncAlbumPalette();
@@ -998,6 +1007,7 @@ public final class MainActivity extends Activity {
             videoMemoryPressure=true;
             if (movingWallpaper!=null) movingWallpaper.setVisibility(View.GONE);
             folderArtwork.evictAll();
+            if (ambientScene!=null && !ambientScene.plan.low && resumed) render("ambient",null);
         }
     }
 
@@ -4648,7 +4658,7 @@ public final class MainActivity extends Activity {
 
     private boolean usesHomeAgenda() {
         HomeLayouts.Layout active = currentComposition();
-        if (profile.enabled("lucentAgenda", false)) return true;
+        if (ambientAgenda() || profile.enabled("lucentAgenda", false)) return true;
         if (active == null) return false;
         for (List<String> layers : active.stacks.values()) if (layers.contains("calendar")) return true;
         return active.modules.contains("calendar");
@@ -4671,6 +4681,7 @@ public final class MainActivity extends Activity {
                 agendaChecked = SystemClock.elapsedRealtime();
                 if (GoogleAgenda.unchanged(homeAgenda, result)) return;
                 homeAgenda = result;
+                if (!isDestroyed() && resumed && ambientAgenda()) {render("ambient",null);return;}
                 if (!isDestroyed() && isLucent() && "home".equals(page) && !lucentExpanded && !editingHome
                         && search.isEmpty() && hasCalendarPermission() && usesHomeAgenda()) {
                     render("home", currentFocus());
@@ -5441,6 +5452,7 @@ public final class MainActivity extends Activity {
         catalog.add(new CommandPalette.Item("stage",media,t("Full-screen player","נגן במסך מלא"),this::musicStage));
         catalog.add(new CommandPalette.Item("ambient",media,t("Ambient display","תצוגת אווירה"),this::showAmbient));
         catalog.add(new CommandPalette.Item("notifications",home,t("Notification Center","מרכז התראות"),()->render("notifications",null)));
+        catalog.add(new CommandPalette.Item("ambient-studio",style,t("Ambient Studio","סטודיו אווירה"),this::ambientStudio));
         catalog.add(new CommandPalette.Item("colors",style,t("Colors and focus","צבעים ומיקוד"),this::colors));
         catalog.add(new CommandPalette.Item("theme-hours",style,t("Daily theme schedule","תזמון ערכה יומית"),this::themeHours));
         catalog.add(new CommandPalette.Item("themes",style,t("Theme Studio","סטודיו ערכות עיצוב"),this::showThemeStudio));
@@ -5959,8 +5971,7 @@ public final class MainActivity extends Activity {
                                     (window, which) -> recommendations.reset()).show();
                     styleLucentDialog(dialog);
                 });
-                choices("lucent:ambient-style", "lucentAmbientStyle", t("Ambient style", "סגנון תצוגת אווירה"), "landscape",
-                        new String[]{"landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos"}, new String[]{t("Landscape", "נוף"), t("Black clock", "שעון על שחור"), t("Glass clock", "שעון זכוכית"),t("Music artwork","עטיפת אלבום"),t("Weather","מזג אוויר"),t("Calendar","יומן"),t("Analog","אנלוגי"),t("Space photo slideshow","מצגת תמונות מהמרחבים")});
+                action(t("Ambient Studio","סטודיו אווירה"),"lucent:ambient-style",this::ambientStudio);
                 action(t("Slideshow settings","הגדרות מצגת"),"lucent:ambient-photos",()->AmbientSlideshow.configure(this,profile,usesHebrew(),this::styleLucentDialog));
                 action(t("Hidden apps", "אפליקציות מוסתרות"), "layout:hidden", this::unhidePicker);
                 action(t("Home layout", "פריסת הבית"), "settings:layout", this::chooseHomeLayout);
@@ -7778,6 +7789,9 @@ public final class MainActivity extends Activity {
                     result.put("calendar",t("Calendar","יומן"));
                     result.put("photos",t("Photo slideshow","מצגת תמונות"));
                     result.put("analog",t("Analog","אנלוגי"));
+                    result.put("gallery",t("Wallpaper gallery","גלריית טפטים"));
+                    result.put("dashboard",t("Personal dashboard","לוח אישי"));
+                    result.put("music",t("Music and light","מוזיקה ואור"));
                     break;
             }
             return result;
@@ -8295,53 +8309,63 @@ public final class MainActivity extends Activity {
         if (resumed) render("ambient", null);
     }
 
+    private void ambientStudio() {
+        if (phone!=null) {managePhone();return;}
+        if (!libraryAvailable()) return;
+        new AmbientStudio(this,profile,rtl(),new AmbientStudio.Host(){
+            @Override public void choose(String title,List<String> labels,List<Runnable> actions) {
+                menu(title,labels,actions);
+            }
+            @Override public void preview() { showAmbient(); }
+            @Override public void slides() { AmbientSlideshow.configure(MainActivity.this,profile,rtl(),MainActivity.this::styleLucentDialog); }
+            @Override public String module(String key) { return personalWidgetLabel(key); }
+            @Override public boolean available() { return libraryAvailable() && phone==null; }
+        }).open();
+    }
+
+    private boolean ambientAgenda() {
+        return "ambient".equals(page) && ambientScene!=null && ("calendar".equals(ambientScene.plan.style)
+                || "dashboard".equals(ambientScene.plan.style) && ambientScene.plan.cards.contains("calendar"));
+    }
+
+    private LucentWidget ambientCard(String key,int width,int height) {
+        String label="ram".equals(key)?t("Available memory","זיכרון פנוי"):personalWidgetLabel("note".equals(key)?"text":key);
+        LucentWidget card=new LucentWidget(this,profile,label,width,height,false,rtl(),false,accent());
+        card.refreshEvery("60");
+        HomeLayouts.Layout layout=currentComposition();
+        switch (key) {
+            case "playing":
+                if (profile.enabled("lucentIslandPrivacy",false)) card.empty(t("Playback details hidden","פרטי הניגון מוסתרים"));
+                else card.playing(null);
+                break;
+            case "weather":
+                if (weather==null) weather=new LucentWeather(this);
+                card.weather(weather,"weather");break;
+            case "calendar":card.agenda(homeAgenda,hasCalendarPermission());break;
+            case "analog":card.analog();break;
+            case "network":card.network();break;
+            case "server":card.serverStatus();break;
+            case "storage":case "ram":card.capacity("storage".equals(key));break;
+            case "note":card.note(layout==null?"":layout.note);break;
+            case "countdown":card.countdown(layout==null?"":layout.countdown);break;
+            default:card.empty(t("Unavailable","לא זמין"));
+        }
+        return card;
+    }
+
     private void renderAmbient() {
-        FrameLayout canvas = new FrameLayout(this);
-        canvas.setBackgroundColor(Color.BLACK);
-        String ambientStyle = profile.get("lucentAmbientStyle", "landscape");
-        if (isLucent() && !safe() && !"black".equals(ambientStyle)) installLucentWallpaper(canvas);
-        boolean photos=isLucent() && !safe() && "photos".equals(ambientStyle);
-        if (photos) canvas.addView(new AmbientSlideshow(this,profile,worker,animationMs()>0),
-                new FrameLayout.LayoutParams(-1,-1));
-        boolean zenith = "zenith".equals(preset());
-        if (zenith) {
-            ZenithField field = new ZenithField(this, 0xff292218);
-            field.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            canvas.addView(field, new FrameLayout.LayoutParams(-1, -1));
-        }
-        LinearLayout panel = vertical();
-        panel.setGravity(Gravity.CENTER);
-        if (isLucent() && ("glass".equals(ambientStyle) || photos)) {
-            panel.setPadding(dp(24), dp(14), dp(24), dp(13));
-            panel.setBackground(photos?shape(0xda132337,24):lucentGlass(panel, 24, true));
-        }
-        clock = text("", zenith ? 88 : 52, zenith ? 0xffc4ad83 : 0xff798aa2, false);
-        clock.setTypeface(Typeface.create(zenith ? "serif" : "sans-serif-light", Typeface.NORMAL));
-        if (isLucent() && Arrays.asList("playing","weather","calendar","analog").contains(ambientStyle)) {
-            LucentWidget card = new LucentWidget(this,profile,personalWidgetLabel(ambientStyle),444,184,false,usesHebrew(),lucentLight,accent());
-            if ("playing".equals(ambientStyle)) card.playing(null);
-            else if ("weather".equals(ambientStyle)) {
-                if (weather == null) weather = new LucentWeather(this);
-                card.weather(weather,"weather");
-            } else if ("calendar".equals(ambientStyle)) card.agenda(homeAgenda,hasCalendarPermission());
-            else { card.analog(); clock.setVisibility(View.GONE); }
-            card.setBackground(lucentGlass(card,24,true));
-            panel.addView(card,new LinearLayout.LayoutParams(dp(444),dp(184)));
-        }
-        panel.addView(clock);
-        if (isLucent()) {
-            TextView stamp=text(dateString(),16,SUBTLE,false);
-            if (photos) { clock.setTextColor(0xfff3f7ff); stamp.setTextColor(0xffe1edff); }
-            panel.addView(stamp);
-        }
-        TextView exit = text(t("Press any key to return", "לחזרה יש ללחוץ על מקש כלשהו"), 13, 0xff68778c, false);
-        if (photos) exit.setTextColor(0xffc1d4e9);
-        panel.addView(exit);
-        canvas.addView(panel, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        canvas.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        canvas.setFocusableInTouchMode(true);
-        setContentView(canvas);
-        canvas.requestFocus();
+        handler.removeCallbacks(ambientTimer);
+        AmbientPlan plan=new AmbientPlan(profile,minuteNow(),lowEffects() || videoMemoryPressure);
+        ambientScene=new AmbientScene(this,profile,worker,plan,rtl(),isLucent()&&!safe(),"zenith".equals(preset()),
+                animationMs()>0,new AmbientScene.Host(){
+                    @Override public void wallpaper(FrameLayout canvas) { installLucentWallpaper(canvas); }
+                    @Override public LucentWidget card(String key,int width,int height) { return ambientCard(key,width,height); }
+                });
+        clock=ambientScene.clock;
+        date=ambientScene.date;
+        setContentView(ambientScene.canvas);
+        ambientScene.canvas.requestFocus();
+        if (ambientAgenda()) refreshHomeAgenda();
         updateClock();
     }
 
@@ -8360,11 +8384,12 @@ public final class MainActivity extends Activity {
                 String pattern = android.text.format.DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm a";
                 clock.setText(new SimpleDateFormat(pattern, locale()).format(new Date()));
             }
-            if ("ambient".equals(page)) {
-                View panel = (View) clock.getParent();
-                long minute = System.currentTimeMillis() / 60_000;
-                panel.setTranslationX(dp((minute % 7 - 3) * 27));
-                panel.setTranslationY(dp((minute % 5 - 2) * 20));
+            if (ambientScene!=null && "ambient".equals(page)) {
+                if (resumed && !ambientScene.plan.style.equals(AmbientPlan.style(profile,minuteNow()))) {
+                    render("ambient",null);return;
+                }
+                ambientScene.shift(System.currentTimeMillis()/60000L);
+                if (resumed && ambientAgenda()) refreshHomeAgenda();
             }
         }
         if (status != null && status.isAttachedToWindow()) status.setText(network());
@@ -8597,7 +8622,9 @@ public final class MainActivity extends Activity {
                 heading.setLayoutParams(titleParams);
             }
         }
-        surface.setBackgroundDrawable(lucentLight ? shape(0xfff3f1ed, 24) : lucentGlass(decor, 24, true));
+        surface.setBackgroundDrawable(lucentLight ? shape(0xfff3f1ed,24)
+                : new android.graphics.drawable.LayerDrawable(new Drawable[]{lucentGlass(decor,24,true),
+                        shape(0x98101d2e,24)}));
         WindowManager.LayoutParams attributes = surface.getAttributes();
         attributes.dimAmount = .28f;
         surface.setAttributes(attributes);

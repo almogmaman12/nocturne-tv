@@ -22,7 +22,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
-/** Displays only private, locally imported wallpapers from the selected profile. */
+/** Displays either bundled landscapes or private photos from the selected profile. */
 final class AmbientSlideshow extends ImageView {
     private static final String ALL_SPACES = "ambientPhotosAllSpaces";
     private static final String INTERVAL = "ambientPhotosInterval";
@@ -32,7 +32,11 @@ final class AmbientSlideshow extends ImageView {
     private final Executor worker;
     private final boolean allSpaces;
     private final String collection;
-    private final boolean animate;
+    private static final int[] GALLERY={R.drawable.lucent_stillwater,R.drawable.lucent_tideline,
+            R.drawable.lucent_obsidian,R.drawable.lucent_porcelain};
+    private final int transition;
+    private final boolean gallery,efficient;
+    private int currentArt=-1;
     private final long duration;
     private final String initialScope;
     private final Runnable advance = this::advance;
@@ -48,10 +52,18 @@ final class AmbientSlideshow extends ImageView {
     }
 
     AmbientSlideshow(Activity activity, Profile profile, Executor worker, boolean animate,long customInterval) {
+        this(activity,profile,worker,animate,customInterval,false,false);
+    }
+
+    AmbientSlideshow(Activity activity,Profile profile,Executor worker,boolean animate,long customInterval,
+                     boolean gallery,boolean efficient) {
         super(activity);
         host = activity;
         this.worker = worker;
-        this.animate = animate;
+        this.gallery=gallery;
+        this.efficient=efficient;
+        transition=animate && !efficient && !profile.enabled("reduceMotion",false)
+                ?AmbientPlan.duration(AmbientPlan.value(profile,3)):0;
         allSpaces = profile.enabled(ALL_SPACES,false);
         collection = profile.get("ambientPhotoAlbum","all");
         duration = customInterval>0 ? customInterval : Integer.parseInt(interval(profile)) * 1000L;
@@ -182,12 +194,33 @@ final class AmbientSlideshow extends ImageView {
         if (!running || !initialScope.equals(LocalSpaces.suffix(host))) return;
         int ticket = ++generation;
         String current = displayed;
-        int size = Math.max(480,Math.min(1280,Math.max(getWidth(),getHeight())));
+        int size = Math.max(480,Math.min(efficient?800:1280,Math.max(getWidth(),getHeight())));
         try {
-            worker.execute(() -> loadNext(ticket,current,size));
+            if (gallery) {
+                int index=(currentArt+1)%GALLERY.length;
+                worker.execute(()->loadArt(ticket,index,size));
+            } else worker.execute(() -> loadNext(ticket,current,size));
         } catch (RejectedExecutionException finished) {
             stop();
         }
+    }
+
+    private void loadArt(int ticket,int index,int size) {
+        if (ticket!=generation || !initialScope.equals(LocalSpaces.suffix(host))) return;
+        android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+        options.inScaled=false;
+        options.inJustDecodeBounds=true;
+        android.graphics.BitmapFactory.decodeResource(getResources(),GALLERY[index],options);
+        options.inSampleSize=1;
+        while (options.outWidth/options.inSampleSize>size*1.5f) options.inSampleSize*=2;
+        options.inPreferredConfig=Bitmap.Config.RGB_565;
+        options.inJustDecodeBounds=false;
+        Bitmap image=android.graphics.BitmapFactory.decodeResource(getResources(),GALLERY[index],options);
+        if (image==null) return;
+        host.runOnUiThread(()->{
+            if (ticket==generation) currentArt=index;
+            showPhoto(ticket,"art"+index,image,true);
+        });
     }
 
     private void loadNext(int ticket, String current, int size) {
@@ -203,15 +236,15 @@ final class AmbientSlideshow extends ImageView {
         }
         int selected = -1;
         for (int i = 0; i < choices.size(); i++) {
-            if (choices.get(i).getName().equals(current)) selected = i;
+            if (choices.get(i).getAbsolutePath().equals(current)) selected = i;
         }
         for (int step = 1; step <= choices.size(); step++) {
             if (ticket != generation) return;
             File file = choices.get((selected + step) % choices.size());
-            if (file.getName().equals(current)) continue;
+            if (file.getAbsolutePath().equals(current)) continue;
             Bitmap image = LocalArtwork.load(file,size);
             if (image == null) continue;
-            host.runOnUiThread(() -> showPhoto(ticket,file.getName(),image,choices.size()>1));
+            host.runOnUiThread(() -> showPhoto(ticket,file.getAbsolutePath(),image,choices.size()>1));
             return;
         }
     }
@@ -234,14 +267,14 @@ final class AmbientSlideshow extends ImageView {
             image.recycle();
             return;
         }
-        boolean transition = animate && photo != null;
+        boolean fade=transition>0 && photo!=null;
         photo = image;
         displayed = id;
         setImageBitmap(photo);
         if (onPhotoVisible!=null) onPhotoVisible.run();
-        if (transition) {
+        if (fade) {
             setAlpha(.15f);
-            animate().alpha(1).setDuration(420).start();
+            animate().alpha(1).setDuration(transition).start();
         }
         if (canAdvance) postDelayed(advance,duration);
     }

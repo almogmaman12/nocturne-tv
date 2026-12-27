@@ -19,7 +19,7 @@ import org.json.JSONObject;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    static final int ADAPTER_BUILD = 51;
+    static final int ADAPTER_BUILD = 52;
     private static final int MAX_ALIASES = 12;
     private static final Pattern ALIAS_PHRASE = Pattern.compile(
             "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}\\p{Zs}\\p{Pd}'’׳״]*");
@@ -40,7 +40,7 @@ final class ExtensionRegistry {
     private static final List<String> BUILT_IN_WALLPAPERS = Arrays.asList(
             "aurora", "stillwater", "tideline", "obsidian", "porcelain", "dusk", "solid");
     private static final List<String> AMBIENT_STYLES = Arrays.asList(
-            "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos");
+            "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos","gallery","dashboard","music");
     private static final List<String> LIGHTING = Arrays.asList("off", "drift", "dawn", "moonlight");
     private static final List<String> SAFE_TILES = Arrays.asList(
             "wifi", "bluetooth", "display", "audio", "network", "installed", "ambient");
@@ -490,7 +490,8 @@ final class ExtensionRegistry {
     private static JSONObject ambient(JSONObject input, int minimum) throws JSONException {
         allowed(input, "style");
         String style = label(input, "style", 16);
-        if (!AMBIENT_STYLES.contains(style) || ("photos".equals(style) && minimum < 38))
+        if (!AMBIENT_STYLES.contains(style) || ("photos".equals(style) && minimum < 38)
+                || (minimum<52 && Arrays.asList("gallery","dashboard","music").contains(style)))
             throw new JSONException("Ambient style");
         return new JSONObject().put("style", style);
     }
@@ -508,7 +509,8 @@ final class ExtensionRegistry {
             String value = label(step, "value", 16);
             boolean supported;
             if ("wallpaper".equals(action)) supported = BUILT_IN_WALLPAPERS.contains(value) && !"stillwater".equals(value);
-            else if ("ambient".equals(action)) supported = AMBIENT_STYLES.contains(value);
+            else if ("ambient".equals(action)) supported = AMBIENT_STYLES.contains(value)
+                    && (minimum>=52 || !Arrays.asList("gallery","dashboard","music").contains(value));
             else throw new JSONException("Unsupported routine action");
             if (!used.add(action) || !supported) throw new JSONException("Invalid routine target");
             canonical.put(new JSONObject().put("action", action).put("value", value));

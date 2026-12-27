@@ -31,7 +31,7 @@ final class ProfileArchive {
     private static final String[][] OPTIONS = {
             {"lucentLibraryOrder","manual","name","newest","recent","frequent"},
             {"lucentDockWidth", "full", "compact", "frameless", "square", "adaptive"},
-            {"lucentAmbientStyle", "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos"},
+            {"lucentAmbientStyle", "landscape", "black", "glass", "playing", "weather", "calendar", "analog", "photos","gallery","dashboard","music"},
             {"language", "device", "en", "he"}, {"appShape", "landscape", "square"}, {"mediaShape", "landscape", "portrait"},
             {"motionProfile", "performance", "balanced", "cinematic"}, {"density", "spacious", "compact"},
             {"cards", "compact", "normal", "large"}, {"icons", "small", "normal", "large"},
@@ -463,6 +463,7 @@ final class ProfileArchive {
         if (Arrays.asList(FLAGS).contains(key)) return value instanceof Boolean;
         if (!(value instanceof String)) return false;
         String text = (String) value;
+        if (AmbientPlan.valid(key,text)) return true;
         if (PackDesign.KEY.equals(key)) {
             if (text.length()>8192) return false;
             try {
