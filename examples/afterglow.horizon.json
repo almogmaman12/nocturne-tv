@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "minLauncherBuild": 51,
+  "id": "sample.afterglow",
+  "name": "Afterglow",
+  "nameHe": "אור אחרון",
+  "description": "Frame original app icons and labels in indigo and copper with concentric rings.",
+  "descriptionHe": "מסגרו את סמלי היישומים והשמות בטבעות בגוני אינדיגו ונחושת.",
+  "type": "artwork",
+  "version": 1,
+  "capability": "artwork.apply",
+  "payload": {
+    "motif": "halo",
+    "format": "both",
+    "mark": "original",
+    "left": "#142440",
+    "right": "#8A4C47",
+    "ink": "#FFF4E6"
+  }
+}

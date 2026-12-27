@@ -38,6 +38,7 @@ final class ExtensionDocument {
                 && expected.minLauncherBuild==now.minLauncherBuild && expected.name.equals(now.name)
                 && expected.nameHe.equals(now.nameHe) && expected.description.equals(now.description)
                 && expected.descriptionHe.equals(now.descriptionHe)
+                && expected.screenshotData().equals(now.screenshotData())
                 && expected.payload.toString().equals(now.payload.toString());
     }
 

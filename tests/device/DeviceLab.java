@@ -85,6 +85,20 @@ public final class DeviceLab extends Instrumentation {
             } else {
                 runOnMainSync(()->manager.showInstalled(""));
                 waitForIdleSync();select(0);
+                if ("extart".equals(screen)) {
+                    int index=2;
+                    for (ExtensionRegistry.Package item:ExtensionExamples.all()) {
+                        if ("artwork".equals(item.type)) break;
+                        index++;
+                    }
+                    select(index);
+                    android.os.SystemClock.sleep(4400);
+                    press(yes);
+                    check(registry.list().size()==1 && !registry.list().get(0).enabled
+                            && "artwork".equals(registry.list().get(0).type),"artwork package installed disabled");
+                    runOnMainSync(()->current.get().dismiss());waitForIdleSync();
+                    return;
+                }
                 android.os.SystemClock.sleep(4200);
                 select(2);press(yes);
                 check(registry.list().size()==1 && !registry.list().get(0).enabled,"manager installed disabled");
@@ -188,7 +202,30 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
-        if ("extcatalog".equals(screen) || "extrepair".equals(screen)) {
+        if ("packhome".equals(screen)) {
+            try {
+                android.os.SystemClock.sleep(650);
+                java.lang.reflect.Field p=MainActivity.class.getDeclaredField("profile");
+                java.lang.reflect.Method scan=MainActivity.class.getDeclaredMethod("scanApps");
+                p.setAccessible(true);scan.setAccessible(true);
+                Profile profile=(Profile)p.get(activity);
+                ExtensionRegistry.Package item=ExtensionExamples.all().stream().filter(e->"artwork".equals(e.type))
+                        .findFirst().orElseThrow(()->new AssertionError("missing pack"));
+                runOnMainSync(()->{
+                    try {
+                        profile.preview(new org.json.JSONObject().put(PackDesign.KEY,item.payload.toString()));
+                        scan.invoke(activity);
+                    } catch (Exception error) {throw new AssertionError(error);}
+                });
+                waitForIdleSync();
+                android.os.SystemClock.sleep(4900);
+                check(PackDesign.selected(profile)!=null,"artwork active in preview");
+                check(sourceSettings.equals(new Profile(c).json()),"pack preview preserves settings");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"pack preview preserves layout");
+            } finally {runOnMainSync(activity::finish);waitForIdleSync();}
+            return;
+        }
+        if ("extcatalog".equals(screen) || "extrepair".equals(screen) || "extart".equals(screen)) {
             try {
                 android.os.SystemClock.sleep(700);
                 new ExtensionTrial(c,activity).run("extrepair".equals(screen));
@@ -634,7 +671,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

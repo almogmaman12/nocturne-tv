@@ -32,4 +32,12 @@ $catalog = Join-Path $folder 'catalog.json'
 & $tool -Arguments @('check-catalog',$catalog)
 Assert-HorizonRejected @('catalog',$catalog,$template)
 Assert-HorizonRejected @('check-catalog',$template)
+$image = Get-ChildItem (Join-Path $PSScriptRoot '..\app\src\main\res') -Recurse -Filter 'lucent_tideline.jpg' | Select-Object -First 1
+if ($image) {
+    $preview=Join-Path $folder 'preview.json'
+    & $tool -Arguments @('screenshot',$template,$image.FullName,$preview)
+    & $tool -Arguments @('check',$preview)
+    $encoded=Get-Content -Raw -Encoding UTF8 $preview | ConvertFrom-Json
+    if (!$encoded.screenshot.rgb565 -or $encoded.minLauncherBuild -lt 51) {throw 'Missing or incompatible preview.'}
+}
 Write-Output 'Offline Horizon SDK fixtures passed'

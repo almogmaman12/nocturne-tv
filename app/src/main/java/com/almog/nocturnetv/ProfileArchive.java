@@ -463,6 +463,14 @@ final class ProfileArchive {
         if (Arrays.asList(FLAGS).contains(key)) return value instanceof Boolean;
         if (!(value instanceof String)) return false;
         String text = (String) value;
+        if (PackDesign.KEY.equals(key)) {
+            if (text.length()>8192) return false;
+            try {
+                Object pack=new ExtensionRegistry.RegistryJson(text).read();
+                if (!(pack instanceof JSONObject)) return false;
+                PackDesign.read((JSONObject)pack); return true;
+            } catch (JSONException invalid) { return false; }
+        }
         if (ThemeColors.key(key)) return ThemeColors.valid(key,value);
         if ("lucentRotation".equals(key) && text.startsWith("library")) return false;
         if ("wallNightFrom".equals(key) || "wallNightUntil".equals(key)) return WallpaperCycle.minutes(text,-1)>=0;

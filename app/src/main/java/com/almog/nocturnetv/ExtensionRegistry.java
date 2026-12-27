@@ -19,7 +19,7 @@ import org.json.JSONObject;
 final class ExtensionRegistry {
     static final int MAX_BYTES = 16_384;
     static final int MAX_PACKAGES = 16;
-    static final int ADAPTER_BUILD = 50;
+    static final int ADAPTER_BUILD = 51;
     private static final int MAX_ALIASES = 12;
     private static final Pattern ALIAS_PHRASE = Pattern.compile(
             "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}\\p{Zs}\\p{Pd}'’׳״]*");
@@ -63,6 +63,11 @@ final class ExtensionRegistry {
         final JSONObject payload;
         private final JSONObject manifest;
         private Package previous;
+
+        PackScreenshot screenshot() throws JSONException {
+            return manifest.has("screenshot") ? new PackScreenshot(manifest.getJSONObject("screenshot")) : null;
+        }
+        String screenshotData() { return manifest.optString("screenshot",""); }
 
         int previousVersion() { return previous == null ? 0 : previous.version; }
 
@@ -377,7 +382,7 @@ final class ExtensionRegistry {
 
     private static Package parseManifest(JSONObject input, boolean enabled) throws JSONException {
         allowed(input, "schema", "id", "name", "nameHe", "description", "descriptionHe",
-                "type", "version", "minLauncherBuild", "capability", "payload");
+                "type", "version", "minLauncherBuild", "capability", "payload", "screenshot");
         int minimum = integer(input, "minLauncherBuild");
         if (integer(input, "schema") != 1 || minimum > ADAPTER_BUILD)
             throw new JSONException("Compatibility");
@@ -392,7 +397,7 @@ final class ExtensionRegistry {
         switch (type) {
             case "theme":
                 if (!"appearance.apply".equals(capability)) throw new JSONException("Capability");
-                canonical = theme(payload);
+                canonical = theme(payload,minimum);
                 break;
             case "ambient":
                 if (!"ambient.apply".equals(capability)) throw new JSONException("Capability");
@@ -422,6 +427,10 @@ final class ExtensionRegistry {
                 if (minimum < 41 || !"search.aliases".equals(capability)) throw new JSONException("Compatibility or capability");
                 canonical = search(payload);
                 break;
+            case "artwork":
+                if (minimum<51 || !"artwork.apply".equals(capability)) throw new JSONException("Compatibility or capability");
+                canonical=PackDesign.read(payload).json();
+                break;
             case "integrations":
                 if (minimum < 41 || !"integrations.review".equals(capability)) throw new JSONException("Compatibility or capability");
                 canonical = integrations(payload);
@@ -434,6 +443,10 @@ final class ExtensionRegistry {
                 .put("name", label(input, "name", 48)).put("nameHe", label(input, "nameHe", 48))
                 .put("description", label(input, "description", 220)).put("descriptionHe", label(input, "descriptionHe", 220))
                 .put("payload", canonical);
+        if (input.has("screenshot")) {
+            if (minimum<51) throw new JSONException("Compatibility");
+            manifest.put("screenshot",new PackScreenshot(input.getJSONObject("screenshot")).json());
+        }
         return new Package(manifest, enabled);
     }
 
@@ -458,8 +471,11 @@ final class ExtensionRegistry {
         while (keys.hasNext()) if (!Arrays.asList(fields).contains(keys.next())) throw new JSONException("Unknown field");
     }
 
-    private static JSONObject theme(JSONObject input) throws JSONException {
+    private static JSONObject theme(JSONObject input,int minimum) throws JSONException {
         JSONObject validated = new JSONObject();
+        if (minimum>=51) ThemeColors.copy(input,validated);
+        if ("custom".equals(validated.optString("accentMode")) && !ThemePalette.validHex(validated.optString("accentHex")))
+            throw new JSONException("Missing accent");
         for (String[] entry : THEME_OPTIONS) {
             String key = entry[0];
             if (!input.has(key)) continue;

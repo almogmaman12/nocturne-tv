@@ -386,6 +386,7 @@ final class ExtensionManager {
     }
 
     private String category(String type) {
+        if ("artwork".equals(type)) return t("Icons and banners","סמלים וכרזות");
         if ("theme".equals(type)) return t("Theme", "ערכת עיצוב");
         if ("ambient".equals(type)) return t("Ambient", "תצוגת אווירה");
         if ("space".equals(type)) return t("Space preset", "תבנית מרחב");
@@ -402,6 +403,31 @@ final class ExtensionManager {
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPaddingRelative(dp(24), dp(8), dp(24), dp(8));
+        try {
+            PackScreenshot screen=item.screenshot();
+            if (screen!=null) {
+                android.widget.ImageView shot=new android.widget.ImageView(activity);
+                shot.setImageBitmap(android.graphics.Bitmap.createBitmap(screen.pixels(),screen.width,screen.height,
+                        android.graphics.Bitmap.Config.ARGB_8888));
+                shot.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                shot.setContentDescription(t("Author screenshot","צילום מסך שסופק על ידי היוצר"));
+                content.addView(shot,new LinearLayout.LayoutParams(-1,dp(144)));
+                TextView label=new TextView(activity); label.setText(shot.getContentDescription());
+                label.setGravity(android.view.Gravity.CENTER); label.setTextSize(12);content.addView(label);
+            }
+            if ("artwork".equals(item.type)) {
+                PackDesign design=PackDesign.read(item.payload);
+                LinearLayout strip=new LinearLayout(activity);strip.setGravity(android.view.Gravity.CENTER);
+                for (boolean banner:new boolean[]{false,true}) {
+                    if (banner?!design.banners:!design.icons) continue;
+                    android.widget.ImageView art=new android.widget.ImageView(activity);
+                    art.setImageDrawable(PackArt.draw(activity.getResources(),design,"",item.title(hebrew),null,banner));
+                    art.setPadding(dp(6),dp(6),dp(6),dp(6));
+                    strip.addView(art,new LinearLayout.LayoutParams(dp(banner?180:104),dp(104)));
+                }
+                content.addView(strip);
+            }
+        } catch (JSONException invalid) { /* Details stay readable if an image is unavailable. */ }
         if ("widgets".equals(item.type)) {
             View chart = new WidgetPreview(item);
             chart.setContentDescription(t("Widget positions in the Home grid", "מיקום הרכיבים ברשת מסך הבית"));
@@ -462,6 +488,7 @@ final class ExtensionManager {
         String change;
         String capability = t("Capability on Apply", "הרשאה בעת החלה");
         switch (item.type) {
+            case "artwork": change=t("Apply a tile design in this Space. Private banners stay in place. Restore original artwork in Appearance.","החלת עיצוב אריחים במרחב הזה. כרזות אישיות נשמרות. אפשר לחזור לעיצוב המקורי בהגדרות המראה."); break;
             case "theme": change = t("Change appearance in the current Space.", "שינוי העיצוב במרחב הנוכחי."); break;
             case "ambient": change = t("Change the Ambient style in the current Space.", "שינוי סגנון תצוגת האווירה במרחב הנוכחי."); break;
             case "space":

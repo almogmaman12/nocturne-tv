@@ -280,7 +280,7 @@ public final class ExtensionFixtures {
         check(registry.list().isEmpty());
         String[] filenames = {"twilight.horizon.json", "quiet-clock.horizon.json", "daily-dashboard.horizon.json",
                 "cinema-space.horizon.json", "lakeside-light.horizon.json", "everyday-controls.horizon.json", "evening-scene.horizon.json",
-                "launcher-search.horizon.json", "integration-shortcuts.horizon.json", "quiet-night.horizon.json"};
+                "launcher-search.horizon.json", "integration-shortcuts.horizon.json", "quiet-night.horizon.json","afterglow.horizon.json"};
         for (int i = 0; i < filenames.length; i++) {
             ExtensionRegistry.Package external = ExtensionRegistry.parse(file(filenames[i]).toString());
             ExtensionRegistry.Package bundled = ExtensionExamples.all().get(i);

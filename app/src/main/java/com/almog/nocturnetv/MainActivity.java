@@ -467,6 +467,8 @@ public final class MainActivity extends Activity {
 
     private void scanApps() {
         int generation = ++packageGeneration;
+        PackDesign design=PackDesign.selected(profile);
+        String scope=LocalSpaces.suffix(this);
         worker.execute(() -> {
             List<App> discovered = new ArrayList<>();
             PackageManager manager = getPackageManager();
@@ -492,6 +494,13 @@ public final class MainActivity extends Activity {
                     android.graphics.Bitmap custom = LocalArtwork.customApp(this, id);
                     if (custom == null) custom = LocalArtwork.load(this, id + ".jpg", 320);
                     if (custom != null) banner = new android.graphics.drawable.BitmapDrawable(getResources(), custom);
+                    if (design!=null) {
+                        String alias=PhoneDraft.cleanName(profile.get("appName."+id,""));
+                        String title=alias.isEmpty()?label:alias;
+                        if (design.banners && custom==null)
+                            banner=PackArt.draw(getResources(),design,id,title,icon,true);
+                        if (design.icons) icon=PackArt.draw(getResources(),design,id,title,icon,false);
+                    }
                     int appCategory = info.activityInfo.applicationInfo == null ? -1 : info.activityInfo.applicationInfo.category;
                     App found = new App(id, label, new ComponentName(id, info.activityInfo.name), icon, banner, appCategory);
                     found.system = info.activityInfo.applicationInfo != null && (info.activityInfo.applicationInfo.flags &
@@ -504,7 +513,7 @@ public final class MainActivity extends Activity {
             Collator collator = Collator.getInstance(locale());
             discovered.sort((left, right) -> collator.compare(left.label, right.label));
             handler.post(() -> {
-                if (isDestroyed() || generation != packageGeneration) return;
+                if (isDestroyed() || generation != packageGeneration || !scope.equals(LocalSpaces.suffix(this))) return;
                 java.util.Set<String> previous = new java.util.HashSet<>(apps.keySet());
                 apps.clear();
                 for (App app : discovered) apps.put(app.id, app);
@@ -5993,6 +6002,7 @@ public final class MainActivity extends Activity {
                 addDimmingControl();
                 action(t("Theme Studio", "סטודיו ערכות עיצוב"), "settings:themes", this::showThemeStudio);
                 action(t("Photo library and favorites","ספריית תמונות ומועדפים"),"settings:photos",this::gallery);
+                action(t("App icons and banners","סמלי יישומים וכרזות"),"settings:art-pack",this::appDesign);
                 action(t("Wallpaper Studio", "סטודיו טפטים"), "settings:wall-studio", this::showWallpaperStudio);
                 action(t("Video and album artwork","וידאו ועטיפות אלבומים"),"settings:wall-motion",this::motionWallpaperMenu);
                 toggle("lucent:reduce", "reduceMotion", t("Reduce motion", "הפחתת תנועה"), false);
@@ -7236,6 +7246,31 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void appDesign() {
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        if (!profile.get(PackDesign.KEY,"").isEmpty()) {
+            labels.add(t("Restore original icons and banners","שחזור סמלים וכרזות מקוריים"));
+            actions.add(()->{
+                if (!libraryAvailable()) return;
+                profile.set(PackDesign.KEY,null);
+                scanApps(); render("home","nav:home");
+            });
+        }
+        String scope=LocalSpaces.suffix(this);
+        try {
+            ExtensionOptions options=new ExtensionOptions(this);
+            for (ExtensionRegistry.Package item:new ExtensionRegistry(this).list()) {
+                if (!item.enabled || !"artwork".equals(item.type) || !options.allowed(item.id)) continue;
+                labels.add(options.title(item,rtl()));
+                actions.add(()->applyExtension(item,scope));
+            }
+        } catch (org.json.JSONException invalid) { /* Diagnostics remain accessible. */ }
+        labels.add(t("Browse packs in Extensions","עיון בחבילות במסך ההרחבות"));
+        actions.add(this::extensions);
+        menu(t("App icons and banners","סמלי יישומים וכרזות"),labels,actions);
+    }
+
     private void showAppArtworkEditor(App app) {
         LinearLayout panel = vertical();
         panel.setPaddingRelative(dp(20), dp(18), dp(20), dp(16));
@@ -7911,6 +7946,19 @@ public final class MainActivity extends Activity {
         if (!fresh.getAsBoolean()) return;
         try {
             switch (item.type) {
+                case "artwork":
+                    String design=PackDesign.read(item.payload).json().toString();
+                    AlertDialog style=new AlertDialog.Builder(this).setTitle(item.title(rtl()))
+                            .setMessage(t("Use this design for app tiles in this Space? Custom banners are kept. Restore original artwork in Appearance.",
+                                    "להחיל את העיצוב על אריחי היישומים במרחב הזה? כרזות אישיות נשמרות. ניתן לשחזר את המקור בהגדרות המראה."))
+                            .setNegativeButton(t("Cancel","ביטול"),null)
+                            .setPositiveButton(t("Apply","החלה"),(d,w)->{
+                                if (!fresh.getAsBoolean()) return;
+                                profile.set(PackDesign.KEY,design);scanApps();render("home","nav:home");
+                            }).show();
+                    styleLucentDialog(style);
+                    style.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+                    break;
                 case "integrations": reviewIntegrations(item); break;
                 case "routine":
                     RoutineEditor.openTemplate(this,rtl(),routines,routineHost,ExtensionRegistry.routineTemplate(item,rtl()),fresh);
@@ -8558,6 +8606,12 @@ public final class MainActivity extends Activity {
             rows.setDivider(null);
             rows.setPadding(dp(8),dp(6),dp(8),dp(6));
             rows.setClipToPadding(false);
+            if (rows.getCount()>6) {
+                int max=dp(Math.max(230,getResources().getConfiguration().screenHeightDp-52));
+                decor.post(()->{
+                    if (dialog.isShowing() && decor.getHeight()>max) surface.setLayout(surface.getAttributes().width,max);
+                });
+            }
         }
         if (lucentLight) {
             tintLucentDialog(decor);

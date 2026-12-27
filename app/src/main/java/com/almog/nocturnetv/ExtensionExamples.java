@@ -72,6 +72,11 @@ final class ExtensionExamples {
                         .put(new JSONObject().put("action", "wallpaper").put("value", "obsidian"))
                         .put(new JSONObject().put("action", "ambient").put("value", "black")))
                         .put("conditions", new JSONObject().put("network", "available").put("playback", "idle"))));
+        list.add(example("sample.afterglow","Afterglow","אור אחרון",
+                "Frame original app icons and labels in indigo and copper with concentric rings.",
+                "מסגרו את סמלי היישומים והשמות בטבעות בגוני אינדיגו ונחושת.",
+                "artwork","artwork.apply",new JSONObject().put("format","both").put("motif","halo").put("mark","original")
+                        .put("left","#142440").put("right","#8A4C47").put("ink","#FFF4E6")));
         return list;
     }
 
@@ -96,6 +101,7 @@ final class ExtensionExamples {
             String descriptionHe, String type, String capability, JSONObject payload) throws JSONException {
         int minimum;
         switch (type) {
+            case "artwork": minimum=51;break;
             case "search": case "integrations": minimum = 41; break;
             case "routine": minimum = payload.has("conditions") ? 41 : 39; break;
             case "theme": case "ambient": case "widgets": minimum = 31; break;
