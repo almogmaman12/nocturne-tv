@@ -140,3 +140,11 @@ Saving a generated folder on any dock protects it from future automatic changes 
 Open a photo and select **Crop and save a copy**. Choose TV, square, or portrait, then zoom in or out. Select **Move** and press the arrows to reposition the crop. OK or Back ends movement. The unobscured second image shows the exact area that will be saved.
 
 Choose **Save as new photo** to add a JPEG to the same album. The original image and its favorite status stay intact. A new copy requires an available gallery slot. Cancel or press Back outside move mode to leave without adding a photo.
+
+## Repair one part of a Space
+
+In **Recovery Center**, choose **Reset one module** to restore a group of preferences to its defaults. The menu lists only groups that have saved settings. It keeps your saved layouts, themes, gallery, accounts and privacy controls. Cancel is focused first.
+
+Choose **Repair missing app links** when an app no longer appears in the launcher. Select a missing package, then a visible replacement. The review identifies which group will change. Repeat for saved docks and widget links if needed. Your usage history, permission grants, hidden apps and routines stay as they were.
+
+Nocturne makes a checkpoint first. To undo, open **Recovery Center → Before restore** and restore the affected settings or layout library. A stale selection or unreadable library stops the operation. Reopen the list after a concurrent edit.

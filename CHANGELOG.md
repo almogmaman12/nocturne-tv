@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 24 · build 56 · b8d8a70
+
+Recovery Center can reset one of nine settings groups or repair unavailable app links in a selected component. Confirmed changes checkpoint the old data first. Saved layouts and themes check storage commits, preserve readable fallbacks, and reject stale or failed changes. APK SHA-256 CAC2DDF2B4725E03141BDB125E22C97242FF0B6360AD91D0E801682C37C45615.
+
 ## Horizon developer preview 23 · build 55 · eb2c278
 
 Gallery photos can be cropped to TV, square or portrait with a D-pad, a movable frame and a side-by-side preview. Saving writes a new JPEG into the same album. The selected favorite and the original are preserved. APK SHA-256 7FE0FEFA0CE23B6B4887E6E19812EE2CE4733DEC2BEA197C90563CAF84D7427D.

@@ -119,3 +119,7 @@ The staged tree passed 2,698 JVM assertions including 104 archive checks, integr
 ## Build 55 · eb2c278
 
 The staged tree passed 9,368 JVM assertions, including 6,546 crop geometry checks, integration, offline SDK, 29 Node tests and both signed builds. TV lab checked both languages, cancel, directional aspect selection, zoom, moving, Back, reaching Save by remote, distinct ID, album retention, exact original bytes and saved dimensions. Both screenshots reviewed. Production updated in place from 51 to 55. The original install timestamp, default Nocturne Home, fallback launcher package and signing certificate were retained. Android briefly exposed the pre-existing Settings activity under Home. Resolved Home again, pulled the installed APK and verified identical SHA-256. Home retained the same Hebrew layout, wallpaper and dock. The light navigation surface still needs more text contrast.
+
+## Build 56 · b8d8a70
+
+The staged production and test APKs passed signature checks, 9,514 JVM assertions including 68 layout and theme checks and 78 repair checks, integration, offline SDK and 29 Node tests. The TV lab canceled and confirmed English glass settings reset and Hebrew app-link repair, verified history and privacy preservation and restored the original checkpoint. Both dialogs kept Cancel focused first. Missing app fixtures used private test identifiers. No apps were removed. Production stayed on 55.

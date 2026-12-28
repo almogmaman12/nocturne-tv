@@ -38,3 +38,11 @@ Gallery backups are separate from profile configuration and wallpaper or banner 
 4. Verify photos and favorites before replacing any older backup. If an export was interrupted, retry with a fresh document and check the result through Review.
 
 Allow room for the ZIP and a temporary decoded collection. A gallery supports up to 32 images, 8 MiB each, and 12 albums. Abandoned temporary reviews are removed on the next cold start. A recovery record inside a published image directory allows the index write to finish after interruption. Unexpected existing data and unidentified files are preserved. Never clear launcher data to get around an unavailable restore.
+
+## Repair one part of a Space
+
+In **Recovery Center**, choose **Reset one module** to restore a group of preferences to its defaults. The menu lists only groups that have saved settings. It keeps your saved layouts, themes, gallery, accounts and privacy controls. Cancel is focused first.
+
+Choose **Repair missing app links** when an app no longer appears in the launcher. Select a missing package, then a visible replacement. The review identifies which group will change. Repeat for saved docks and widget links if needed. Your usage history, permission grants, hidden apps and routines stay as they were.
+
+Nocturne makes a checkpoint first. To undo, open **Recovery Center → Before restore** and restore the affected settings or layout library. A stale selection or unreadable library stops the operation. Reopen the list after a concurrent edit.

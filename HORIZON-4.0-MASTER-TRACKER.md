@@ -762,9 +762,9 @@ H20-017 | Integrity validation. | Host tested
 H20-018 | Corrupt backup handling. | Host tested
 H20-019 | Previous-known-good configuration. | Implemented
 H20-020 | Safe mode. | Implemented
-H20-021 | Recovery Center. | Implemented
-H20-022 | Reset individual modules. | Not started
-H20-023 | Recovery from missing applications. | Not started
+H20-021 | Recovery Center. | Device verified
+H20-022 | Reset individual modules. | Device verified
+H20-023 | Recovery from missing applications. | Device verified
 H20-024 | Recovery from invalid layouts. | Host tested
 H20-025 | Never include credentials or private authentication material in ordinary unencrypted exports. | In development
 H20-026 | Test recovery using disposable fixtures and profiles rather than destroying my actual configuration. | Device verified
@@ -1357,3 +1357,11 @@ H12-007, H19-022, H19-025, H24 and H25. No power or network interruption tests.
 Gallery photos can be cropped to TV, square or portrait with a D-pad, a movable frame and a side-by-side preview. Saving writes a new JPEG into the same album. The selected favorite and the original are preserved.
 
 The staged tree passed 9,368 JVM assertions, including 6,546 crop geometry checks, integration, offline SDK, 29 Node tests and both signed builds. TV lab checked both languages, cancel, directional aspect selection, zoom, moving, Back, reaching Save by remote, distinct ID, album retention, exact original bytes and saved dimensions. Both screenshots reviewed. Production updated in place from 51 to 55. The original install timestamp, default Nocturne Home, fallback launcher package and signing certificate were retained. Android briefly exposed the pre-existing Settings activity under Home. Resolved Home again, pulled the installed APK and verified identical SHA-256. Home retained the same Hebrew layout, wallpaper and dock. The light navigation surface still needs more text contrast.
+
+## Build 56 · b8d8a70
+
+H20-014, H20-015, H20-019, H20-021–024. Reviewed settings changes and stored layouts separately.
+
+Recovery Center can reset one of nine settings groups or repair unavailable app links in a selected component. Confirmed changes checkpoint the old data first. Saved layouts and themes check storage commits, preserve readable fallbacks, and reject stale or failed changes.
+
+The staged production and test APKs passed signature checks, 9,514 JVM assertions including 68 layout and theme checks and 78 repair checks, integration, offline SDK and 29 Node tests. The TV lab canceled and confirmed English glass settings reset and Hebrew app-link repair, verified history and privacy preservation and restored the original checkpoint. Both dialogs kept Cancel focused first. Missing app fixtures used private test identifiers. No apps were removed. Production stayed on 55.
