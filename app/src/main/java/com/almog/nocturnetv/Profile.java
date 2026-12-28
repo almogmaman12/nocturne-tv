@@ -230,6 +230,34 @@ final class Profile {
         return result;
     }
 
+    boolean saveGridOrder(List<String> ids) {
+        if (protectedPrimary) return false;
+        String previous = data.toString();
+        JSONObject candidate;
+        try {
+            candidate = validate(new JSONObject(previous).put("appOrder", new JSONArray(ids))
+                    .put("lucentLibraryOrder", "manual").toString());
+        } catch (JSONException invalid) { return false; }
+        synchronized (store) {
+            Map<String, ?> before = store.getAll();
+            Object raw = before.get("profile"), backup = before.get("last_good");
+            JSONObject current = raw == null || "".equals(raw) ? defaults() : readable(raw);
+            if (current == null || !previous.equals(current.toString())
+                    || backup != null && !(backup instanceof String)) return false;
+            if (!store.edit().putString("profile", candidate.toString())
+                    .putString("last_good", previous).commit()) {
+                // Android updates its in-memory map before reporting a failed disk write.
+                SharedPreferences.Editor rollback = store.edit();
+                if (raw == null) rollback.remove("profile"); else rollback.putString("profile", (String)raw);
+                if (backup == null) rollback.remove("last_good"); else rollback.putString("last_good", (String)backup);
+                rollback.commit();
+                return false;
+            }
+            data = candidate;
+            return true;
+        }
+    }
+
     void setList(String key, List<String> values) { set(key, new JSONArray(values)); }
 
     void membership(String key, String value, boolean included) {

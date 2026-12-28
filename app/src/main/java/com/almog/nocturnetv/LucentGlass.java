@@ -16,12 +16,14 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
 /** Rounded material backed by a single low-resolution wallpaper for all surfaces. */
 final class LucentGlass extends Drawable {
     private final Bitmap texture;
+    private final boolean hardwareTexture;
     private final View anchor;
     private final View wallpaper;
     private final float radius;
@@ -31,6 +33,8 @@ final class LucentGlass extends Drawable {
     private final float opacity;
     private final int surfaceTint;
     private final String quality;
+    private final GlassContrast contrast;
+    private final boolean backingOnly;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint samplePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private Bitmap cachedSurface;
@@ -51,11 +55,42 @@ final class LucentGlass extends Drawable {
     private int sampleY = -1;
     private int highlight = 0xfff4f4f1;
     private PorterDuffColorFilter toneFilter;
+    private int tone;
+    private int contrastAlpha;
+    private int contrastBackdrop;
+    private float contrastX;
+    private float contrastY;
+    private float contrastZoom = Float.NaN;
+    private long contrastAt;
 
-    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense, String quality, boolean light, float reflectionStrength, float opacity,int surfaceTint) {
-        this.surfaceTint=surfaceTint;
+    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense,
+                String quality, boolean light, float reflectionStrength, float opacity, int surfaceTint) {
+        this(texture, anchor, wallpaper, radius, dense, quality, light, reflectionStrength, opacity,
+                surfaceTint, 0);
+    }
+
+    LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense,
+                String quality, boolean light, float reflectionStrength, float opacity, int surfaceTint,
+                int foreground) {
+        this(texture, anchor, wallpaper, radius, dense, quality, light, reflectionStrength, opacity,
+                surfaceTint, foreground, false);
+    }
+
+    static LucentGlass contrastBacking(Bitmap texture, View anchor, View wallpaper, float radius,
+                                       boolean light, int foreground) {
+        return new LucentGlass(texture, anchor, wallpaper, radius, false, "efficient", light, 0f, 1f,
+                0, foreground, true);
+    }
+
+    private LucentGlass(Bitmap texture, View anchor, View wallpaper, float radius, boolean dense,
+                        String quality, boolean light, float reflectionStrength, float opacity,
+                        int surfaceTint, int foreground, boolean backingOnly) {
+        this.surfaceTint = surfaceTint;
+        this.contrast = foreground == 0 ? null : new GlassContrast(light, foreground);
+        this.backingOnly = backingOnly;
         this.opacity = opacity;
         this.texture = texture;
+        this.hardwareTexture = texture != null && texture.getConfig() == Bitmap.Config.HARDWARE;
         this.anchor = anchor;
         this.wallpaper = wallpaper;
         this.radius = radius;
@@ -73,7 +108,8 @@ final class LucentGlass extends Drawable {
         cachedCanvas = null;
         opticalRim.reset();
         opticalRim.setFillType(Path.FillType.EVEN_ODD);
-        if (area.isEmpty()) return;
+        contrastZoom = Float.NaN;
+        if (area.isEmpty() || backingOnly) return;
         float curve = curve();
         float rim = Math.min(dense ? 6f : 5f, Math.min(area.width(), area.height()) * .10f);
         opticalRim.addRoundRect(area, curve, curve, Path.Direction.CW);
@@ -98,9 +134,9 @@ final class LucentGlass extends Drawable {
     }
 
     private void sampleLight(float tx, float ty, float zoom) {
-        if (texture == null || texture.getConfig() == Bitmap.Config.HARDWARE) return;
-        int x = Math.max(0, Math.min(texture.getWidth() - 1, Math.round((area.centerX() - tx) / zoom)));
-        int y = Math.max(0, Math.min(texture.getHeight() - 1, Math.round((area.centerY() - ty) / zoom)));
+        if (texture == null || hardwareTexture) return;
+        int x = textureCoordinate(area.centerX(), tx, zoom, texture.getWidth());
+        int y = textureCoordinate(area.centerY(), ty, zoom, texture.getHeight());
         if (sampleX >= 0 && Math.abs(x - sampleX) < 12 && Math.abs(y - sampleY) < 12) return;
         sampleX = x;
         sampleY = y;
@@ -113,10 +149,64 @@ final class LucentGlass extends Drawable {
     }
 
     private void updateTone(int lightness) {
-        int tone = light ? withAlpha(0xfff9ed, dense ? 125 - lightness / 8 : 92 - lightness / 9)
+        tone = light ? withAlpha(0xfff9ed, dense ? 125 - lightness / 8 : 92 - lightness / 9)
                 : withAlpha(0x14171a, dense ? 98 + lightness / 4 : 40 + lightness / 6);
         if (surfaceTint!=0) tone=withAlpha(surfaceTint,dense?177:139);
         toneFilter = new PorterDuffColorFilter(tone, PorterDuff.Mode.SRC_ATOP);
+    }
+
+    private int fallbackBackdrop() {
+        Drawable background = wallpaper == null ? null : wallpaper.getBackground();
+        if (background instanceof ColorDrawable) {
+            int color = ((ColorDrawable) background).getColor();
+            if (Color.alpha(color) == 255) return color;
+        }
+        return contrast.unknownBackdrop();
+    }
+
+    private int materialContrast(int pixel, int backdrop, int materialAlpha) {
+        int background = GlassContrast.composite(pixel, backdrop, Color.alpha(pixel));
+        if (!backingOnly) background = GlassContrast.material(pixel, background, tone, materialAlpha);
+        return contrast.requiredAlpha(background);
+    }
+
+    private void sampleContrast(float tx, float ty, float zoom, int materialAlpha) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (zoom == contrastZoom && (now - contrastAt <= 180
+                || (Math.abs(tx - contrastX) <= 20 && Math.abs(ty - contrastY) <= 20))) return;
+        contrastAt = now;
+        contrastX = tx;
+        contrastY = ty;
+        contrastZoom = zoom;
+        int backdrop = fallbackBackdrop();
+        if (hardwareTexture) {
+            contrastAlpha = materialContrast(backdrop, backdrop, materialAlpha);
+            return;
+        }
+        // Read a small grid only when the cached surface is new or moves across its backdrop.
+        contrastAlpha = 0;
+        for (int row = 0; row < 3; row++) {
+            float screenY = area.top + area.height() * (.20f + .30f * row);
+            int y = textureCoordinate(screenY, ty, zoom, texture.getHeight());
+            for (int column = 0; column < 3; column++) {
+                float screenX = area.left + area.width() * (.10f + .40f * column);
+                int x = textureCoordinate(screenX, tx, zoom, texture.getWidth());
+                contrastAlpha = Math.max(contrastAlpha, materialContrast(texture.getPixel(x, y), backdrop, materialAlpha));
+            }
+        }
+    }
+
+    private static int textureCoordinate(float point, float translation, float zoom, int size) {
+        return Math.max(0, Math.min(size - 1, Math.round((point - translation) / zoom)));
+    }
+
+    private void updateFallbackContrast(int fill) {
+        int backdrop = fallbackBackdrop();
+        if (contrastZoom == 0f && backdrop == contrastBackdrop) return;
+        contrastZoom = 0f;
+        contrastBackdrop = backdrop;
+        int background = backingOnly ? backdrop : GlassContrast.composite(fill, backdrop, Color.alpha(fill));
+        contrastAlpha = contrast.requiredAlpha(background);
     }
 
     private float curve() {
@@ -125,8 +215,8 @@ final class LucentGlass extends Drawable {
 
     @Override public void draw(Canvas canvas) {
         if (area.isEmpty()) return;
-        if (canvas.isHardwareAccelerated() && !dense && shader != null && wallpaper != null
-                && wallpaper.getWidth() > 0 && area.width() >= 48f && area.height() >= 28f) {
+        if (canvas.isHardwareAccelerated() && !backingOnly && !dense && shader != null && !hardwareTexture
+                && wallpaper != null && wallpaper.getWidth() > 0 && area.width() >= 48f && area.height() >= 28f) {
             anchor.getLocationOnScreen(offset);
             wallpaper.getLocationOnScreen(backdrop);
             int x = backdrop[0] - offset[0];
@@ -162,35 +252,50 @@ final class LucentGlass extends Drawable {
         float curve = curve();
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(null);
-        if (shader != null && wallpaper != null && wallpaper.getWidth() > 0 && wallpaper.getHeight() > 0) {
+        if (shader != null && (backingOnly || !hardwareTexture || canvas.isHardwareAccelerated())
+                && wallpaper != null && wallpaper.getWidth() > 0 && wallpaper.getHeight() > 0) {
             anchor.getLocationOnScreen(offset);
             wallpaper.getLocationOnScreen(backdrop);
             float zoom = Math.max(wallpaper.getWidth() / (float) texture.getWidth(),
                     wallpaper.getHeight() / (float) texture.getHeight());
-            matrix.setScale(zoom, zoom);
             float tx = backdrop[0] - offset[0] + (wallpaper.getWidth() - texture.getWidth() * zoom) / 2f;
             float ty = backdrop[1] - offset[1] + (wallpaper.getHeight() - texture.getHeight() * zoom) / 2f;
-            matrix.postTranslate(tx, ty);
-            if (!efficient) sampleLight(tx, ty, zoom);
-            shader.setLocalMatrix(matrix);
-            paint.setShader(shader);
-            paint.setColorFilter(toneFilter);
-            paint.setAlpha(Math.round((dense ? 248 : 233)*opacity));
-            canvas.drawRoundRect(area, curve, curve, paint);
-            if (!efficient && (dense || ultra)) {
-                float bend = ultra ? 1.037f : 1.023f;
-                matrix.postScale(bend, bend + .018f, area.centerX(), area.centerY());
+            int materialAlpha = Math.round((dense ? 248 : 233) * opacity);
+            if (!backingOnly) {
+                matrix.setScale(zoom, zoom);
+                matrix.postTranslate(tx, ty);
+                if (!efficient) sampleLight(tx, ty, zoom);
                 shader.setLocalMatrix(matrix);
-                paint.setAlpha(Math.round((ultra ? 172 : 125)*opacity));
-                canvas.drawPath(opticalRim, paint);
+                paint.setShader(shader);
+                paint.setColorFilter(toneFilter);
+                paint.setAlpha(materialAlpha);
+                canvas.drawRoundRect(area, curve, curve, paint);
+                if (!efficient && (dense || ultra)) {
+                    float bend = ultra ? 1.037f : 1.023f;
+                    matrix.postScale(bend, bend + .018f, area.centerX(), area.centerY());
+                    shader.setLocalMatrix(matrix);
+                    paint.setAlpha(Math.round((ultra ? 172 : 125) * opacity));
+                    canvas.drawPath(opticalRim, paint);
+                }
+                paint.setColorFilter(null);
+                paint.setShader(null);
             }
-            paint.setColorFilter(null);
-            paint.setShader(null);
+            if (contrast != null) sampleContrast(tx, ty, zoom, materialAlpha);
         } else {
-            paint.setColor(surfaceTint!=0 ? withAlpha(surfaceTint,dense?248:211) : light ? dense ? 0xffece8df : 0xc9ece8df : dense ? 0xff242a30 : 0xc9222830);
-            paint.setAlpha(Math.round(paint.getAlpha()*opacity));
+            int fill = surfaceTint != 0 ? withAlpha(surfaceTint, dense ? 248 : 211)
+                    : light ? (dense ? 0xffece8df : 0xc9ece8df) : (dense ? 0xff242a30 : 0xc9222830);
+            fill = withAlpha(fill, Math.round(Color.alpha(fill) * opacity));
+            if (!backingOnly) {
+                paint.setColor(fill);
+                canvas.drawRoundRect(area, curve, curve, paint);
+            }
+            if (contrast != null) updateFallbackContrast(fill);
+        }
+        if (contrastAlpha > 0) {
+            paint.setColor(withAlpha(contrast.tint, contrastAlpha));
             canvas.drawRoundRect(area, curve, curve, paint);
         }
+        if (backingOnly) return;
         paint.setAlpha(255);
         if (ultra && glint != null) {
             paint.setShader(glint);

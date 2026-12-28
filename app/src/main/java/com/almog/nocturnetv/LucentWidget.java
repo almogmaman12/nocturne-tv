@@ -1,11 +1,13 @@
 package com.almog.nocturnetv;
 
+import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -25,6 +27,7 @@ import android.os.StatFs;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -35,8 +38,12 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Native Home module with a fixed external footprint. Only the inner content changes.
@@ -233,6 +240,12 @@ final class LucentWidget extends LinearLayout {
 
     private ImageView artwork(Drawable icon, int width, int height, boolean crop) {
         ImageView art = new ImageView(getContext());
+        styleArtwork(art, width, height, crop);
+        art.setImageDrawable(icon);
+        return art;
+    }
+
+    private void styleArtwork(ImageView art, int width, int height, boolean crop) {
         LayoutParams size = new LayoutParams(dp(width), dp(height));
         size.setMarginEnd(dp(wide ? 9 : 6));
         art.setLayoutParams(size);
@@ -242,17 +255,16 @@ final class LucentWidget extends LinearLayout {
         backing.setColor(light ? 0x15002540 : 0x2900101a);
         art.setBackground(backing);
         art.setClipToOutline(true);
-        art.setImageDrawable(icon);
-        return art;
     }
 
-    private void meter(LinearLayout view, double fraction) {
+    private ProgressBar meter(LinearLayout view, double fraction) {
         ProgressBar progress = new ProgressBar(getContext(), null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000);
         progress.setProgress((int) Math.min(1000, Math.max(0, fraction * 1000)));
         progress.setProgressTintList(ColorStateList.valueOf(tint));
         progress.setProgressBackgroundTintList(ColorStateList.valueOf(light ? 0x38213c4a : 0x30ffffff));
         view.addView(progress, new LayoutParams(-1, dp(roomy ? 9 : 6)));
+        return progress;
     }
 
     void note(String text) {
@@ -423,6 +435,162 @@ final class LucentWidget extends LinearLayout {
         row.addView(details, new LayoutParams(0, -2, 1));
         addView(row);
         return art;
+    }
+
+    private static final long MOVIE_ROTATION_MS = 9_000;
+    private MovieRotation movies;
+
+    Runnable movieRotation(List<Jellyfin.Item> items, boolean offline, Jellyfin jellyfin,
+                           boolean animate, BooleanSupplier active) {
+        List<Jellyfin.Item> distinct = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        if (items != null) for (Jellyfin.Item item : items) {
+            if (ids.add(item.id)) distinct.add(item);
+        }
+        if (distinct.isEmpty()) {
+            empty(t("No media available", "אין מדיה זמינה"));
+            return null;
+        }
+        if (preview) {
+            jellyfin(distinct.get(0), offline);
+            return null;
+        }
+        movies = new MovieRotation(distinct, offline, jellyfin, animate, active);
+        watch(movies::start, movies::stop);
+        return movies::open;
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (movies != null) movies.sync();
+    }
+
+    private final class MovieRotation implements ViewTreeObserver.OnPreDrawListener {
+        private final List<Jellyfin.Item> items;
+        private final Jellyfin jellyfin;
+        private final boolean animate;
+        private final BooleanSupplier active;
+        private final Rect visibleBounds = new Rect();
+        private final LinearLayout content = row();
+        private final LinearLayout caption = column();
+        private final TextView name = value("");
+        private final TextView subtitle = detail("");
+        private final ProgressBar progress;
+        private final Runnable tick = this::advance;
+        private ImageView art;
+        private int position;
+        private boolean pending, requested;
+
+        MovieRotation(List<Jellyfin.Item> items, boolean offline, Jellyfin jellyfin,
+                      boolean animate, BooleanSupplier active) {
+            this.items = items;
+            this.jellyfin = jellyfin;
+            this.animate = animate;
+            this.active = active;
+            caption.addView(name);
+            if (roomy) caption.addView(subtitle);
+            progress = meter(caption, 0);
+            LinearLayout details = column();
+            details.addView(heading(offline ? t("Offline", "לא מחובר") : title));
+            details.addView(caption);
+            content.addView(details, new LayoutParams(0, -2, 1));
+            bind(false);
+            addView(content);
+        }
+
+        void open() { jellyfin.show(items.get(position)); }
+
+        void start() {
+            getViewTreeObserver().addOnPreDrawListener(this);
+            sync();
+        }
+
+        void stop() {
+            getViewTreeObserver().removeOnPreDrawListener(this);
+            freeze();
+            // Pending Jellyfin results target this view by tag. An unfilled image can retry on return.
+            art.setTag(null);
+            requested = art.getDrawable() != null;
+        }
+
+        @Override public boolean onPreDraw() {
+            sync();
+            return true;
+        }
+
+        private boolean visible() {
+            return observing && hasWindowFocus() && active.getAsBoolean() && getGlobalVisibleRect(visibleBounds);
+        }
+
+        void sync() {
+            boolean visible = visible();
+            if (visible && !requested) {
+                requested = true;
+                jellyfin.setArtwork(art, items.get(position));
+            }
+            if (!visible || hasFocus()) {
+                freeze();
+            } else if (!pending && items.size() > 1) {
+                pending = postDelayed(tick, MOVIE_ROTATION_MS);
+            }
+        }
+
+        private void freeze() {
+            if (pending) removeCallbacks(tick);
+            pending = false;
+            finishFade(caption);
+            finishFade(art);
+        }
+
+        private void advance() {
+            pending = false;
+            if (visible() && !hasFocus()) {
+                position = (position + 1) % items.size();
+                bind(true);
+            }
+            sync();
+        }
+
+        private void bind(boolean transitioning) {
+            Jellyfin.Item item = items.get(position);
+            if (art != null) {
+                art.setTag(null);
+                finishFade(art);
+                content.removeView(art);
+            }
+            int height = Math.min(heightDp - 17, 90);
+            art = new ImageView(getContext()) {
+                @Override public void setImageBitmap(Bitmap bitmap) {
+                    super.setImageBitmap(bitmap);
+                    if (bitmap != null && transitioning && this == art && visible() && !LucentWidget.this.hasFocus())
+                        fade(this);
+                }
+            };
+            styleArtwork(art, wide ? (int) (height * 1.25f) : 44, height, true);
+            art.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            content.addView(art, 0);
+            requested = false;
+            name.setText(item.title);
+            if (roomy) {
+                subtitle.setText(item.subtitle);
+                subtitle.setVisibility(TextUtils.isEmpty(item.subtitle) ? GONE : VISIBLE);
+            }
+            progress.setProgress((int) (item.progress * progress.getMax()));
+            progress.setVisibility(item.progress > 0 ? VISIBLE : GONE);
+            if (transitioning) fade(caption);
+        }
+
+        private void fade(View view) {
+            if (!animate || !ValueAnimator.areAnimatorsEnabled()) return;
+            view.setAlpha(.72f);
+            view.animate().alpha(1f).setDuration(220).start();
+        }
+
+        private void finishFade(View view) {
+            if (view.getAlpha() == 1f) return;
+            view.animate().cancel();
+            view.setAlpha(1f);
+        }
     }
 
     void network() {

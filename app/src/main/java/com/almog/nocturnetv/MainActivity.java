@@ -205,7 +205,10 @@ public final class MainActivity extends Activity {
     private LucentRail lucentNavigation;
     private LucentRail lucentDock;
     private View lucentPhoto;
-    private int lucentDockOrigin = Integer.MIN_VALUE;
+    private AppsDrawer appsDrawer;
+    private final List<String> drawerDock = new ArrayList<>();
+    private String drawerOrigin, drawerFocus;
+    private boolean drawerAllowed, drawerFolders, drawerRefreshPending;
     private ZenithField zenithField;
     private View zenithStage;
     private TextView zenithTitle;
@@ -344,8 +347,7 @@ public final class MainActivity extends Activity {
         handleUpdateIntent(intent);
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (isLucent() && lucentExpanded) {
-                lucentExpanded = false;
-                render("home", null);
+                closeAppsDrawer();
             } else if (!"home".equals(page)) render("home", homeFocus);
             if (zenithStage != null && animationMs() > 0) {
                 zenithStage.animate().cancel();
@@ -439,9 +441,7 @@ public final class MainActivity extends Activity {
             search = "";
             render("home", "nav:search");
         } else if (isLucent() && lucentExpanded) {
-            rememberLucentDock();
-            lucentExpanded = false;
-            render("home", "first:lucent-apps");
+            backFromDrawer();
         } else if (!"nav:home".equals(currentFocus())) {
             requestFocus("nav:home");
         } else if (!isDefaultHome()) {
@@ -469,7 +469,9 @@ public final class MainActivity extends Activity {
             if (focused != null && focused.isLongClickable()) return focused.performLongClick();
         }
         View prior = getCurrentFocus();
-        boolean handled = super.dispatchKeyEvent(event);
+        boolean handled = event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && openDrawerFrom(prior)
+                || super.dispatchKeyEvent(event);
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() >= KeyEvent.KEYCODE_DPAD_UP
                 && event.getKeyCode() <= KeyEvent.KEYCODE_DPAD_RIGHT && prior != getCurrentFocus()
                 && resumed && isLucent() && !safe()) sounds.navigation(profile);
@@ -658,6 +660,13 @@ public final class MainActivity extends Activity {
     }
 
     private void render(String target, String focus) {
+        // An asynchronous feed or package refresh must never turn the user's Save into an app launch.
+        if ("home".equals(target) && lucentExpanded && appsDrawer != null && appsDrawer.arranging()
+                && !editingHome && !curtain && !safe()) {
+            drawerRefreshPending = true;
+            return;
+        }
+        drawerRefreshPending = false;
         int scrollPosition = "home".equals(target) && target.equals(page) && pageScroll != null
                 && !"lucent:folder-filter".equals(focus)
                 ? pageScroll.getScrollY() : 0;
@@ -684,6 +693,8 @@ public final class MainActivity extends Activity {
         lucentWallpaper = null;
         widgetBoard = null;
         homeShell = null;
+        appsDrawer = null;
+        drawerAllowed = false;
         editHint = null;
         lucentLight = false;
         lucentShade = null;
@@ -758,7 +769,7 @@ public final class MainActivity extends Activity {
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (bottomNavigation) root.addView(navigation);
-        if ("home".equals(target) && isLucent() && !safe() && search.isEmpty() && !lucentExpanded && previewPreset == null) {
+        if ("home".equals(target) && isLucent() && !safe() && search.isEmpty() && previewPreset == null) {
             homeShell = root;
             scroll.setPadding(dp(38), dp(4), dp(38), 0);
             scroll.setClipToPadding(true);
@@ -796,7 +807,14 @@ public final class MainActivity extends Activity {
                 ? ("home".equals(target) ? firstHomeFocus() : firstContentFocus()) : focus;
         root.post(() -> {
             if (root.isAttachedToWindow() && target.equals(page) && !isFinishing()) {
-                requestFocus(initial);
+                if ("home".equals(target) && lucentExpanded && drawerAllowed) {
+                    String goal = focus != null && (focus.startsWith("app:apps:") || focus.startsWith("library:")
+                            || "lucent:folder-filter".equals(focus)) ? focus : drawerFocus;
+                    showAppsDrawer(goal, false);
+                } else {
+                    if ("home".equals(target) && !drawerAllowed && search.isEmpty()) lucentExpanded = false;
+                    requestFocus(initial);
+                }
                 if (scrollPosition > 0 && homeShell == null) scroll.scrollTo(0, scrollPosition);
             }
         });
@@ -830,7 +848,7 @@ public final class MainActivity extends Activity {
     private String firstHomeFocus() {
         if (isLucent() && !safe() && search.isEmpty()) {
             return focusTargets.keySet().stream().filter(id -> id.startsWith("app:lucent:"))
-                    .findFirst().orElse(focusTargets.containsKey("first:lucent-apps") ? "first:lucent-apps" : "nav:home");
+                    .findFirst().orElse("nav:home");
         }
         return focusTargets.keySet().stream()
                 .filter(id -> id.startsWith("app:") || id.startsWith("media:"))
@@ -887,7 +905,7 @@ public final class MainActivity extends Activity {
         if (navigation != bar) {
             navigation.setPadding(dp(4), dp(3), dp(8), dp(3));
             lucentNavigation = new LucentRail(this, false, lucentLight);
-            lucentNavigation.setBackground(lucentGlass(lucentNavigation, 29, false));
+            lucentNavigation.setBackground(lucentGlass(lucentNavigation, 29, false, lucentTextColor(WHITE)));
             lucentNavigation.addView(navigation, new FrameLayout.LayoutParams(-2, -2));
             bar.addView(lucentNavigation);
         }
@@ -929,8 +947,11 @@ public final class MainActivity extends Activity {
             });
             StateListDrawable clockSurface = new StateListDrawable();
             clockSurface.addState(new int[]{android.R.attr.state_focused}, shape(lucentLight ? 0xffe4edf1 : 0xff34485a, 19));
+            int clockForeground = (showStatus ? status : lucentClockDate).getCurrentTextColor();
             clockSurface.addState(new int[]{}, profile.enabled("lucentClockFrame", false)
-                    ? lucentGlass(indicators, 19, false) : shape(Color.TRANSPARENT, 19));
+                    ? lucentGlass(indicators, 19, false, clockForeground)
+                    : LucentGlass.contrastBacking(wallpaperSample(activeWallpaperKey), indicators,
+                            lucentWallpaper, dp(19), lucentLight, clockForeground));
             indicators.setBackground(clockSurface);
             HomeLayouts.Layout active = currentComposition();
             if (active != null && active.clockStart) {
@@ -971,6 +992,7 @@ public final class MainActivity extends Activity {
         }
         if (isLucent() && !safe()) {
             button.setBackgroundColor(Color.TRANSPARENT);
+            button.setTextColor(lucentTextColor(WHITE));
             int iconId;
             switch (id) {
                 case "search": iconId = R.drawable.lucent_nav_search; break;
@@ -1213,6 +1235,10 @@ public final class MainActivity extends Activity {
     }
 
     private Drawable lucentGlass(View anchor, int radius, boolean dense) {
+        return lucentGlass(anchor, radius, dense, 0);
+    }
+
+    private Drawable lucentGlass(View anchor, int radius, boolean dense, int foreground) {
         String wallpaper = isLucent() && !safe() && activeWallpaperKey!=null ? activeWallpaperKey : profile.get("wallpaper", "aurora");
         android.graphics.Bitmap material = wallpaperSample(wallpaper);
         String corners = profile.get("lucentCorners","round");
@@ -1221,7 +1247,7 @@ public final class MainActivity extends Activity {
         return new LucentGlass(material, anchor, lucentWallpaper, dp(radius*factor), dense,
                 profile.get("lucentQuality", "balanced"), lucentLight,
                 "soft".equals(profile.get("lucentReflection", "normal")) ? .60f : 1f,
-                "clear".equals(glass) ? .67f : "airy".equals(glass) ? .83f : 1f,palette!=null && palette.tint?palette.surface:0);
+                "clear".equals(glass) ? .67f : "airy".equals(glass) ? .83f : 1f,palette!=null && palette.tint?palette.surface:0, foreground);
     }
 
     private HomeLayouts.Layout currentComposition() {
@@ -2309,7 +2335,13 @@ public final class MainActivity extends Activity {
     private LucentWeather weather;
     private boolean hasMediaWidgets() {
         HomeLayouts.Layout layout = currentComposition();
-        return layout != null && (layout.modules.contains("resume") || layout.modules.contains("latest"));
+        if (layout == null) return false;
+        for (String key : layout.modules) {
+            if ("resume".equals(key) || "latest".equals(key)) return true;
+            List<String> stack = layout.stacks.get(key);
+            if (stack != null && (stack.contains("resume") || stack.contains("latest"))) return true;
+        }
+        return false;
     }
 
     private void chooseCity() {
@@ -2433,7 +2465,12 @@ public final class MainActivity extends Activity {
             case "resume": case "latest":
                 List<Jellyfin.Item> items = feed == null ? null : key.equals("resume") ? feed.resume : feed.movies;
                 if (items == null || items.isEmpty()) card.empty(t("No media available", "אין מדיה זמינה"));
-                else {
+                else if ("latest".equals(key)) {
+                    Runnable movie = card.movieRotation(items, feed.offline, jellyfin, animationMs() > 0,
+                            () -> resumed && "home".equals(page) && !lucentExpanded && !editingHome && !curtain
+                                    && !safe() && phonePreview == null && layoutPreview == null && previewPreset == null);
+                    if (movie != null) click = movie;
+                } else {
                     Jellyfin.Item item = items.get(0);
                     loadVisibleArtwork(card.jellyfin(item, feed.offline), item, false);
                     click = () -> jellyfin.show(item);
@@ -3039,15 +3076,6 @@ public final class MainActivity extends Activity {
         return tile;
     }
 
-    private void renderFolderStrip() {
-        LinearLayout strip = carousel();
-        for (String name : preferredFolders(folderTree().roots())) {
-            LinearLayout tile = folderTile(name, "library:folder:" + name, () -> openFolder(name));
-            tile.setOnLongClickListener(view -> { manageCategory(name); return true; });
-            strip.addView(tile);
-        }
-    }
-
     private LinearLayout folderSheet(String title) {
         LinearLayout panel = vertical();
         panel.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -3500,17 +3528,15 @@ public final class MainActivity extends Activity {
             int slot = homeShell.indexOfChild(pageScroll) + (dockTop ? 0 : 1);
             homeShell.addView(fixed, slot, new LinearLayout.LayoutParams(-1, -2));
         }
-        if (!lucentExpanded) {
-            if (!editingHome && profile.enabled("lucentMedia", false) && !hidden.contains("resume")
-                    && (active == null || !active.modules.contains("resume"))
-                    && feed != null && !feed.resume.isEmpty()) {
-                addMediaRow("resume", t("Continue Watching", "המשך צפייה"),
-                        feed.resume.subList(0, Math.min(3, feed.resume.size())));
-            }
-            if (!editingHome && (active == null || !active.modules.contains("calendar"))) renderHomeAgenda();
-            showPersonalModules(active);
-            if (homeShell == null && !dockTop) body.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+        if (!editingHome && profile.enabled("lucentMedia", false) && !hidden.contains("resume")
+                && (active == null || !active.modules.contains("resume"))
+                && feed != null && !feed.resume.isEmpty()) {
+            addMediaRow("resume", t("Continue Watching", "המשך צפייה"),
+                    feed.resume.subList(0, Math.min(3, feed.resume.size())));
         }
+        if (!editingHome && (active == null || !active.modules.contains("calendar"))) renderHomeAgenda();
+        showPersonalModules(active);
+        if (homeShell == null && !dockTop) body.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         body = fixed;
         if (!dockItems.isEmpty()) {
             LucentRail rail = new LucentRail(this, true, lucentLight);
@@ -3619,105 +3645,214 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams railSize = new LinearLayout.LayoutParams(railWidth, -2);
             railSize.gravity = Gravity.CENTER_HORIZONTAL;
             body.addView(rail, railSize);
-            int origin = lucentDockOrigin;
-            lucentDockOrigin = Integer.MIN_VALUE;
-            if (origin != Integer.MIN_VALUE && animationMs() > 0) rail.post(() -> {
-                if (!rail.isAttachedToWindow()) return;
-                int[] position = new int[2];
-                rail.getLocationOnScreen(position);
-                rail.setTranslationY(origin - position[1]);
-                rail.animate().translationY(0f).setDuration(motionDuration(360)).setInterpolator(LucentRail.SETTLE).start();
-            });
         }
         if (editingHome) showHomeEditBar();
-        if (!hidden.contains("apps") && !editingHome) {
-            String label = lucentExpanded ? t("Hide all apps", "הסתרת כל האפליקציות") : t("All apps", "כל האפליקציות");
-            TextView control = text(label, 14, WHITE, true);
-            control.setGravity(Gravity.CENTER);
-            control.setPaddingRelative(dp(17), 0, dp(17), 0);
-            focusable(control, "first:lucent-apps", 0xff243b53, 20, false, () -> {
-                rememberLucentDock();
-                lucentExpanded = !lucentExpanded;
-                lucentCategory = null;
-                render("home", lucentExpanded && !visible.isEmpty()
-                        ? "app:apps:" + visible.get(0).id : "first:lucent-apps");
-            });
-            LinearLayout.LayoutParams controlSize = new LinearLayout.LayoutParams(-2, dp(35));
-            controlSize.topMargin = dp(9);
-            controlSize.setMarginStart(dp(6));
-            body.addView(control, controlSize);
-            StateListDrawable material = new StateListDrawable();
-            GradientDrawable selected = shape(0xff405b76, 20);
-            if (lucentLight) selected.setColor(0xffe3edf4);
-            focusStroke(selected,1,lucentLight ? 0xff567383 : 0xffd5eaff);
-            material.addState(new int[]{android.R.attr.state_focused}, selected);
-            material.addState(new int[]{}, lucentGlass(control, 20, false));
-            control.setBackground(material);
-            if (lucentExpanded) renderLucentAppLibrary(visible);
+        drawerAllowed = homeShell != null && !hidden.contains("apps") && !editingHome
+                && phonePreview == null && layoutPreview == null && previewPreset == null;
+        drawerDock.clear();
+        for (int i = dockPage * 6; i < Math.min(dockItems.size(), (dockPage + 1) * 6); i++)
+            drawerDock.add(dockItems.get(i));
+        if (drawerAllowed) {
+            List<View> preview = new ArrayList<>();
+            int columns = Math.max(5, drawerDock.size());
+            for (App app : orderedLibrary(visible)) {
+                if (!drawerDock.contains(app.id)) preview.add(drawerArtwork(app));
+                if (preview.size() == columns) break;
+            }
+            int screenWidth = getResources().getConfiguration().screenWidthDp;
+            int height = dp(Math.max(40, (screenWidth - 92 - 18 * (columns - 1)) * .5625f / columns));
+            View edge = AppsDrawer.peek(this, preview, rtl(), columns, height);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(preview.isEmpty() ? 21 : 41));
+            if (dockTop || active != null && active.navigationBottom) {
+                size.setMarginStart(dp(38));
+                size.setMarginEnd(dp(38));
+                homeShell.addView(edge, size);
+            } else {
+                fixed.setPaddingRelative(dp(38), 0, dp(38), 0);
+                fixed.addView(edge, size);
+            }
         }
         body = content;
     }
 
-    private void rememberLucentDock() {
-        if (lucentDock == null || animationMs() <= 0) return;
-        int[] position = new int[2];
-        lucentDock.getLocationOnScreen(position);
-        lucentDockOrigin = position[1];
+    private List<App> orderedLibrary(List<App> visible) {
+        List<App> filtered = new ArrayList<>(visible);
+        String order = profile.get("lucentLibraryOrder", "manual");
+        if ("name".equals(order)) {
+            Collator collator = Collator.getInstance(locale());
+            filtered.sort((a,b) -> collator.compare(a.label, b.label));
+        } else if ("newest".equals(order)) {
+            filtered.sort(java.util.Comparator.comparingLong((App a) -> a.installed).reversed());
+        } else if ("recent".equals(order) || "frequent".equals(order) && suggestionsEnabled()) {
+            List<App> priority = namedApps("recent".equals(order) ? profile.list("recents") : recommendations.ranked(), false);
+            priority.retainAll(filtered);
+            filtered.removeAll(priority);
+            filtered.addAll(0, priority);
+        }
+        return filtered;
     }
 
-    private void renderLucentAppLibrary(List<App> visible) {
-        LinearLayout parent = body;
-        LinearLayout library = vertical();
-        library.setPadding(dp(10), dp(6), dp(10), dp(9));
-        library.setClipChildren(false);
-        library.setBackground(lucentGlass(library, 21, true));
-        LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-1, -2);
-        space.topMargin = dp(12);
-        parent.addView(library, space);
-        if (animationMs() > 0 && lucentCategory == null) {
-            library.setAlpha(.35f);
-            library.setTranslationY(dp(16));
-            library.animate().alpha(1f).translationY(0f).setInterpolator(LucentRail.SETTLE).setDuration(motionDuration(310)).start();
+    private ImageView drawerArtwork(App app) {
+        ImageView image = new ImageView(this);
+        Drawable artwork = app.banner == null ? app.icon : app.banner;
+        image.setImageDrawable(artwork == null ? getDrawable(R.drawable.launcher_icon) : cloneIcon(artwork));
+        image.setScaleType(app.banner == null ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+        if (app.banner == null) image.setPadding(dp(10), dp(10), dp(10), dp(10));
+        return image;
+    }
+
+    private AppsDrawer.Item drawerItem(String token) {
+        if (token.startsWith("folder:")) {
+            String name = token.substring(7);
+            return new AppsDrawer.Item("library:folder:" + name, name, folderPreview(name),
+                    () -> { playConfirmation(); openFolder(name); }, () -> manageCategory(name));
         }
-        body = library;
+        App app = apps.get(token);
+        String id = "app:apps:" + token;
+        return new AppsDrawer.Item(id, app.label, drawerArtwork(app),
+                () -> { playConfirmation(); launchApp(app); }, () -> appMenu("apps", app, id));
+    }
+
+    private boolean openDrawerFrom(View origin) {
+        if (!drawerAllowed || homeShell == null || appsDrawer != null || !appsLoaded || origin == null
+                || !"home".equals(page) || !search.isEmpty() || editingHome || curtain) return false;
+        String id = currentFocus();
+        // Bottom navigation and top-docked layouts keep every intervening row reachable.
+        if (origin.focusSearch(View.FOCUS_DOWN) != null) return false;
+        drawerOrigin = id;
+        lucentCategory = null;
+        drawerFolders = false;
+        drawerFocus = null;
+        lucentExpanded = true;
+        showAppsDrawer(null, true);
+        return true;
+    }
+
+    private void showAppsDrawer(String preferred, boolean animate) {
+        if (homeShell == null || !drawerAllowed || !lucentExpanded) return;
         List<String> categories = preferredFolders(profile.categoriesList());
         if (!categories.contains(lucentCategory)) lucentCategory = null;
-        if (!categories.isEmpty()) {
-            renderFolderStrip();
-            List<String> names = new ArrayList<>();
-            List<Runnable> select = new ArrayList<>();
-            names.add(t("All apps", "כל האפליקציות"));
-            select.add(() -> selectLucentCategory(null));
-            for (String category : categories) {
-                names.add(category);
-                select.add(() -> selectLucentCategory(category));
-            }
-            action(lucentCategory == null ? t("Filter by folder", "סינון לפי תיקייה") : lucentCategory,
-                    "lucent:folder-filter", () -> menu(t("App folders", "תיקיות אפליקציות"), names, select));
-        }
-        List<App> filtered = new ArrayList<>(visible);
-        if (lucentCategory != null) {
-            filtered = namedApps(folderMembers(lucentCategory), false);
+        if (categories.isEmpty()) drawerFolders = false;
+        List<AppsDrawer.Item> dock = new ArrayList<>(), grid = new ArrayList<>(), actions = new ArrayList<>();
+        String title = t("Apps", "אפליקציות");
+        if (drawerFolders) {
+            title = t("Folders", "תיקיות");
+            for (String name : preferredFolders(folderTree().roots())) grid.add(drawerItem("folder:" + name));
+        } else if (lucentCategory != null) {
+            title = lucentCategory;
+            for (App app : namedApps(folderMembers(lucentCategory), false)) grid.add(drawerItem(app.id));
         } else {
-            Map<String,String> sorts=libraryOrders();
-            String order=profile.get("lucentLibraryOrder","manual");
-            if (!sorts.containsKey(order)) order="manual";
-            action(t("Sort apps","מיון אפליקציות")+"  ·  "+sorts.get(order),"library:sort",this::librarySort);
-            if ("name".equals(order)) {
-                Collator collator=Collator.getInstance(locale());
-                filtered.sort((a,b)->collator.compare(a.label,b.label));
-            } else if ("newest".equals(order)) {
-                filtered.sort(java.util.Comparator.comparingLong((App a)->a.installed).reversed());
-            } else if ("recent".equals(order) || "frequent".equals(order)) {
-                List<String> ranked="recent".equals(order)?profile.list("recents"):recommendations.ranked();
-                List<App> priority=namedApps(ranked,false);
-                filtered.removeAll(priority);
-                filtered.addAll(0,priority);
-            }
+            for (String token : drawerDock) dock.add(drawerItem(token));
+            java.util.Set<String> shown = new java.util.HashSet<>(drawerDock);
+            for (App app : orderedLibrary(visibleApps())) if (shown.add(app.id)) grid.add(drawerItem(app.id));
         }
-        addAppsRow("apps", lucentCategory == null ? "" : lucentCategory, filtered,
-                appsLoaded ? t("No apps to show", "אין אפליקציות להצגה") : t("Loading applications…", "טוען אפליקציות…"));
-        body = parent;
+        if (drawerFolders || lucentCategory != null) {
+            actions.add(new AppsDrawer.Item("library:all", t("Apps", "אפליקציות"), null, this::showAllDrawerApps, null));
+            actions.add(new AppsDrawer.Item("lucent:folder-filter", t("Filter by folder", "סינון לפי תיקייה"), null,
+                    this::drawerFilter, null));
+        } else {
+            if (!categories.isEmpty()) actions.add(new AppsDrawer.Item("library:folders", t("Folders", "תיקיות"),
+                    null, () -> { drawerFolders = true; showAppsDrawer(null, false); }, this::drawerFilter));
+            actions.add(new AppsDrawer.Item("library:sort", t("Sort", "מיון"), null, this::librarySort, null));
+        }
+        actions.add(new AppsDrawer.Item("library:search", t("Search", "חיפוש"), null,
+                () -> render("search", "first:query"), null));
+        int column = drawerOrigin != null && drawerOrigin.startsWith("app:lucent:")
+                ? drawerDock.indexOf(drawerOrigin.substring("app:lucent:".length())) : 0;
+        int top = -1;
+        if (lucentDock != null && animate) {
+            int[] location = new int[2];
+            lucentDock.getLocationOnScreen(location);
+            top = location[1] + dp(34);
+        }
+        FrameLayout frame = (FrameLayout) homeShell.getParent();
+        if (appsDrawer != null) frame.removeView(appsDrawer);
+        appsDrawer = new AppsDrawer(this, rtl(), animationMs(), TypographyStudio.highContrast(profile), title,
+                dock, grid, actions, key -> { drawerFocus = key; homeFocus = key; },
+                drawerFolders || lucentCategory != null || profile.readOnly() ? null : this::saveDrawerOrder,
+                this::backFromDrawer, () -> { if (drawerRefreshPending) render("home", drawerFocus); });
+        homeShell.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        homeShell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        frame.addView(appsDrawer, new FrameLayout.LayoutParams(-1, -1));
+        appsDrawer.show(preferred, column, top, animate);
+        LinearLayout shell = homeShell;
+        shell.animate().cancel();
+        if (animate && animationMs() > 0) {
+            shell.animate().alpha(0f).translationY(-dp(58)).setDuration(motionDuration(175))
+                    .setInterpolator(LucentRail.SETTLE).withEndAction(() -> {
+                        if (homeShell == shell && appsDrawer != null) shell.setVisibility(View.INVISIBLE);
+                    }).start();
+        } else shell.setVisibility(View.INVISIBLE);
+    }
+
+    private void drawerFilter() {
+        List<String> names = new ArrayList<>();
+        List<Runnable> select = new ArrayList<>();
+        names.add(t("All apps", "כל האפליקציות"));
+        select.add(this::showAllDrawerApps);
+        for (String category : preferredFolders(profile.categoriesList())) {
+            names.add(category);
+            select.add(() -> { lucentCategory = category; drawerFolders = false; showAppsDrawer(null, false); });
+        }
+        menu(t("Filter by folder", "סינון לפי תיקייה"), names, select);
+    }
+
+    private void showAllDrawerApps() {
+        drawerFolders = false;
+        lucentCategory = null;
+        showAppsDrawer("library:folders", false);
+    }
+
+    private void saveDrawerOrder(List<String> keys) {
+        List<String> order = new ArrayList<>(), visible = new ArrayList<>();
+        for (String key : keys) order.add(key.substring("app:apps:".length()));
+        for (App app : visibleApps()) visible.add(app.id);
+        try {
+            if (!profile.saveGridOrder(DrawerGrid.mergeOrder(profile.list("appOrder"), visible, order)))
+                toast(t("Could not save the new order. Your previous order is unchanged.",
+                        "לא ניתן לשמור את הסדר החדש. הסדר הקודם נשמר."));
+            render("home", drawerFocus);
+        } catch (IllegalArgumentException stale) {
+            toast(t("The app list changed. Try moving again.", "רשימת האפליקציות השתנתה. נסו להזיז שוב."));
+            render("home", drawerFocus);
+        }
+    }
+
+    private void backFromDrawer() {
+        if (appsDrawer != null && appsDrawer.arranging()) { appsDrawer.finishMove(false); return; }
+        if (drawerFolders || lucentCategory != null) { showAllDrawerApps(); return; }
+        closeAppsDrawer();
+    }
+
+    private void closeAppsDrawer() {
+        lucentExpanded = false;
+        drawerFocus = null;
+        drawerFolders = false;
+        lucentCategory = null;
+        AppsDrawer leaving = appsDrawer;
+        appsDrawer = null;
+        if (leaving == null || homeShell == null || drawerRefreshPending) { render("home", drawerOrigin); return; }
+        FrameLayout frame = (FrameLayout) homeShell.getParent();
+        homeShell.animate().cancel();
+        homeShell.setVisibility(View.VISIBLE);
+        homeShell.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        homeShell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        leaving.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        leaving.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        requestFocus(focusTargets.containsKey(drawerOrigin) ? drawerOrigin : firstHomeFocus());
+        leaving.animate().cancel();
+        if (animationMs() > 0) {
+            leaving.animate().alpha(0f).translationY(dp(64)).setDuration(motionDuration(185))
+                    .setInterpolator(LucentRail.SETTLE).withEndAction(() -> frame.removeView(leaving)).start();
+            homeShell.setAlpha(.1f);
+            homeShell.setTranslationY(-dp(44));
+            homeShell.animate().alpha(1f).translationY(0f).setDuration(motionDuration(270))
+                    .setInterpolator(LucentRail.SETTLE).start();
+        } else {
+            frame.removeView(leaving);
+            homeShell.setAlpha(1f);
+            homeShell.setTranslationY(0f);
+        }
     }
 
     private Map<String,String> libraryOrders() {
@@ -3746,11 +3881,6 @@ public final class MainActivity extends Activity {
         actions.add(()->showPersonalAppOverlay(recent,namedApps(resolveSmart("installed",
                 java.util.Collections.emptyList()),false)));
         menu(t("Sort apps","מיון אפליקציות"),labels,actions);
-    }
-
-    private void selectLucentCategory(String category) {
-        lucentCategory = category;
-        render("home", "lucent:folder-filter");
     }
 
     private void renderHome() {
@@ -4536,6 +4666,11 @@ public final class MainActivity extends Activity {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         if (isLucent() && !safe()) {
+            if (appsDrawer != null && appsDrawer.canArrange(focus)) {
+                AppsDrawer drawer = appsDrawer;
+                labels.add(t("Move in grid", "הזזה ברשת"));
+                actions.add(() -> { if (appsDrawer == drawer) drawer.beginMove(focus); });
+            }
             labels.add(t("Edit Home visually", "עריכה חזותית של הבית"));
             actions.add(this::beginHomeEdit);
             labels.add(t("Rename app","שינוי שם האפליקציה"));
@@ -4560,12 +4695,14 @@ public final class MainActivity extends Activity {
             labels.add(t("Manage categories", "ניהול קטגוריות"));
             actions.add(() -> appCategories(app, focus));
         }
-        if ("favorites".equals(row) || "apps".equals(row)) {
+        if ("favorites".equals(row) || "apps".equals(row) && appsDrawer == null) {
             List<String> order = new ArrayList<>();
             if ("favorites".equals(row)) order.addAll(profile.list("favorites"));
             else for (App visible : visibleApps()) order.add(visible.id);
             addMoveOptions(labels, actions, order, app.id, () -> {
-                profile.setList("favorites".equals(row) ? "favorites" : "appOrder", order);
+                if ("favorites".equals(row)) profile.setList("favorites", order);
+                else if (!profile.saveGridOrder(DrawerGrid.mergeOrder(profile.list("appOrder"), order, order)))
+                    toast(t("Could not save the new order.", "לא ניתן לשמור את הסדר החדש."));
                 render("home", focus);
             });
         }
@@ -4619,7 +4756,7 @@ public final class MainActivity extends Activity {
         dialog.show();styleLucentDialog(dialog);
         dialog.getWindow().setLayout(dp(365),dp(440));
         rows.getChildAt(0).setFocusableInTouchMode(true);rows.getChildAt(0).requestFocus();
-        animateLucentOverlay(panel,focusTargets.get(focus));
+        animateLucentOverlay(panel,appsDrawer == null ? focusTargets.get(focus) : appsDrawer.findViewWithTag(focus));
     }
 
     private void appCategories(App app, String focus) {

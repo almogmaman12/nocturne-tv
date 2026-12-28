@@ -365,6 +365,211 @@ public final class DeviceLab extends Instrumentation {
         }
     }
 
+    private static java.lang.reflect.Field homeField(String name) throws Exception {
+        java.lang.reflect.Field field = MainActivity.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private void drawerKey(MainActivity activity, int key) {
+        check(activity.hasWindowFocus() && !activity.isFinishing(), "input limited to foreground lab");
+        sendKeyDownUpSync(key);
+        waitForIdleSync();
+    }
+
+    private String focusedKey(MainActivity activity) {
+        android.view.View view = activity.getCurrentFocus();
+        return view == null ? "" : String.valueOf(view.getTag());
+    }
+
+    private boolean containsLabel(android.view.View view, String text) {
+        if (view instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView)view).getText())) return true;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for (int i=0; i<group.getChildCount(); i++) if (containsLabel(group.getChildAt(i),text)) return true;
+        }
+        return false;
+    }
+
+    private void drawerTrial(Context c, MainActivity activity, String sourceSettings) throws Exception {
+        String scratch="lab-wall-"+java.util.UUID.randomUUID();
+        Context isolated = new android.content.ContextWrapper(c) {
+            @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
+                return super.getSharedPreferences(name.startsWith("nocturne_ui") ? scratch : name,mode);
+            }
+        };
+        java.lang.reflect.Field settings=homeField("profile"), layout=homeField("composition"),
+                schedule=homeField("scheduledComposition"), feed=homeField("feed"), overlay=homeField("appsDrawer");
+        java.lang.reflect.Method render=MainActivity.class.getDeclaredMethod("render",String.class,String.class);
+        render.setAccessible(true);
+        Object previous=settings.get(activity), prior=layout.get(activity), scheduled=schedule.get(activity);
+        Object oldFeed=feed.get(activity);
+        boolean he="he".equals(language), movie="moviecycle".equals(screen);
+        int down=android.view.KeyEvent.KEYCODE_DPAD_DOWN, up=android.view.KeyEvent.KEYCODE_DPAD_UP;
+        int next=he?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+        int back=android.view.KeyEvent.KEYCODE_BACK, ok=android.view.KeyEvent.KEYCODE_DPAD_CENTER;
+        try {
+            for(int i=0;i<40 && !homeField("appsLoaded").getBoolean(activity);i++) android.os.SystemClock.sleep(100);
+            waitForIdleSync();
+            check(homeField("appsLoaded").getBoolean(activity),"package discovery");
+            Profile sample=new Profile(isolated);
+            sample.importJson(sourceSettings);
+            sample.setList("hiddenRows",java.util.Collections.emptyList());
+            sample.setList("hidden",java.util.Collections.emptyList());
+            sample.set("smartDock",false);
+            sample.set("lucentLibraryOrder","manual");
+            sample.set("reduceMotion","draweredit".equals(screen) && he);
+            HomeLayouts.Layout scene=new HomeLayouts.Layout();
+            scene.customDock=true;
+            scene.navigationBottom="drawerbottom".equals(screen);
+            scene.dockTop="drawertop".equals(screen);
+            java.util.Map<?,?> discovered=(java.util.Map<?,?>)homeField("apps").get(activity);
+            for(String pkg:Arrays.asList("il.co.partnertv.atv","org.jellyfin.androidtv","com.netflix.ninja",
+                    "com.spotify.tv.android","com.almog.spotv")) if(discovered.containsKey(pkg)) scene.apps.add(pkg);
+            for(Object id:discovered.keySet()) if(scene.apps.size()<5 && !scene.apps.contains(id)) scene.apps.add((String)id);
+            check(scene.apps.size()==5 && discovered.size()>11,"installed app rows");
+            if ("drawertall".equals(screen)) {
+                for(Object id:discovered.keySet()) if(scene.apps.size()<6 && !scene.apps.contains(id)) scene.apps.add((String)id);
+            }
+            scene.modules.add("clock");
+            scene.cells.put("clock",new HomeGrid.Cell(1,0,3,3));
+            if(movie) {
+                scene.modules.add("latest");
+                scene.cells.put("latest",new HomeGrid.Cell(5,0,5,3));
+            }
+            org.json.JSONArray movies=new org.json.JSONArray();
+            for(int id:new int[]{1,1,2,3}) movies.put(new org.json.JSONObject()
+                    .put("id",String.format(java.util.Locale.ROOT,"%032d",id)).put("title","Film "+id));
+            Jellyfin.Feed demo=new Jellyfin.Feed(new org.json.JSONObject().put("movies",movies),false,"lab-local");
+            runOnMainSync(()->{
+                try {
+                    settings.set(activity,sample);
+                    layout.set(activity,scene);
+                    schedule.set(activity,null);
+                    if(movie) feed.set(activity,demo);
+                    render.invoke(activity,"home","app:lucent:"+scene.apps.get(1));
+                } catch(Exception failure){throw new AssertionError(failure);}
+            });
+            waitForIdleSync();
+            android.os.SystemClock.sleep(480);
+            String origin=focusedKey(activity);
+            check(origin.equals("app:lucent:"+scene.apps.get(1)),"focus second dock item");
+            if (movie) {
+                android.view.View card=activity.getWindow().getDecorView().findViewWithTag("widget:latest");
+                check(card!=null && containsLabel(card,"Film 1"),"first title");
+                android.os.SystemClock.sleep(9800);
+                check(containsLabel(card,"Film 2"),"distinct title, duplicate skipped");
+                runOnMainSync(card::requestFocus);
+                waitForIdleSync();
+                check(card.isFocused(),"movie focus");
+                android.os.SystemClock.sleep(9550);
+                check(containsLabel(card,"Film 2"),"focused movie paused");
+                return;
+            }
+            if ("drawerhome".equals(screen)) android.os.SystemClock.sleep(4500);
+            if (scene.navigationBottom || scene.dockTop) {
+                drawerKey(activity,down);
+                android.os.SystemClock.sleep(350);
+                String intermediary = focusedKey(activity);
+                check(overlay.get(activity)==null && intermediary.startsWith(scene.navigationBottom ? "nav:" : "widget:"),
+                        "intervening content remains reachable");
+                android.os.SystemClock.sleep(3100);
+                origin=intermediary;
+            }
+            drawerKey(activity,down);
+            android.os.SystemClock.sleep(480);
+            AppsDrawer drawer=(AppsDrawer)overlay.get(activity);
+            check(drawer!=null && drawer.isShown() && drawer.hasFocus(),"single Down opens the grid");
+            String first=focusedKey(activity);
+            check(first.startsWith("app:apps:") && !scene.apps.contains(first.substring(9)),"next row excludes dock");
+            if ("draweredit".equals(screen)) {
+                check(drawer.canArrange(first),"movable app");
+                String before=sample.json();
+                int beforeX=activity.getCurrentFocus().getLeft();
+                runOnMainSync(()->drawer.beginMove(first));
+                drawerKey(activity,next);
+                android.os.SystemClock.sleep(370);
+                int afterX=activity.getCurrentFocus().getLeft();
+                check(he ? afterX<beforeX : afterX>beforeX,"artwork moved before commit");
+                check(drawer.arranging() && first.equals(focusedKey(activity)),"move follows selected artwork");
+                android.os.SystemClock.sleep(4400);
+                drawerKey(activity,back);
+                android.os.SystemClock.sleep(310);
+                check(!drawer.arranging() && before.equals(sample.json()),"rollback with Back");
+                check(beforeX==activity.getCurrentFocus().getLeft(),"rollback restores physical tile");
+                runOnMainSync(()->drawer.beginMove(first));
+                drawerKey(activity,next);
+                runOnMainSync(()->{
+                    try {render.invoke(activity,"home",first);}
+                    catch(Exception failure) {throw new AssertionError(failure);}
+                });
+                waitForIdleSync();
+                check(overlay.get(activity)==drawer && drawer.arranging(),"feed update cannot turn OK into launch");
+                drawerKey(activity,ok);
+                android.os.SystemClock.sleep(450);
+                Profile result=new Profile(isolated);
+                check(!before.equals(result.json()) && result.list("appOrder").contains(first.substring(9))
+                        && first.equals(focusedKey(activity)),"OK commits and restores focus");
+                drawerKey(activity,back);
+                android.os.SystemClock.sleep(340);
+                drawerKey(activity,down);
+                check(!first.equals(focusedKey(activity)),"new order on reentry");
+                drawerKey(activity,next);
+                check(first.equals(focusedKey(activity)),"moved app saved in adjacent position");
+            } else if ("drawertools".equals(screen)) {
+                drawerKey(activity,up);
+                check(focusedKey(activity).equals("app:apps:"+scene.apps.get(1)),"column aligned with pinned app");
+                drawerKey(activity,up);
+                check(focusedKey(activity).startsWith("library:"),"toolbar reachable");
+                if ("library:folders".equals(focusedKey(activity))) {
+                    drawerKey(activity,ok);
+                    android.os.SystemClock.sleep(4200);
+                    check(focusedKey(activity).startsWith("library:folder:"),"folder grid");
+                    drawerKey(activity,back);
+                    drawerKey(activity,next);
+                }
+                check("library:sort".equals(focusedKey(activity)),"sort control");
+                drawerKey(activity,next);
+                check("library:search".equals(focusedKey(activity)),"search control");
+                drawerKey(activity,ok);
+                android.os.SystemClock.sleep(360);
+                check("search".equals(homeField("page").get(activity)),"opened search");
+                drawerKey(activity,back);
+                android.os.SystemClock.sleep(480);
+                check(overlay.get(activity)!=null && "library:search".equals(focusedKey(activity)),"return from search");
+            } else {
+                if ("drawer".equals(screen)) android.os.SystemClock.sleep(4300);
+                drawerKey(activity,next);
+                String across=focusedKey(activity);
+                check(!first.equals(across),"horizontal move follows reading direction");
+                drawerKey(activity,down);
+                check(!across.equals(focusedKey(activity)),"next row");
+                drawerKey(activity,up);
+                check(across.equals(focusedKey(activity)),"restore intended column");
+                for(int i=0;i<10;i++) drawerKey(activity,down);
+                String last=focusedKey(activity);
+                drawerKey(activity,down);
+                check(last.equals(focusedKey(activity)),"edge stays inside grid");
+                if ("drawerpage".equals(screen) || "drawertall".equals(screen)) android.os.SystemClock.sleep(4600);
+            }
+            drawerKey(activity,back);
+            android.os.SystemClock.sleep(370);
+            check(overlay.get(activity)==null && origin.equals(focusedKey(activity)),"Back returns to original dock item");
+        } finally {
+            runOnMainSync(()->{
+                try {
+                    settings.set(activity,previous);
+                    layout.set(activity,prior);
+                    schedule.set(activity,scheduled);
+                    feed.set(activity,oldFeed);
+                } catch(Exception failure){throw new AssertionError(failure);}
+                activity.finish();
+            });
+            waitForIdleSync();
+            c.deleteSharedPreferences(scratch);
+        }
+    }
+
     private void showGallery(Context c) throws Exception {
         boolean found = false;
         java.util.List<String> profiles = LocalProfiles.names(c);
@@ -447,6 +652,12 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if (screen.startsWith("drawer") || "moviecycle".equals(screen)) {
+            drawerTrial(c,activity,sourceSettings);
+            check(sourceSettings.equals(new Profile(c).json()),"existing settings unchanged");
+            check(sourceLayout.equals(new HomeLayouts(c).activeName()),"existing layout unchanged");
+            return;
+        }
         if ("modulefix".equals(screen) || "linkfix".equals(screen)) {
             try {
                 repairTrial(c,activity,"linkfix".equals(screen));
@@ -1049,7 +1260,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","linkfix","modulefix","crop","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","drawer","drawerhome","drawerbottom","drawertop","draweredit","drawerpage","drawertools","drawertall","moviecycle","linkfix","modulefix","crop","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

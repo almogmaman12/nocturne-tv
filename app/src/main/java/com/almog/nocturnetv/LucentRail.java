@@ -37,7 +37,8 @@ final class LucentRail extends FrameLayout {
         highlight.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         GradientDrawable material = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 light ? new int[]{0xbdffffff, 0x9bfffdf6, 0x64788892}
-                        : new int[]{0x6ff6fbff, 0x31dce7ef, 0x447e94ab});
+                        : dock ? new int[]{0x6ff6fbff, 0x31dce7ef, 0x447e94ab}
+                        : new int[]{0xe5455973, 0xc1374863, 0xb0324057});
         material.setCornerRadius(dp(dock ? 13 : 18));
         highlight.setBackground(material);
         highlight.setPivotX(0);
