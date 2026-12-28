@@ -7,6 +7,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 final class LucentThemes {
     static final String[] KEYS = {"lucentAppearance", "lucentReflection", "lucentQuality", "lucentDockWidth",
@@ -25,21 +26,34 @@ final class LucentThemes {
     }
 
     boolean save(String name, JSONObject theme) throws JSONException {
-        JSONObject collection = all();
+        if (name == null || theme == null) return false;
         String key = name.trim();
-        if (!validName(key) || collection.has(key) || collection.length() >= 16) return false;
-        collection.put(key, filter(theme));
-        persist(collection);
-        return true;
+        if (!validName(key)) return false;
+        JSONObject appearance = filter(theme);
+        if (appearance.length() == 0) return false;
+        synchronized (store) {
+            Map<String, ?> before = store.getAll();
+            JSONObject primary = readLibrary(before.get("themes"));
+            JSONObject collection = primary != null ? primary : fallback(before);
+            if (collection.has(key) || collection.length() >= 16) return false;
+            collection.put(key, appearance);
+            return HomeLayouts.commitLibrary(store, before, "themes", primary != null, collection.toString());
+        }
     }
 
     boolean manage(String name, String target) throws JSONException {
-        JSONObject list = all();
-        if (!list.has(name) || target != null && (!validName(target.trim()) || list.has(target.trim()))) return false;
-        Object value = list.remove(name);
-        if (target!=null) list.put(target.trim(),value);
-        persist(list);
-        return true;
+        if (name == null) return false;
+        String next = target == null ? null : target.trim();
+        if (next != null && !validName(next)) return false;
+        synchronized (store) {
+            Map<String, ?> before = store.getAll();
+            JSONObject primary = readLibrary(before.get("themes"));
+            JSONObject collection = primary != null ? primary : fallback(before);
+            if (!collection.has(name) || next != null && collection.has(next)) return false;
+            Object value = collection.remove(name);
+            if (next != null) collection.put(next, value);
+            return HomeLayouts.commitLibrary(store, before, "themes", primary != null, collection.toString());
+        }
     }
 
     JSONObject get(String name) { return all().optJSONObject(name); }
@@ -94,21 +108,32 @@ final class LucentThemes {
         return result;
     }
 
-    private void persist(JSONObject themes) {
-        String next=themes.toString();
-        String before=all().toString();
-        if(!before.equals(next))store.edit().putString("previous",store.contains("themes")?before:next).putString("themes",next).apply();
+    private JSONObject all() {
+        synchronized (store) {
+            Map<String, ?> values = store.getAll();
+            JSONObject primary = readLibrary(values.get("themes"));
+            return primary != null ? primary : fallback(values);
+        }
     }
 
-    private JSONObject all() {
-        for(String slot:new String[]{"themes","previous"})try{
-            String raw=store.getString(slot,"");
-            if(raw.isEmpty()||raw.length()>200000)continue;
-            JSONObject themes=new JSONObject(raw);
-            if(themes.length()>16)continue;
-            for(Iterator<String> keys=themes.keys();keys.hasNext();)themes.getJSONObject(keys.next());
+    private static JSONObject fallback(Map<String, ?> values) {
+        JSONObject previous = readLibrary(values.get("previous"));
+        return previous == null ? new JSONObject() : previous;
+    }
+
+    private static JSONObject readLibrary(Object value) {
+        if (!(value instanceof String)) return null;
+        String raw = (String) value;
+        if (raw.isEmpty() || raw.length() > HomeLayouts.MAX_LIBRARY_SIZE) return null;
+        try {
+            JSONObject themes = new JSONObject(raw);
+            if (themes.length() > 16) return null;
+            for (Iterator<String> names = themes.keys(); names.hasNext();) {
+                if (themes.optJSONObject(names.next()) == null) return null;
+            }
             return themes;
-        }catch(JSONException|ClassCastException ignored){}
-        return new JSONObject();
+        } catch (JSONException | StackOverflowError invalid) {
+            return null;
+        }
     }
 }

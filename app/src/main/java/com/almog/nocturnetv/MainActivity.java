@@ -1855,7 +1855,7 @@ public final class MainActivity extends Activity {
         profile.preview(null);
         profile.importJson(draft.settings.toString());
         refreshAppNames();
-        if (!draft.themeName.isEmpty()) themes.save(draft.themeName,LucentThemes.fromProfile(profile));
+        if (!draft.themeName.isEmpty()) PhoneDraft.require(themes.save(draft.themeName,LucentThemes.fromProfile(profile)));
         PhoneDraft.require(compositions.save(draft.name,draft.layout,true));
         keepDockFolders(draft.layout);
         phonePreview = null;
@@ -1960,7 +1960,7 @@ public final class MainActivity extends Activity {
                 keepDockFolders(homeDraft);
                 finishHomeEdit(true);
             }
-            else toast(t("Choose a unique name. Up to 12 layouts can be saved.", "בחרו שם ייחודי. אפשר לשמור עד 12 פריסות."));
+            else toast(t("Check the name and free storage. Up to 12 layouts.", "בדקו את השם והאחסון הפנוי. אפשר לשמור עד 12 פריסות."));
         });
     }
 
@@ -2213,7 +2213,7 @@ public final class MainActivity extends Activity {
                         beginHomeEdit();homeDraft=source;editedLayout=name;render("home","first:edit-options");
                     },
                     () -> textPrompt(t("Rename","שינוי שם"),name,32,next->{
-                        if (!compositions.rename(name,next)) {toast(t("Choose a unique name","בחרו שם ייחודי"));return;}
+                        if (!compositions.rename(name,next)) {toast(t("Check the name and available storage","בדקו את השם והאחסון הפנוי"));return;}
                         replaceScheduleName(name,next.trim());
                         browseLayouts();
                     }),
@@ -2221,7 +2221,7 @@ public final class MainActivity extends Activity {
                         AlertDialog confirmation = new AlertDialog.Builder(this).setTitle(t("Delete saved layout?", "למחוק פריסה שמורה?"))
                                 .setMessage(name).setNegativeButton(t("Cancel", "ביטול"), null)
                                 .setPositiveButton(t("Delete", "מחיקה"), (dialog, which) -> {
-                                    compositions.delete(name);
+                                    if (!compositions.delete(name)) { layoutSaveFailed();return; }
                                     replaceScheduleName(name,"");
                                     composition = compositions.active();
                                     showSavedCompositions();
@@ -2286,14 +2286,20 @@ public final class MainActivity extends Activity {
         return true;
     }
 
-    private void activateComposition(String name) {
+    private boolean activateComposition(String name) {
+        if (!compositions.activate(name)) { layoutSaveFailed(); return false; }
         scheduledComposition = null;
         manualScheduleOverride = true;
-        compositions.activate(name);
         composition = compositions.active();
         lucentExpanded = false;
         search = "";
         render("home", null);
+        return true;
+    }
+
+    private void layoutSaveFailed() {
+        toast(t("Could not save the layout. Check storage and reopen the layout list.",
+                "לא ניתן לשמור את הפריסה. בדקו את האחסון ופתחו מחדש את רשימת הפריסות."));
     }
 
     private String personalWidgetLabel(String key) {
@@ -3318,7 +3324,9 @@ public final class MainActivity extends Activity {
     }
 
     private void updateFolderLinks(String from, String to) {
-        compositions.renameFolder(from, to);
+        if (!compositions.renameFolder(from, to)) {
+            toast(t("Folder saved. Dock links could not be updated.","התיקייה נשמרה אך הקישורים בסרגל לא עודכנו."));
+        }
         composition = compositions.active();
         if (scheduledComposition != null) scheduledComposition = compositions.snapshot(appliedSchedule);
         if (from.equals(lucentCategory)) lucentCategory = to.isEmpty() ? null : to;
@@ -6914,7 +6922,10 @@ public final class MainActivity extends Activity {
 
     private void recoveryCenter() {
         if (phone != null) { managePhone(); return; }
-        if (!editingHome) new RecoveryCenter(this, rtl(), worker, this::styleLucentDialog, this::profileBackups, this::galleryBackups).show();
+        if (!gallerySession()) return;
+        RepairCenter repairs=new RepairCenter(this,rtl(),worker,this::styleLucentDialog,
+                ()->new java.util.LinkedHashSet<>(apps.keySet()),routineHost::apps,this::gallerySession);
+        new RecoveryCenter(this,rtl(),worker,this::styleLucentDialog,this::profileBackups,this::galleryBackups,repairs).show();
     }
 
     private void renderTransfer() {
@@ -7564,7 +7575,7 @@ public final class MainActivity extends Activity {
 
     private void manageTheme(String name,String next) {
         try {
-            if (!themes.manage(name,next)) toast(t("Choose a unique name","בחרו שם ייחודי"));
+            if (!themes.manage(name,next)) toast(t("Check the name and available storage","בדקו את השם והאחסון הפנוי"));
             showThemeStudio();
         } catch (org.json.JSONException ignored) {}
     }
@@ -7946,7 +7957,7 @@ public final class MainActivity extends Activity {
                         if (!spaces.select(id)) return false;
                         recreate();
                         return true;
-                    case LAYOUT: activateComposition(value); return true;
+                    case LAYOUT: return activateComposition(value);
                     case THEME: profile.applyAppearance(themes.get(value)); break;
                     case WALLPAPER:
                         profile.set("wallpaper", value);

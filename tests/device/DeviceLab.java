@@ -294,6 +294,77 @@ public final class DeviceLab extends Instrumentation {
         }
     }
 
+    private void repairTrial(Context c,MainActivity activity,boolean apps) throws Exception {
+        String prefix="repair-"+java.util.UUID.randomUUID()+"-";
+        java.util.Set<String> stores=java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+        Context isolated=new android.content.ContextWrapper(c) {
+            @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode) {
+                stores.add(prefix+name);
+                return super.getSharedPreferences(prefix+name,mode);
+            }
+            @Override public boolean deleteSharedPreferences(String name) {return super.deleteSharedPreferences(prefix+name);}
+        };
+        java.util.concurrent.ExecutorService executor=java.util.concurrent.Executors.newSingleThreadExecutor();
+        java.util.concurrent.BlockingQueue<android.app.AlertDialog> shown=new java.util.concurrent.LinkedBlockingQueue<>();
+        java.lang.reflect.Method style=MainActivity.class.getDeclaredMethod("styleLucentDialog",android.app.AlertDialog.class);
+        style.setAccessible(true);
+        Profile sample=new Profile(isolated);
+        sample.set("glassOpacity","deep");
+        sample.set("ambientCard1","calendar");
+        sample.set("lucentSound","soft");
+        sample.set("lucentIslandPrivacy",true);
+        String missing="sample.unavailable",replacement="sample.replacement";
+        sample.setList("favorites",Arrays.asList(missing));
+        sample.setList("recents",Arrays.asList(missing));
+        String before=new Profile(isolated).json();
+        java.util.concurrent.CountDownLatch changed=new java.util.concurrent.CountDownLatch(1);
+        boolean he="he".equals(language);
+        RepairCenter controller=new RepairCenter(activity,isolated,he,executor,dialog->{
+            try {style.invoke(activity,dialog); shown.add(dialog);}catch(Exception error){throw new AssertionError(error);}
+        },()->java.util.Collections.singleton(replacement),
+                ()->java.util.Collections.singletonMap(replacement,he?"אפליקציית בדיקה":"Test app"),()->true,changed::countDown);
+        try {
+            for (int round=0;round<2;round++) {
+                runOnMainSync(()->{if (apps) controller.applications();else controller.modules();});
+                for (int i=0;i<(apps?2:1);i++) {
+                    android.app.AlertDialog list=shown.poll(3,java.util.concurrent.TimeUnit.SECONDS);
+                    check(list!=null && list.isShowing() && list.getListView()!=null,"repair choices");
+                    android.widget.ListView rows=list.getListView();
+                    check(rows.getCount()>0,"has choices");
+                    runOnMainSync(()->rows.performItemClick(null,0,rows.getItemIdAtPosition(0)));
+                    waitForIdleSync();
+                }
+                android.app.AlertDialog confirmation=shown.poll(3,java.util.concurrent.TimeUnit.SECONDS);
+                check(confirmation!=null && confirmation.isShowing(),"review changes");
+                android.os.SystemClock.sleep(350);
+                android.widget.Button cancel=confirmation.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+                check(cancel!=null && cancel.isFocused(),"initial focus on Cancel");
+                if (round==0) {
+                    sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                    waitForIdleSync();
+                    check(before.equals(new Profile(isolated).json()) && new RecoveryStore(isolated).list().isEmpty(),
+                            "cancel retains original without checkpoint");
+                } else {
+                    android.os.SystemClock.sleep(4800);
+                    runOnMainSync(()->confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick());
+                    check(changed.await(6,java.util.concurrent.TimeUnit.SECONDS),"repair committed");
+                }
+            }
+            Profile result=new Profile(isolated);
+            check(result.enabled("lucentIslandPrivacy",false) && result.list("recents").contains(missing),"preserved privacy and history");
+            if (apps) check(result.list("favorites").equals(java.util.Collections.singletonList(replacement)),"reassigned link");
+            else check(!new org.json.JSONObject(result.json()).has("glassOpacity") && "soft".equals(result.get("lucentSound","")),
+                    "reset only one module");
+            RecoveryStore recovery=new RecoveryStore(isolated);
+            check(recovery.list().size()==1 && "before".equals(recovery.list().get(0).reason),"automatic checkpoint");
+            check(recovery.restore(recovery.list().get(0),0) && before.equals(new Profile(isolated).json()),"undo to original");
+        } finally {
+            executor.shutdown();
+            check(executor.awaitTermination(8,java.util.concurrent.TimeUnit.SECONDS),"recovery worker finished");
+            for (String name:stores) c.deleteSharedPreferences(name);
+        }
+    }
+
     private void showGallery(Context c) throws Exception {
         boolean found = false;
         java.util.List<String> profiles = LocalProfiles.names(c);
@@ -376,6 +447,14 @@ public final class DeviceLab extends Instrumentation {
         }
         MainActivity activity=(MainActivity)startActivitySync(intent);
         waitForIdleSync();
+        if ("modulefix".equals(screen) || "linkfix".equals(screen)) {
+            try {
+                repairTrial(c,activity,"linkfix".equals(screen));
+                check(sourceSettings.equals(new Profile(c).json()),"settings unchanged");
+                check(sourceLayout.equals(new HomeLayouts(c).activeName()),"layout unchanged");
+            } finally {runOnMainSync(activity::finish);waitForIdleSync();}
+            return;
+        }
         if ("crop".equals(screen)) {
             try {
                 cropTrial(c,activity);
@@ -970,7 +1049,7 @@ public final class DeviceLab extends Instrumentation {
                 finish(-1,report);
                 return;
             }
-            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","crop","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
+            if (Arrays.asList("gallery","folders","slideshow","sensor","template","profile","restore","catalog","actions","tiles","tileopen","controls","controlpicker","private","guest","librarysort","smart","universal","phonefocus","notices","switcher","motion","photos","photohome","colors","swatches","palette","extcatalog","extrepair","extart","packhome","linkfix","modulefix","crop","foldericons","photoarchive","ambientgrid","ambientcolumn","ambientgallery","ambientmusic","ambienttools").contains(screen)) {
                 showGallery(c);
                 report.putString("stream","PASS " + screen + " " + language);
                 finish(-1,report);

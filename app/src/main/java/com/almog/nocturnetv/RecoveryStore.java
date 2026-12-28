@@ -219,8 +219,7 @@ final class RecoveryStore {
             Object daily = stored.get("daily"), lastDaily = stored.get("lastDaily");
             if ((daily != null && !(daily instanceof Boolean)) || (lastDaily != null && !(lastDaily instanceof Long)))
                 return false;
-            store.edit().putBoolean("daily",on).apply();
-            return true;
+            return checked(store,store.edit().putBoolean("daily",on),stored,"daily");
         }
     }
 
@@ -258,7 +257,7 @@ final class RecoveryStore {
             if (encoded.length() > MAX_HISTORY_SIZE || !inScope()) return false;
             edit.putString(HISTORY, encoded).putString(HISTORY_PREVIOUS, new JSONArray().put(row).toString());
             if (daily) edit.putLong("lastDaily",now);
-            return edit.commit();
+            return checked(store,edit,stored,HISTORY,HISTORY_PREVIOUS,"lastDaily");
         }
     }
 
@@ -267,6 +266,58 @@ final class RecoveryStore {
             String raw = component(kind).getString(key,"");
             return raw.isEmpty() ? null : validate(kind,raw).toString();
         } catch (JSONException | ClassCastException | StackOverflowError invalid) { return null; }
+    }
+
+    /** Return only valid, current primary data for a targeted change. A backup is never edited in place. */
+    String editable(int kind) throws JSONException {
+        if (!inScope() || kind<0 || kind>1) throw new JSONException("Inactive component");
+        Object saved=component(kind).getAll().get(DATA_KEYS[kind]);
+        if (saved==null || "".equals(saved)) return null;
+        if (!(saved instanceof String)) throw new JSONException("Invalid component");
+        validate(kind,(String)saved);
+        return (String)saved;
+    }
+
+    boolean apply(RecoveryChange change) throws JSONException {
+        if (change==null || change.count==0 || change.kind<0 || change.kind>1) return false;
+        SharedPreferences profiles=context.getSharedPreferences("lucent_local_profiles",0);
+        SharedPreferences spaces=context.getSharedPreferences("lucent_spaces"+profileSuffix,0);
+        synchronized (profiles) {
+            synchronized (spaces) {
+                synchronized (store) {
+                    int kind=change.kind;
+                    SharedPreferences target=component(kind);
+                    synchronized (target) {
+                        if (!inScope() || !change.before.equals(editable(kind))) return false;
+                        validate(kind,change.after);
+                        if (!save("before") || !inScope() || !change.before.equals(editable(kind))) return false;
+                        String key=DATA_KEYS[kind], previous=previousKey(kind);
+                        Map<String,?> original=target.getAll();
+                        if (original.containsKey(previous) && !(original.get(previous) instanceof String)) return false;
+                        SharedPreferences.Editor editor=target.edit().putString(previous,change.before).putString(key,change.after);
+                        return checked(target,editor,original,key,previous);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A failed commit can still change the process's preference map. Restore only our own touched keys. */
+    private static boolean checked(SharedPreferences prefs,SharedPreferences.Editor edit,Map<String,?> before,String... keys) {
+        try { if (edit.commit()) return true; }
+        catch (RuntimeException failed) { /* Fall through to the original values. */ }
+        try {
+            SharedPreferences.Editor rollback=prefs.edit();
+            for (String key:keys) {
+                Object value=before.get(key);
+                if (value==null) rollback.remove(key);
+                else if (value instanceof String) rollback.putString(key,(String)value);
+                else if (value instanceof Long) rollback.putLong(key,(Long)value);
+                else if (value instanceof Boolean) rollback.putBoolean(key,(Boolean)value);
+            }
+            rollback.commit();
+        } catch (RuntimeException unavailable) { /* Report failure. The checkpoint remains available. */ }
+        return false;
     }
 
     boolean restore(Entry entry,int kind) throws JSONException {
@@ -288,7 +339,7 @@ final class RecoveryStore {
                     } else edit.putString(previousKey(kind), (String) old);
                 }
                 if (!save("before") || !inScope()) return false;
-                return edit.putString(key,raw).commit();
+                return checked(target,edit.putString(key,raw),values,key,previousKey(kind));
             }
         }
     }

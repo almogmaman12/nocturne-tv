@@ -16,8 +16,10 @@ final class RecoveryCenter {
     private final Consumer<AlertDialog> style;
     private final RecoveryStore store;
     private final Runnable profileBackups, galleryBackups;
+    private final RepairCenter repairs;
 
-    RecoveryCenter(Activity activity, boolean he, Executor worker, Consumer<AlertDialog> style, Runnable profileBackups, Runnable galleryBackups) {
+    RecoveryCenter(Activity activity, boolean he, Executor worker, Consumer<AlertDialog> style, Runnable profileBackups, Runnable galleryBackups, RepairCenter repairs) {
+        this.repairs = repairs;
         this.galleryBackups = galleryBackups;
         this.profileBackups = profileBackups;
         this.activity = activity;
@@ -67,6 +69,10 @@ final class RecoveryCenter {
         actions.add(galleryBackups);
         labels.add(t("Profile backups","גיבוי פרופיל"));
         actions.add(profileBackups);
+        labels.add(t("Repair missing app links","תיקון קישורים לאפליקציות חסרות"));
+        actions.add(repairs::applications);
+        labels.add(t("Reset one module","איפוס רכיב אחד"));
+        actions.add(repairs::modules);
         if (state.previous != null) {
             labels.add(t("Previous known-good configuration","תצורה קודמת תקינה"));
             actions.add(() -> preview(state.previous, state.readOnlyHistory));

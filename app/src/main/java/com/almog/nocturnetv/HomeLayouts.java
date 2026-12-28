@@ -7,10 +7,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** Local launcher composition. Account and integration state live outside this schema. */
@@ -24,9 +26,12 @@ final class HomeLayouts {
     }
 
     static final int MAX_LAYOUTS = 12;
+    static final int MAX_LIBRARY_SIZE = 200_000;
     private static final int SCHEMA = 1;
     private final SharedPreferences store;
-    private final Map<String, Layout> library = new LinkedHashMap<>();
+    private Map<String, Layout> library = new LinkedHashMap<>();
+    private Object primary, previous;
+    private boolean primaryReadable;
     private String active = "";
 
     static final class Layout {
@@ -164,88 +169,193 @@ final class HomeLayouts {
 
     HomeLayouts(SharedPreferences source) {
         store = source;
-        if(!readLibrary("layouts")) readLibrary("previous");
-    }
-
-    private boolean readLibrary(String slot) {
-        library.clear(); active="";
-        try {
-            String raw = store.getString(slot,"");
-            if(raw.isEmpty() || raw.length()>200_000)return false;
-            JSONObject root = new JSONObject(raw);
-            if(root.optInt("schema")!=SCHEMA)return false;
-            JSONObject snapshots=root.getJSONObject("layouts");
-            if(snapshots.length()>MAX_LAYOUTS)return false;
-            for(java.util.Iterator<String> it=snapshots.keys();it.hasNext();){
-                String key=it.next();
-                if(key.isEmpty()||key.length()>32)throw new JSONException("Invalid layout name");
-                library.put(key,Layout.read(snapshots.getJSONObject(key)));
+        synchronized (store) {
+            Map<String, ?> values = store.getAll();
+            primary = values.get("layouts");
+            previous = values.get("previous");
+            JSONObject root = readLibrary(primary);
+            primaryReadable = root != null;
+            if (root == null) root = readLibrary(previous);
+            if (root != null) {
+                JSONObject snapshots = root.optJSONObject("layouts");
+                for (Iterator<String> names = snapshots.keys(); names.hasNext();) {
+                    String name = names.next();
+                    library.put(name, Layout.read(snapshots.optJSONObject(name)));
+                }
+                String selected = root.optString("active");
+                if (library.containsKey(selected)) active = selected;
             }
-            String selected=root.optString("active");
-            if(library.containsKey(selected))active=selected;
-            lastReadable=raw;
-            return true;
-        }catch(JSONException|ClassCastException failure){library.clear();active="";return false;}
+        }
     }
-    private String lastReadable="";
 
-    Layout active() { return active.isEmpty() ? null : library.get(active).copy(); }
-    String activeName() { return active; }
-    Layout snapshot(String name) { return library.containsKey(name) ? library.get(name).copy() : null; }
-    List<String> names() { return new ArrayList<>(library.keySet()); }
+    private static JSONObject readLibrary(Object value) {
+        if (!(value instanceof String)) return null;
+        String raw = (String) value;
+        if (raw.isEmpty() || raw.length() > MAX_LIBRARY_SIZE) return null;
+        try {
+            JSONObject root = new JSONObject(raw);
+            if (root.optInt("schema") != SCHEMA) return null;
+            JSONObject snapshots = root.getJSONObject("layouts");
+            if (snapshots.length() > MAX_LAYOUTS) return null;
+            for (Iterator<String> names = snapshots.keys(); names.hasNext();) {
+                String name = names.next();
+                if (name.isEmpty() || name.length() > 32 || snapshots.optJSONObject(name) == null) return null;
+            }
+            return root;
+        } catch (JSONException | StackOverflowError invalid) {
+            return null;
+        }
+    }
+
+    Layout active() {
+        synchronized (store) {
+            return active.isEmpty() ? null : library.get(active).copy();
+        }
+    }
+
+    String activeName() {
+        synchronized (store) {
+            return active;
+        }
+    }
+
+    Layout snapshot(String name) {
+        synchronized (store) {
+            Layout layout = library.get(name);
+            return layout == null ? null : layout.copy();
+        }
+    }
+
+    List<String> names() {
+        synchronized (store) {
+            return new ArrayList<>(library.keySet());
+        }
+    }
 
     boolean save(String name, Layout layout, boolean overwrite) {
+        if (name == null || layout == null) return false;
         String key = name.trim();
-        if (key.isEmpty() || key.length() > 32 || (library.containsKey(key) && !overwrite)
-                || (!library.containsKey(key) && library.size() >= MAX_LAYOUTS)) return false;
-        library.put(key, layout.copy());
-        active = key;
-        persist();
-        return true;
+        synchronized (store) {
+            if (key.isEmpty() || key.length() > 32 || (library.containsKey(key) && !overwrite)
+                    || (!library.containsKey(key) && library.size() >= MAX_LAYOUTS)) return false;
+            try {
+                Map<String, Layout> next = new LinkedHashMap<>(library);
+                next.put(key, Layout.read(layout.json()));
+                return persist(next, key);
+            } catch (JSONException invalid) {
+                return false;
+            }
+        }
     }
 
     boolean rename(String from, String name) {
+        if (name == null) return false;
         String to = name.trim();
-        if (to.isEmpty() || to.length() > 32 || library.containsKey(to) || !library.containsKey(from)) return false;
-        library.put(to, library.remove(from));
-        if (active.equals(from)) active = to;
-        persist();
-        return true;
-    }
-
-    void renameFolder(String from, String to) {
-        for (Layout layout : library.values()) {
-            int index = layout.apps.indexOf("folder:" + from);
-            if (index < 0) continue;
-            layout.apps.remove(index);
-            if (to != null && !to.isEmpty() && !layout.apps.contains("folder:" + to)) layout.apps.add(index, "folder:" + to);
-        }
-        persist();
-    }
-
-    void activate(String name) {
-        if (name.isEmpty() || library.containsKey(name)) {
-            active = name;
-            persist();
+        synchronized (store) {
+            if (to.isEmpty() || to.length() > 32 || library.containsKey(to) || !library.containsKey(from)) return false;
+            Map<String, Layout> next = new LinkedHashMap<>(library);
+            next.put(to, next.remove(from));
+            return persist(next, active.equals(from) ? to : active);
         }
     }
 
-    void delete(String name) {
-        if (library.remove(name) == null) return;
-        if (active.equals(name)) active = "";
-        persist();
+    boolean renameFolder(String from, String to) {
+        if (from == null || from.isEmpty()) return false;
+        String oldFolder = "folder:" + from;
+        String newFolder = to == null || to.isEmpty() ? "" : "folder:" + to;
+        if (newFolder.length() > 240) return false;
+        synchronized (store) {
+            Map<String, Layout> next = new LinkedHashMap<>(library);
+            boolean changed = false;
+            for (Map.Entry<String, Layout> entry : next.entrySet()) {
+                Layout layout = entry.getValue();
+                int index = layout.apps.indexOf(oldFolder);
+                if (index < 0 || oldFolder.equals(newFolder)) continue;
+                Layout updated = layout.copy();
+                updated.apps.remove(index);
+                if (!newFolder.isEmpty() && !updated.apps.contains(newFolder)) updated.apps.add(index, newFolder);
+                entry.setValue(updated);
+                changed = true;
+            }
+            return changed ? persist(next, active) : current(store.getAll());
+        }
     }
 
-    private void persist() {
+    boolean activate(String name) {
+        synchronized (store) {
+            if (name == null || (!name.isEmpty() && !library.containsKey(name))) return false;
+            return active.equals(name) ? current(store.getAll()) : persist(library, name);
+        }
+    }
+
+    boolean delete(String name) {
+        synchronized (store) {
+            if (!library.containsKey(name)) return false;
+            Map<String, Layout> next = new LinkedHashMap<>(library);
+            next.remove(name);
+            return persist(next, active.equals(name) ? "" : active);
+        }
+    }
+
+    private boolean current(Map<String, ?> values) {
+        return Objects.equals(primary, values.get("layouts")) && Objects.equals(previous, values.get("previous"));
+    }
+
+    private boolean persist(Map<String, Layout> next, String selected) {
+        Map<String, ?> values = store.getAll();
+        if (!current(values)) return false;
         try {
             JSONObject layouts = new JSONObject();
-            for (Map.Entry<String, Layout> entry : library.entrySet()) layouts.put(entry.getKey(), entry.getValue().json());
-            JSONObject root = new JSONObject().put("schema", SCHEMA).put("active", active).put("layouts", layouts);
-            String next=root.toString();
-            if(!next.equals(lastReadable)){
-                store.edit().putString("previous",lastReadable.isEmpty()?next:lastReadable).putString("layouts",next).apply();
-                lastReadable=next;
-            }
-        } catch (JSONException ignored) { }
+            for (Map.Entry<String, Layout> entry : next.entrySet()) layouts.put(entry.getKey(), entry.getValue().json());
+            String raw = new JSONObject().put("schema", SCHEMA).put("active", selected).put("layouts", layouts).toString();
+            if (!commitLibrary(store, values, "layouts", primaryReadable, raw)) return false;
+            library = next;
+            active = selected;
+            primary = raw;
+            previous = store.getAll().get("previous");
+            primaryReadable = true;
+            return true;
+        } catch (JSONException invalid) {
+            return false;
+        }
+    }
+
+    /** Save the primary and its recovery copy under the same preferences lock. */
+    static boolean commitLibrary(SharedPreferences store, Map<String, ?> before, String key,
+                                 boolean primaryReadable, String next) {
+        if (next == null || next.length() > MAX_LIBRARY_SIZE) return false;
+        Object oldPrimary = before.get(key);
+        if (primaryReadable && next.equals(oldPrimary)) return true;
+
+        SharedPreferences.Editor edit = store.edit();
+        if (!primaryReadable && oldPrimary != null && !"".equals(oldPrimary)
+                && !Profile.preserveUnreadable(edit, before, "unreadable", oldPrimary)) return false;
+
+        Object oldPrevious = before.get("previous");
+        if (primaryReadable && (oldPrevious == null || oldPrevious instanceof String)) {
+            edit.putString("previous", (String) oldPrimary);
+        } else if (oldPrevious == null || "".equals(oldPrevious)) {
+            edit.putString("previous", next);
+        }
+        if (edit.putString(key, next).commit()) return true;
+
+        // SharedPreferences can publish edits to memory before reporting a disk failure.
+        Map<String, ?> failed = store.getAll();
+        SharedPreferences.Editor rollback = store.edit();
+        restoreString(rollback, before, failed, key);
+        restoreString(rollback, before, failed, "previous");
+        for (int i = 0; i < 4; i++) {
+            restoreString(rollback, before, failed, i == 0 ? "unreadable" : "unreadable_" + i);
+        }
+        rollback.commit();
+        return false;
+    }
+
+    private static void restoreString(SharedPreferences.Editor edit, Map<String, ?> before,
+                                      Map<String, ?> failed, String key) {
+        Object original = before.get(key);
+        if (Objects.equals(original, failed.get(key))) return;
+        if (original == null) edit.remove(key);
+        else if (original instanceof String) edit.putString(key, (String) original);
     }
 }
