@@ -1,6 +1,6 @@
 # Horizon continuation
 
-Build 56 (b8d8a70) passed the English and Hebrew isolated TV recovery checks. Production is on 55. Continue with Companion, automation, local insights, contrast and the per-requirement release audit. See TEST-MATRIX.md for exact evidence and limitations.
+Build 57 (a9ac53e) is installed and verified. Continue Companion, routines, local intelligence, motion and the per-requirement audit. The buttonless Apps grid and movie rotation are now live. See TEST-MATRIX.md for exact evidence and limitations.
 
 Use only main. Compare git status, git log, the upstream head, Android version, Home resolution and signing certificate. Read the latest build entry in CHANGELOG.md, TEST-MATRIX.md and HORIZON-4.0-MASTER-TRACKER.md first. A build number records a milestone and carries no final release approval.
 

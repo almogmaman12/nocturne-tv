@@ -1,5 +1,9 @@
 # Changelog
 
+## Horizon developer preview 25 · build 57 · a9ac53e
+
+Press Down from the Home dock to lift the pinned apps into a full-screen grid. Browse real artwork, reach Search, Folders and Sort above the tray, or hold Select to rearrange apps. Back returns to the original tile. The Latest movies widget now rotates through distinct Jellyfin titles and artwork every nine seconds. Focusing it holds the current selection. Glass contrast adjusts to the wallpaper behind navigation and the clock. APK SHA-256 2EF4CF89E266129D7BBD4A2514201CC1BF0478E6FB5D1678A6434F082FDCCD42.
+
 ## Horizon developer preview 24 · build 56 · b8d8a70
 
 Recovery Center can reset one of nine settings groups or repair unavailable app links in a selected component. Confirmed changes checkpoint the old data first. Saved layouts and themes check storage commits, preserve readable fallbacks, and reject stale or failed changes. APK SHA-256 CAC2DDF2B4725E03141BDB125E22C97242FF0B6360AD91D0E801682C37C45615.

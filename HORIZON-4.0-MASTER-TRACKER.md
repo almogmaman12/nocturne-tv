@@ -212,7 +212,7 @@ H6-028 | Phone Companion. | Investigating
 H6-029 | Scheduled layouts and themes. | Investigating
 H6-030 | Backup and recovery. | Investigating
 H6-031 | Improve the existing interface without removing its recognizable Lucent visual identity. | Investigating
-H6-032 | Resolve clipping, inconsistent spacing, incorrect focus, missing states, inaccessible buttons, confusing menus, and translation problems. | Investigating
+H6-032 | Resolve clipping, inconsistent spacing, incorrect focus, missing states, inaccessible buttons, confusing menus, and translation problems. | In development
 H6-033 | Finish all practical release gates documented in the current repository. | Investigating
 H6-034 | Do not claim that excluded power-related tests have passed. | Investigating
 
@@ -222,37 +222,37 @@ H6-034 | Do not claim that excluded power-related tests have passed. | Investiga
 
 ID | Requirement | Implementation
 ---|---|---
-H7-001 | Build a unified Lucent Motion Engine. | Not started
+H7-001 | Build a unified Lucent Motion Engine. | In development
 H7-002 | Implement: | Not started
-H7-003 | Smooth focus transitions. | Not started
-H7-004 | Natural application selection animations. | Not started
+H7-003 | Smooth focus transitions. | Device verified
+H7-004 | Natural application selection animations. | Device verified
 H7-005 | Fluid folder opening and closing. | Not started
 H7-006 | Animated widget resizing. | Not started
-H7-007 | Smooth Home layout changes. | Not started
+H7-007 | Smooth Home layout changes. | In development
 H7-008 | Page transitions. | Not started
-H7-009 | Shared-element transitions where appropriate. | Not started
+H7-009 | Shared-element transitions where appropriate. | In development
 H7-010 | Wallpaper crossfades. | Not started
 H7-011 | Subtle parallax and depth. | Not started
 H7-012 | Animated Control Center. | Not started
 H7-013 | Smooth dialog transitions. | Not started
-H7-014 | Staggered content entrances. | Not started
+H7-014 | Staggered content entrances. | Device verified
 H7-015 | Animated theme changes. | Not started
 H7-016 | Consistent easing curves. | Not started
 H7-017 | Adjustable animation speed. | Host tested
-H7-018 | Reduced-motion accessibility mode. | Host tested
-H7-019 | Low-performance animation mode. | Not started
+H7-018 | Reduced-motion accessibility mode. | Device verified
+H7-019 | Low-performance animation mode. | Implemented
 H7-020 | Improve Lucent Glass: | Not started
-H7-021 | Adaptive glass opacity. | Not started
-H7-022 | Background-aware contrast. | Not started
+H7-021 | Adaptive glass opacity. | Host tested
+H7-022 | Background-aware contrast. | Host tested
 H7-023 | Dynamic tinting. | Not started
-H7-024 | Better optical depth. | Not started
+H7-024 | Better optical depth. | Implemented
 H7-025 | Consistent corner radii. | Not started
-H7-026 | More natural highlights. | Not started
-H7-027 | Improved text readability. | Not started
+H7-026 | More natural highlights. | Implemented
+H7-027 | Improved text readability. | Implemented
 H7-028 | Efficient cached blur. | Not started
 H7-029 | Configurable glass intensity. | Not started
 H7-030 | Do not replace efficient cached rendering with expensive effects without benchmarking. | Not started
-H7-031 | Animations must stop when they are not visible or necessary. | Not started
+H7-031 | Animations must stop when they are not visible or necessary. | In development
 H7-032 | Avoid excessive GPU usage, constant redraws, unnecessary allocations, and continuous background animations. | Not started
 H7-033 | The result should feel premium, intentional, and comparable in polish to modern high-end television interfaces while retaining its own identity. | Not started
 
@@ -370,7 +370,7 @@ H10-013 | Favorite applications. | Implemented
 H10-014 | Application folders. | Implemented
 H10-015 | Application shortcuts. | Implemented
 H10-016 | Continue Watching. | Implemented
-H10-017 | Recently added Jellyfin content. | Implemented
+H10-017 | Recently added Jellyfin content. | Device verified
 H10-018 | Network status. | Implemented
 H10-019 | IP address. | Host tested
 H10-020 | Storage usage. | Implemented
@@ -728,7 +728,7 @@ H19-016 | Accessibility: | Not started
 H19-017 | Large text. | Implemented
 H19-018 | High contrast. | Implemented
 H19-019 | Reduced motion. | Host tested
-H19-020 | Clear focus indicators. | Implemented
+H19-020 | Clear focus indicators. | Device verified
 H19-021 | Remote-only navigation. | Implemented
 H19-022 | Consistent Back behavior. | Not started
 H19-023 | Accessible labels. | Implemented
@@ -925,7 +925,7 @@ H24-008 | Confirm that Nocturne remains the default Home launcher. | Not started
 H24-009 | Confirm that Projectivy remains available. | Not started
 H24-010 | Test the new functionality on the actual TV. | Not started
 H24-011 | Inspect screenshots and visual states. | Not started
-H24-012 | Test D-pad navigation. | Not started
+H24-012 | Test D-pad navigation. | In development
 H24-013 | Test Hebrew and English. | Not started
 H24-014 | Check logs for errors. | Not started
 H24-015 | Measure performance. | Not started
@@ -937,7 +937,7 @@ H24-020 | Test: | Not started
 H24-021 | Home navigation. | Not started
 H24-022 | Every settings category. | Not started
 H24-023 | All major dialogs. | Not started
-H24-024 | Focus restoration. | Not started
+H24-024 | Focus restoration. | In development
 H24-025 | Back navigation. | Not started
 H24-026 | Widgets. | Not started
 H24-027 | Layout persistence. | Not started
@@ -1365,3 +1365,11 @@ H20-014, H20-015, H20-019, H20-021–024. Reviewed settings changes and stored l
 Recovery Center can reset one of nine settings groups or repair unavailable app links in a selected component. Confirmed changes checkpoint the old data first. Saved layouts and themes check storage commits, preserve readable fallbacks, and reject stale or failed changes.
 
 The staged production and test APKs passed signature checks, 9,514 JVM assertions including 68 layout and theme checks and 78 repair checks, integration, offline SDK and 29 Node tests. The TV lab canceled and confirmed English glass settings reset and Hebrew app-link repair, verified history and privacy preservation and restored the original checkpoint. Both dialogs kept Cancel focused first. Missing app fixtures used private test identifiers. No apps were removed. Production stayed on 55.
+
+## Build 57 · a9ac53e
+
+APP-57 and MEDIA-57 · P0 · 4.0 · coordinator, csr_builder, csr_tester, csr_reviewer · Device verified on the installed launcher. H7-003/004/014/018 cover the grid, H7-021/022 cover contrast calculations, H10-017 covers the latest movie card. H24-012/024 still require coverage across the rest of the product.
+
+Press Down from the Home dock to lift the pinned apps into a full-screen grid. Browse real artwork, reach Search, Folders and Sort above the tray, or hold Select to rearrange apps. Back returns to the original tile. The Latest movies widget now rotates through distinct Jellyfin titles and artwork every nine seconds. Focusing it holds the current selection. Glass contrast adjusts to the wallpaper behind navigation and the clock.
+
+The staged source passed 9,586 JVM checks, integrations, the offline SDK, 29 Node tests and both signed builds. Two additional offline Robolectric widget tests exercised image replacement, wrap, click binding and visibility. The isolated TV lab exercised English and Hebrew grid navigation, short rows, five and six columns, folders and Search, real tile displacement, OK and Back, reduced motion, bottom navigation, a top dock and an interrupted move. The movie trial skipped a duplicate and paused on focus. Earlier trials caught a layout invalidation issue. Independent review identified order overflow, refresh interruption and bottom navigation reachability. Regression checks passed after the fixes. The production installation matched the signed APK. The previous Android Settings task surfaced during replacement, so Home was re-opened without touching settings. The first-install time, default Home and Projectivy were retained. The owner TV showed four distinct Jellyfin titles with corresponding artwork, Down entered the grid and Back restored the original tile. Other wallpaper types and every possible TV font scale were not sampled.

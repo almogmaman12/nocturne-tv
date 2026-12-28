@@ -1,5 +1,17 @@
 # Horizon preview · evaluation guide
 
+## Open your apps
+
+From the Home dock, press **Down** once. The small preview along the bottom shows the next row. Your dock rises to the top of the screen. Use the arrows to move between apps and press **Select** to open one. **Back** returns to your original Home tile. If widgets or navigation sit below your dock, continue down through them to the bottom edge.
+
+* To rearrange the library, hold **Select** on an app below the dock and choose **Move in grid**. Use the arrows to swap tiles. **OK** saves your order and **Back** cancels every move. Edit the dock itself with **Edit Home visually**.
+* Move up past the pinned row for **Folders**, **Sort** and **Search**. Folders appears when you have at least one folder. Hold **Select** on Folders to filter the grid by folder. Press **Back** to leave the folder view.
+* In Hebrew, press **למטה** from the dock, then use **תיקיות**, **מיון** or **חיפוש**. To move a tile, choose **הזזה ברשת** and confirm with **אישור**. **חזרה** cancels.
+
+## Watch the Latest movies widget
+
+When Jellyfin is connected, **Latest movies** (סרטים חדשים) rotates through the distinct movies in the latest feed every nine seconds. Focus the card to pause it. Press **Select** to see the movie on screen. In a stack, hold **Select** and choose the movie widget to open it. A single movie stays visible. The widget stops cycling while hidden or while you use the Apps grid. **Continue watching** stays on the first resumable item.
+
 ## Find a widget
 
 Choose Edit Home → Widgets → Search widgets. Search in English or Hebrew, including a custom widget title. The Actions group opens Spaces, manual routines, controls, local servers, Home Assistant and the music player. Server status displays the last manual result in this session. It makes no background requests. To change how often local status is redrawn, edit a supported widget and choose its refresh interval. The CPU count is the number available to Android. The temperature card shows weather.
@@ -62,7 +74,7 @@ From Profiles choose **Privacy and guests**. Add Privacy mode or Guest mode to y
 
 Open a folder, choose Edit folder and select **Smart folder**. Review extra matches before applying. Your manual picks stay first. Favorite apps, recent launches, installations in the last 30 days and Android app categories update as the library changes. Frequent apps require local suggestions. Hold Select on a match to keep it as a manual pick. Choose Manual only to stop matching without changing your picks.
 
-Use **Folder appearance** for a mosaic, first-app poster or initial. Automatic uses an imported cover if available. Pin to top moves a folder earlier in its current list. Add to dock opens Home editing, where you can position the folder and save or cancel. Under All apps, Sort apps changes the library only. My order restores the manual app order. Hidden apps stay out of smart results.
+Use **Folder appearance** for a mosaic, first-app poster or initial. Automatic uses an imported cover if available. Pin to top moves a folder earlier in its current list. Add to dock opens Home editing, where you can position the folder and save or cancel. In the Apps grid, Sort changes the library only. My order restores the manual app order. Hidden apps stay out of smart results.
 
 ## Search and notifications
 
